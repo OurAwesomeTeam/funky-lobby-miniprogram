@@ -1,0 +1,102 @@
+<view class="screen" wx:if="{{ev}}">
+  <fl-topbar back="{{true}}" logo="{{true}}">
+    <text slot="action" class="fl-mutecaps">{{ev.shortDate}}</text>
+  </fl-topbar>
+
+  <scroll-view class="screen-scroll" scroll-y>
+    <!-- Cover -->
+    <view class="fl-detail-cover">
+      <image class="fl-detail-cover__img" src="{{ev.cover}}" mode="aspectFill"></image>
+      <view class="fl-detail-cover__chip">
+        <view class="fl-room-tag"><small>{{ev.weekday}}</small>{{dateChip}}</view>
+      </view>
+      <view class="fl-fav-btn fl-fav-btn--lg {{isFav ? 'fl-fav-btn--on' : ''}}" bindtap="toggleFav">
+        <fl-icon name="{{isFav ? 'bookmark-filled' : 'bookmark'}}" size="18" color="{{isFav ? '#F2C12E' : '#F1EDE2'}}"></fl-icon>
+      </view>
+      <view wx:if="{{ev.registered}}" class="fl-stamp fl-stamp--lg">已报名{{'\n'}}✻</view>
+    </view>
+
+    <!-- Title -->
+    <view style="padding:20px var(--fl-pad-x) 16px;">
+      <view class="fl-hero__eyebrow"><view class="dot"></view><text>{{ev.shortDate}} · {{ev.weekday}} · {{ev.startTime}}</text></view>
+      <view class="fl-detail-title">{{ev.title}}</view>
+      <view class="fl-detail-sub">{{ev.subtitle}}</view>
+    </view>
+
+    <view class="fl-detail-tags">
+      <text wx:for="{{ev.tags}}" wx:key="*this" class="fl-detail-tags__chip">{{item}}</text>
+      <text class="fl-detail-tags__chip">{{ev.going}} / {{ev.capacity}} going</text>
+    </view>
+
+    <!-- About -->
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head">
+        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+        <view class="fl-section__head-col">
+          <text class="fl-section__label">About · 关于</text>
+          <text class="fl-section__title">关于活动</text>
+        </view>
+      </view>
+      <view class="fl-detail-body">{{ev.blurb}}</view>
+    </view>
+
+    <!-- Schedule -->
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head">
+        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+        <view class="fl-section__head-col">
+          <text class="fl-section__label">Schedule · 日程</text>
+          <text class="fl-section__title">当天安排</text>
+        </view>
+      </view>
+      <view class="fl-schedule">
+        <view wx:for="{{ev.schedule}}" wx:key="time" class="fl-schedule__item">
+          <view class="fl-schedule__time">{{item.time}}</view>
+          <view class="fl-schedule__body">
+            <text class="fl-schedule__title">{{item.title}}</text>
+            <text class="fl-schedule__place">{{item.place}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- Location -->
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head">
+        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+        <view class="fl-section__head-col">
+          <text class="fl-section__label">Location · 地点</text>
+          <text class="fl-section__title">怎么去</text>
+        </view>
+      </view>
+    </view>
+    <view class="fl-map">
+      <text class="fl-map__label">HUAIHAI MIDDLE RD</text>
+      <view class="fl-map__pin">
+        <fl-icon name="pin" size="26" color="#F2C12E"></fl-icon>
+      </view>
+      <view class="fl-map__addr">
+        <small>1680 Huaihai Middle Rd</small>
+        上海市徐汇区淮海中路 1680 号 · Funky Lobby
+      </view>
+    </view>
+
+    <view style="height:18px;"></view>
+  </scroll-view>
+
+  <view class="fl-cta-bar">
+    <view class="fl-cta-bar__price">{{ev.price}}<small>{{priceSub}}</small></view>
+    <view wx:if="{{ev.registered}}" class="fl-cta-bar__registered">
+      <view class="fl-cbr-icon"><fl-icon name="sparkle" size="14" color="#F2C12E"></fl-icon></view>
+      已报名<small>See you there</small>
+    </view>
+    <view wx:else class="fl-cta" style="width:auto;padding:0 22px;height:44px;" bindtap="goRegister">
+      立即报名 <fl-icon name="arrow-right" size="14" color="#000000" stroke-width="1.8"></fl-icon>
+    </view>
+  </view>
+
+  <fl-tabbar active="discover"></fl-tabbar>
+</view>

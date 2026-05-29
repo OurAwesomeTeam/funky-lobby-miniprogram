@@ -1,0 +1,30 @@
+<view class="screen">
+  <fl-topbar logo="{{true}}">
+    <view slot="action" class="fl-topbar__icon-btn">
+      <fl-icon name="search" size="15" color="#F2C12E"></fl-icon>
+    </view>
+  </fl-topbar>
+
+  <scroll-view class="screen-scroll" scroll-y>
+    <view class="fl-hero">
+      <view class="fl-hero__eyebrow"><view class="dot"></view><text>Events · 活动</text></view>
+      <text class="fl-hero__display fl-display-font">EVENTS</text>
+      <text class="fl-hero__sub">精彩活动，在 Funky Lobby 等你</text>
+    </view>
+
+    <view class="fl-pills">
+      <view
+        wx:for="{{filters}}"
+        wx:key="*this"
+        class="fl-pill-btn {{filter === item ? 'fl-pill-btn--active' : ''}}"
+        data-f="{{item}}"
+        bindtap="setFilter">{{item}}</view>
+    </view>
+
+    <fl-event-card wx:for="{{visible}}" wx:key="id" event="{{item}}"></fl-event-card>
+
+    <view class="fl-foot-caps">✻ 没有更多活动了 ✻</view>
+  </scroll-view>
+
+  <fl-tabbar active="discover"></fl-tabbar>
+</view>

@@ -1,0 +1,26 @@
+<view class="fl-statusbar" style="height:{{statusBarHeight}}px;"></view>
+<view class="fl-topbar">
+  <block wx:if="{{back}}">
+    <view class="fl-back-pill" bindtap="onBack">
+      <fl-icon name="back" size="11" color="#F2C12E"></fl-icon>
+      Back
+    </view>
+  </block>
+  <block wx:elif="{{logo}}">
+    <view class="fl-topbar__spacer"></view>
+  </block>
+  <view wx:else class="fl-topbar__plaque">
+    <fl-icon name="flower" size="16" color="#F2C12E"></fl-icon>
+    <view class="fl-topbar__plaque-col">
+      <text class="fl-topbar__caption">{{caption}}</text>
+      <text wx:if="{{title}}" class="fl-topbar__title">{{title}}</text>
+    </view>
+  </view>
+
+  <image wx:if="{{logo}}" class="fl-topbar__logo" src="/images/funky_lobby_logo_card.jpg" mode="aspectFit"></image>
+
+  <view class="fl-topbar__action">
+    <slot name="action"></slot>
+    <text wx:if="{{zh}}" class="fl-topbar__zh">{{zh}}</text>
+  </view>
+</view>

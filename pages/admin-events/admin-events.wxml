@@ -1,0 +1,36 @@
+<view class="screen">
+  <fl-topbar back="{{true}}" caption="Admin · {{meta.en}}" title="{{meta.zh}}的活动"></fl-topbar>
+
+  <scroll-view class="screen-scroll" scroll-y>
+    <view class="fl-hero fl-hero--admin">
+      <view class="fl-hero__eyebrow"><view class="dot"></view><text>{{meta.en}} · {{meta.desc}}</text></view>
+    </view>
+
+    <view class="fl-admin-list-summary">
+      <text class="fl-admin-list-summary__num">{{rows.length}}</text>
+      <text class="fl-admin-list-summary__label">{{meta.zh}}的活动 · <text style="color:var(--fl-screen-fg);font-weight:700;"> {{totalReg}} </text> 人累计报名</text>
+    </view>
+
+    <view wx:if="{{rows.length === 0}}" class="fl-admin-list-empty">✻ 还没有{{meta.zh}}的活动</view>
+    <view wx:else>
+      <view wx:for="{{rows}}" wx:key="id" class="fl-admin-row" data-id="{{item.ev.id}}" bindtap="openEdit">
+        <view class="fl-admin-row__date">
+          <text class="fl-admin-row__date-month">{{item.month}}</text>
+          <text class="fl-admin-row__date-day">{{item.day}}</text>
+        </view>
+        <view class="fl-admin-row__main">
+          <view class="fl-admin-row__title">{{item.ev.title}}</view>
+          <text class="fl-admin-row__meta">{{item.ev.weekday}} · {{item.ev.startTime}} · 1680</text>
+          <view class="fl-admin-row__sub">{{item.ev.going || 0}}/{{item.ev.capacity || '∞'}} 已报名 · {{item.ev.category}} · {{item.ev.price}}</view>
+        </view>
+        <view class="fl-admin-row__side">
+          <text class="fl-tag fl-tag--{{item.st}}">{{item.tag}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view style="height:16px;"></view>
+  </scroll-view>
+
+  <fl-tabbar active="admin" admin="{{true}}"></fl-tabbar>
+</view>

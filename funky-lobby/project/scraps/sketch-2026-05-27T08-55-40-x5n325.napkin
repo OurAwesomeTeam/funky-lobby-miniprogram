@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "created": "2026-05-27T08:55:40.085Z",
+  "modified": "2026-05-27T08:55:49.068Z",
+  "objects": [
+    {
+      "id": "f84vqzgxj",
+      "type": "sticky",
+      "x": 441,
+      "y": 138,
+      "width": 150,
+      "height": 150,
+      "data": {
+        "content": "",
+        "color": "yellow"
+      }
+    }
+  ]
+}

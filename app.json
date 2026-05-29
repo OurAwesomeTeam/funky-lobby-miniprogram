@@ -1,0 +1,30 @@
+{
+  "pages": [
+    "pages/welcome/welcome",
+    "pages/signin/signin",
+    "pages/discover/discover",
+    "pages/detail/detail",
+    "pages/register/register",
+    "pages/success/success",
+    "pages/my-events/my-events",
+    "pages/heart/heart",
+    "pages/candidate/candidate",
+    "pages/my-heart/my-heart",
+    "pages/profile/profile",
+    "pages/admin/admin",
+    "pages/admin-events/admin-events",
+    "pages/admin-edit/admin-edit",
+    "pages/admin-heart/admin-heart",
+    "pages/admin-heart-profile/admin-heart-profile"
+  ],
+  "window": {
+    "navigationStyle": "custom",
+    "backgroundColor": "#000000",
+    "backgroundTextStyle": "light",
+    "navigationBarTextStyle": "white"
+  },
+  "componentFramework": "glass-easel",
+  "lazyCodeLoading": "requiredComponents",
+  "sitemapLocation": "sitemap.json",
+  "style": "v2"
+}

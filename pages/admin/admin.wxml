@@ -1,0 +1,95 @@
+<view class="screen">
+  <fl-topbar caption="Admin" title="活动管理工作台">
+    <view slot="action" class="fl-topbar__icon-btn">
+      <fl-icon name="plus" size="14" color="#F2C12E"></fl-icon>
+    </view>
+  </fl-topbar>
+
+  <scroll-view class="screen-scroll" scroll-y>
+    <view class="fl-hero fl-hero--admin">
+      <view class="fl-hero__eyebrow"><view class="dot"></view><text>Admin · 管理员 · 今天状态</text></view>
+    </view>
+
+    <view class="fl-metric-grid fl-metric-grid--quad">
+      <view class="fl-metric fl-metric--tap" data-filter="published" bindtap="openFilter">
+        <text class="fl-metric__num">{{publishedCount}}</text>
+        <text class="fl-metric__label">Published</text>
+        <text class="fl-metric__sub">已发布 <text class="fl-metric__chev">›</text></text>
+      </view>
+      <view class="fl-metric fl-metric--tap" data-filter="draft" bindtap="openFilter">
+        <text class="fl-metric__num">{{draftCount}}</text>
+        <text class="fl-metric__label">Drafts</text>
+        <text class="fl-metric__sub">草稿 <text class="fl-metric__chev">›</text></text>
+      </view>
+      <view class="fl-metric fl-metric--tap" data-filter="completed" bindtap="openFilter">
+        <text class="fl-metric__num">{{completedCount}}</text>
+        <text class="fl-metric__label">Completed</text>
+        <text class="fl-metric__sub">已结束 <text class="fl-metric__chev">›</text></text>
+      </view>
+      <view class="fl-metric">
+        <text class="fl-metric__num">{{totalReg}}</text>
+        <text class="fl-metric__label">Sign Ups</text>
+        <text class="fl-metric__sub">总报名</text>
+      </view>
+    </view>
+
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head">
+        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+        <view class="fl-section__head-col">
+          <text class="fl-section__label">Messages · 消息 · {{unread}} 未读</text>
+          <text class="fl-section__title">最近动态</text>
+        </view>
+        <view class="fl-link-btn">全部已读</view>
+      </view>
+    </view>
+
+    <view>
+      <view wx:if="{{messages.length === 0}}" class="fl-msg-empty">✨ 所有消息都处理完了。</view>
+      <view wx:for="{{messages}}" wx:key="id" class="fl-msg-row {{item.unread ? 'fl-msg-row--unread' : ''}}">
+        <view class="fl-msg-row__kind fl-msg-row__kind--{{item.kind}}">{{item.glyph}}</view>
+        <view class="fl-msg-row__body">
+          <view class="fl-msg-row__head">
+            <text class="fl-msg-row__title">{{item.title}}</text>
+            <text class="fl-msg-row__time">{{item.time}}</text>
+          </view>
+          <text class="fl-msg-row__desc">{{item.desc}}</text>
+        </view>
+        <view class="fl-msg-row__delete" data-id="{{item.id}}" catchtap="delMessage">
+          <fl-icon name="trash" size="13" color="rgba(242,193,46,0.42)"></fl-icon>
+        </view>
+      </view>
+    </view>
+
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head">
+        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+        <view class="fl-section__head-col">
+          <text class="fl-section__label">All Events · 活动列表</text>
+          <text class="fl-section__title">{{events.length}} 个活动</text>
+        </view>
+        <view class="fl-link-btn fl-link-btn--accent">+ 新建</view>
+      </view>
+    </view>
+
+    <view>
+      <view wx:for="{{events}}" wx:key="index" class="fl-admin-row" data-id="{{item.ev.id}}" bindtap="openEdit">
+        <view class="fl-admin-row__index">{{item.index < 9 ? '0' : ''}}{{item.index + 1}}</view>
+        <view class="fl-admin-row__main">
+          <view class="fl-admin-row__title">{{item.ev.title}}</view>
+          <text class="fl-admin-row__meta">{{item.ev.shortDate}} · {{item.ev.startTime}} · 1680</text>
+          <view class="fl-admin-row__sub">{{item.ev.going || 0}} 人报名 · {{item.ev.category}}</view>
+        </view>
+        <view class="fl-admin-row__side">
+          <text class="fl-tag fl-tag--{{item.st}}">{{item.tag}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view style="height:12px;"></view>
+  </scroll-view>
+
+  <fl-tabbar active="admin" admin="{{true}}"></fl-tabbar>
+</view>

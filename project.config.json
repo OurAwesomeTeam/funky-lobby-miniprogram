@@ -1,0 +1,23 @@
+{
+  "description": "Funky Lobby 活动报名小程序 — 重设计实现",
+  "packOptions": {
+    "ignore": [
+      { "type": "folder", "value": "funky-lobby" }
+    ],
+    "include": []
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "newFeature": true,
+    "bigPackageSizeSupport": true
+  },
+  "compileType": "miniprogram",
+  "libVersion": "3.5.5",
+  "appid": "touristappid",
+  "projectname": "funky-lobby-miniprogram",
+  "condition": {}
+}

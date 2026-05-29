@@ -1,0 +1,68 @@
+<view class="screen" wx:if="{{ev}}">
+  <fl-topbar back="{{true}}" logo="{{true}}" caption="Sign Up" title="活动报名"></fl-topbar>
+
+  <scroll-view class="screen-scroll" scroll-y>
+    <view style="padding:22px var(--fl-pad-x) 12px;">
+      <view class="fl-hero__eyebrow"><view class="dot"></view><text>Step 2 of 2 · 最后一步</text></view>
+      <text class="fl-hero__display fl-display-font" style="font-size:40px;">SIGN UP</text>
+      <text class="fl-hero__zh">完成报名，锁定你的 Funky Time</text>
+    </view>
+
+    <!-- ticket -->
+    <view class="fl-checkin-card">
+      <view class="fl-checkin-card__row">
+        <view class="fl-checkin-card__cover"><image src="{{ev.cover}}" mode="aspectFill"></image></view>
+        <view style="flex:1;min-width:0;">
+          <view class="fl-reg-date">{{ev.shortDate}} · {{ev.weekday}}</view>
+          <view class="fl-reg-title">{{ev.title}}</view>
+          <view class="fl-reg-loc">{{ev.startTime}} · 淮海中路 1680</view>
+        </view>
+      </view>
+
+      <view class="fl-checkin-card__perf">
+        <view class="fl-checkin-card__perf-dot" style="left:-6px;"></view>
+        <view class="fl-checkin-card__perf-dot" style="right:-6px;"></view>
+      </view>
+
+      <view class="fl-reg-grid">
+        <view>
+          <view class="fl-reg-grid__cap">姓名</view>
+          <view class="fl-reg-grid__name">{{user.nickName}}</view>
+        </view>
+        <view>
+          <view class="fl-reg-grid__cap">序号</view>
+          <view class="fl-reg-grid__no">#14</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- wechat -->
+    <view class="fl-wechat-card">
+      <view class="fl-wechat-card__avatar">{{user.initial}}</view>
+      <view style="flex:1;min-width:0;">
+        <view class="fl-wechat-card__name">{{user.nickName}}</view>
+        <view class="fl-wechat-card__desc">将使用当前微信信息完成报名 · WeChat profile</view>
+      </view>
+      <fl-icon name="flower" size="14" color="rgba(242,193,46,0.42)"></fl-icon>
+    </view>
+
+    <view class="fl-notice">
+      <view class="fl-notice__title">报名须知 · Notice</view>
+      点击下方按钮即代表您同意使用当前微信信息完成报名。Funky Lobby 会在活动开始前 24 小时再次提醒您。
+    </view>
+
+    <view style="padding:8px var(--fl-pad-x) 0;display:flex;align-items:center;gap:10px;">
+      <fl-icon name="flower" size="10" color="rgba(242,193,46,0.42)"></fl-icon>
+      <text class="fl-mutecaps">Stay free &amp; stay funky</text>
+    </view>
+    <view style="height:14px;"></view>
+  </scroll-view>
+
+  <view class="fl-cta-bar">
+    <view class="fl-cta" style="height:62px;font-size:16px;letter-spacing:0.22em;" bindtap="confirm">
+      确认报名 · Confirm <fl-icon name="flower" size="14" color="#000000"></fl-icon>
+    </view>
+  </view>
+
+  <fl-tabbar active="discover"></fl-tabbar>
+</view>

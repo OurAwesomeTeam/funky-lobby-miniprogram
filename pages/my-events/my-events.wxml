@@ -1,0 +1,28 @@
+<view class="screen">
+  <fl-topbar back="{{true}}" logo="{{true}}" caption="My Events" title="我的活动"></fl-topbar>
+
+  <scroll-view class="screen-scroll" scroll-y>
+    <view class="fl-hero">
+      <view class="fl-hero__eyebrow"><view class="dot"></view><text>My Events · 已报名</text></view>
+      <text class="fl-hero__display fl-display-font" style="font-size:40px;">MY EVENTS</text>
+      <text class="fl-hero__zh">{{events.length}} 个活动等你</text>
+    </view>
+
+    <block wx:if="{{events.length === 0}}">
+      <view class="fl-empty">
+        <view class="fl-empty__title">还没报名</view>
+        <view class="fl-empty__text">去发现页挑一个感兴趣的活动。</view>
+        <view class="fl-cta" style="width:auto;display:inline-flex;padding:0 24px;height:44px;" bindtap="goDiscover">
+          去发现 <fl-icon name="arrow-right" size="13" color="#000000" stroke-width="1.8"></fl-icon>
+        </view>
+      </view>
+    </block>
+    <block wx:else>
+      <fl-event-card wx:for="{{events}}" wx:key="id" event="{{item}}" show-checked-in="{{true}}"></fl-event-card>
+    </block>
+
+    <view class="fl-foot-caps">✻ Stay free &amp; stay funky ✻</view>
+  </scroll-view>
+
+  <fl-tabbar active="profile"></fl-tabbar>
+</view>

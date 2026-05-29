@@ -1,0 +1,211 @@
+/* =============================================================
+   Funky Lobby — Design Tokens
+   colors_and_type.css
+   ============================================================= */
+
+/* --- Webfonts (Google Fonts substitutes — see README "Type") -- */
+@import url('https://fonts.googleapis.com/css2?family=Monoton&family=Manrope:wght@300;400;500;600;700&family=Caveat:wght@500;600;700&family=ZCOOL+QingKe+HuangYou&family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@400;600;700&display=swap');
+
+:root {
+  /* ---------- Color ---------- */
+
+  /* Brand surfaces */
+  --fl-black:        #000000;
+  --fl-yellow:       #F2C12E;   /* marigold — primary ink */
+  --fl-yellow-hot:   #FFD23A;   /* hover-up step */
+  --fl-yellow-warm:  #D9A722;   /* hover-down step */
+  --fl-wine:         #4A1622;   /* secondary surface */
+  --fl-wine-deep:    #2E0E16;   /* shadow on wine */
+  --fl-wine-soft:    #6B1F2E;   /* hover-up step on wine */
+  --fl-cream:        #F1EDE2;   /* paper menu */
+  --fl-cream-warm:   #E8E1CE;
+  --fl-ink:          #1A1106;   /* body text on cream */
+  --fl-white:        #FFFFFF;
+
+  /* Functional foreground / background — dark mode is default */
+  --fl-bg:           var(--fl-black);
+  --fl-bg-2:         #0A0604;
+  --fl-bg-elev:      #14100A;
+  --fl-fg:           var(--fl-yellow);
+  --fl-fg-soft:      rgba(242, 193, 46, 0.78);
+  --fl-fg-mute:      rgba(242, 193, 46, 0.50);
+  --fl-fg-faint:     rgba(242, 193, 46, 0.22);
+  --fl-fg-cream:     var(--fl-cream);
+  --fl-rule:         rgba(242, 193, 46, 0.35);
+  --fl-rule-strong:  var(--fl-yellow);
+  --fl-rule-cream:   rgba(74, 22, 34, 0.60);
+
+  /* Semantic */
+  --fl-success:      #6FA85B;
+  --fl-warning:      #E08E1A;
+  --fl-danger:       #B23A2A;
+  --fl-info:         var(--fl-yellow);
+
+  /* ---------- Type ---------- */
+  --fl-font-display: 'Monoton', 'ZCOOL QingKe HuangYou', 'Bowlby One', system-ui, sans-serif;
+  --fl-font-body:    'Manrope', 'Noto Sans SC', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fl-font-script:  'Caveat', 'Reenie Beanie', cursive;
+  --fl-font-zh:      'ZCOOL QingKe HuangYou', 'Noto Serif SC', 'PingFang SC', serif;
+  --fl-font-zh-body: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --fl-font-mono:    'JetBrains Mono', 'SF Mono', ui-monospace, monospace;
+
+  /* Type scale (px / line-height) */
+  --fl-fs-display:   clamp(56px, 9vw, 128px);
+  --fl-fs-h1:        clamp(40px, 6vw, 72px);
+  --fl-fs-h2:        clamp(28px, 4vw, 44px);
+  --fl-fs-h3:        24px;
+  --fl-fs-h4:        20px;
+  --fl-fs-body:      16px;
+  --fl-fs-small:     14px;
+  --fl-fs-caption:   11px;
+
+  --fl-lh-display:   0.96;
+  --fl-lh-heading:   1.10;
+  --fl-lh-body:      1.55;
+  --fl-lh-tight:     1.25;
+
+  --fl-ls-caps:      0.14em;
+  --fl-ls-tight:     -0.01em;
+
+  /* ---------- Spacing ---------- */
+  --fl-space-0:  0;
+  --fl-space-1:  4px;
+  --fl-space-2:  8px;
+  --fl-space-3:  12px;
+  --fl-space-4:  16px;
+  --fl-space-5:  24px;
+  --fl-space-6:  32px;
+  --fl-space-7:  48px;
+  --fl-space-8:  64px;
+  --fl-space-9:  96px;
+  --fl-space-10: 128px;
+
+  /* ---------- Radii ---------- */
+  --fl-radius-sm:    2px;       /* photo prints */
+  --fl-radius-md:    8px;
+  --fl-radius-lg:    12px;      /* cards */
+  --fl-radius-xl:    20px;
+  --fl-radius-pill:  999px;
+  --fl-radius-fob:   18px 18px 18px 4px; /* room-key motel fob */
+
+  /* ---------- Borders ---------- */
+  --fl-border-hair:    1px solid var(--fl-rule);
+  --fl-border:         1px solid var(--fl-rule-strong);
+  --fl-border-cream:   1px solid var(--fl-rule-cream);
+  --fl-border-wine:    1px solid var(--fl-wine);
+
+  /* ---------- Shadow (used sparingly) ---------- */
+  --fl-shadow-prop:    0 18px 32px -12px rgba(0, 0, 0, 0.55);
+  --fl-shadow-card:    0 4px 14px -4px rgba(0, 0, 0, 0.4);
+  --fl-shadow-glow:    0 0 32px -4px rgba(242, 193, 46, 0.35);
+
+  /* ---------- Motion ---------- */
+  --fl-ease:           cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --fl-ease-out:       cubic-bezier(0.16, 1, 0.3, 1);
+  --fl-dur-fast:       120ms;
+  --fl-dur-base:       180ms;
+  --fl-dur-slow:       320ms;
+}
+
+/* =============================================================
+   Semantic helpers — drop-in classes
+   ============================================================= */
+
+.fl-display {
+  font-family: var(--fl-font-display);
+  font-size: var(--fl-fs-display);
+  line-height: var(--fl-lh-display);
+  letter-spacing: var(--fl-ls-tight);
+  color: var(--fl-yellow);
+  font-weight: 400;
+}
+
+.fl-h1 {
+  font-family: var(--fl-font-display);
+  font-size: var(--fl-fs-h1);
+  line-height: var(--fl-lh-heading);
+  color: var(--fl-yellow);
+  font-weight: 400;
+}
+
+.fl-h2 {
+  font-family: var(--fl-font-body);
+  font-size: var(--fl-fs-h2);
+  line-height: var(--fl-lh-heading);
+  color: var(--fl-yellow);
+  font-weight: 600;
+  letter-spacing: var(--fl-ls-tight);
+}
+
+.fl-h3 {
+  font-family: var(--fl-font-body);
+  font-size: var(--fl-fs-h3);
+  line-height: var(--fl-lh-tight);
+  color: var(--fl-yellow);
+  font-weight: 600;
+}
+
+.fl-body {
+  font-family: var(--fl-font-body);
+  font-size: var(--fl-fs-body);
+  line-height: var(--fl-lh-body);
+  color: var(--fl-fg-soft);
+  font-weight: 400;
+}
+
+.fl-caption {
+  font-family: var(--fl-font-body);
+  font-size: var(--fl-fs-caption);
+  line-height: 1.3;
+  letter-spacing: var(--fl-ls-caps);
+  text-transform: uppercase;
+  color: var(--fl-fg-mute);
+  font-weight: 500;
+}
+
+.fl-menu-item {
+  font-family: var(--fl-font-script);
+  font-size: 22px;
+  font-weight: 600;
+  font-style: italic;
+  color: var(--fl-yellow);
+  line-height: 1.1;
+}
+
+.fl-menu-sub {
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  color: var(--fl-fg-soft);
+  letter-spacing: 0.02em;
+}
+
+.fl-zh-display {
+  font-family: var(--fl-font-zh);
+  color: var(--fl-yellow);
+  letter-spacing: 0.06em;
+}
+
+/* Pill / capsule keyword (Luck · Openness · etc) */
+.fl-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 22px;
+  border: var(--fl-border);
+  border-radius: var(--fl-radius-pill);
+  color: var(--fl-yellow);
+  font-family: var(--fl-font-body);
+  font-size: 15px;
+  font-weight: 500;
+  background: transparent;
+  transition: background var(--fl-dur-base) var(--fl-ease-out),
+              color    var(--fl-dur-base) var(--fl-ease-out);
+}
+.fl-pill:hover {
+  background: var(--fl-yellow);
+  color: var(--fl-black);
+}
+
+/* Reset for cards rendered on dark */
+.fl-on-black { background: var(--fl-black); color: var(--fl-yellow); }
+.fl-on-wine  { background: var(--fl-wine);  color: var(--fl-yellow); }
+.fl-on-cream { background: var(--fl-cream); color: var(--fl-wine);   }

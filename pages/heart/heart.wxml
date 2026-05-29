@@ -1,0 +1,65 @@
+<view class="screen">
+  <fl-topbar logo="{{true}}">
+    <view slot="action" class="fl-heart-edit-btn" bindtap="goEdit">
+      <fl-icon name="edit" size="13" color="#F2C12E"></fl-icon>
+      编辑资料
+    </view>
+  </fl-topbar>
+
+  <scroll-view class="screen-scroll" scroll-y>
+    <view class="fl-heart-hero--mini">
+      <view class="fl-hero__eyebrow"><view class="dot"></view><text>Heart Lobby · 心动的 Lobby</text></view>
+    </view>
+
+    <view wx:if="{{hasMatch}}" class="fl-heart-meter fl-heart-meter--match" bindtap="openMatched">
+      <fl-icon name="heart-filled" size="12" color="#1a1614"></fl-icon>
+      <text class="fl-heart-meter__text">
+        <text style="font-weight:700;">You got a match!</text>
+        <text class="fl-heart-meter__sep"> · </text>点击查看
+      </text>
+      <view class="fl-heart-meter__close" catchtap="dismissMatch">
+        <fl-icon name="x" size="12" color="#1a1614"></fl-icon>
+      </view>
+    </view>
+
+    <view class="fl-heart-deck">
+      <view class="fl-heart-card fl-heart-card--back">
+        <image class="fl-heart-card__photo" src="{{next.photo}}" mode="aspectFill"></image>
+        <view class="fl-heart-card__photo-tint"></view>
+      </view>
+
+      <view class="fl-heart-card fl-heart-card--front" bindtap="openCandidate">
+        <image class="fl-heart-card__photo" src="{{current.photo}}" mode="aspectFill"></image>
+        <view class="fl-heart-card__photo-tint"></view>
+        <view class="fl-heart-card__overlay">
+          <view class="fl-heart-card__name">
+            {{current.displayName}}
+            <text class="fl-gender-mark">{{current.gender === 'male' ? '♂' : (current.gender === 'female' ? '♀' : '⚥')}}</text>
+          </view>
+          <view class="fl-heart-card__meta">
+            <text>{{current.city}}</text>
+            <text class="fl-heart-card__meta-dot">·</text>
+            <text>{{current.occupation}}</text>
+            <text class="fl-heart-card__meta-dot">·</text>
+            <text>想认识 {{seekLabel}}</text>
+          </view>
+          <view class="fl-heart-card__tagline">「{{current.tagline}}」</view>
+
+          <view class="fl-heart-actions">
+            <view class="fl-heart-act fl-heart-act--pass" catchtap="onPass">
+              <fl-icon name="x" size="22" color="#F2C12E" stroke-width="1.8"></fl-icon>
+            </view>
+            <text class="fl-heart-act-hint">点照片看完整资料</text>
+            <view class="fl-heart-act fl-heart-act--like" catchtap="onLike">
+              <fl-icon name="heart-filled" size="22" color="#000000"></fl-icon>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="fl-heart-deck-foot">✻ 划完今天的人，明天再来一轮 ✻</view>
+  </scroll-view>
+
+  <fl-tabbar active="heart"></fl-tabbar>
+</view>

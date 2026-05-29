@@ -1,0 +1,97 @@
+<view class="screen">
+  <fl-topbar logo="{{true}}" caption="Funky Lobby" title="个人中心"></fl-topbar>
+
+  <scroll-view class="screen-scroll" scroll-y>
+    <view class="fl-hero">
+      <view class="fl-hero__eyebrow"><view class="dot"></view><text>Profile · 个人中心</text></view>
+      <view class="fl-profile-head">
+        <view class="fl-avatar">{{user.initial}}</view>
+        <view>
+          <view class="fl-profile-name">{{user.nickName}}</view>
+          <view class="fl-mutecaps">会员 No. 0247</view>
+          <view class="fl-profile-status">已登录 · 可直接报名</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="fl-metric-grid fl-metric-grid--three">
+      <view class="fl-metric">
+        <text class="fl-metric__num">{{user.registered}}</text>
+        <text class="fl-metric__label">Registered</text>
+        <text class="fl-metric__sub">已报名</text>
+      </view>
+      <view class="fl-metric">
+        <text class="fl-metric__num">{{user.favorites}}</text>
+        <text class="fl-metric__label">Favorites</text>
+        <text class="fl-metric__sub">关注活动</text>
+      </view>
+      <view class="fl-metric fl-metric--heart">
+        <text class="fl-metric__num">{{matchCount}}</text>
+        <text class="fl-metric__label">Mutual ♥</text>
+        <text class="fl-metric__sub">互相心动</text>
+      </view>
+    </view>
+
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head">
+        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+        <view class="fl-section__head-col"><text class="fl-section__label">Account · 账户</text></view>
+      </view>
+    </view>
+
+    <view style="padding-bottom:12px;">
+      <view class="fl-list-row fl-list-row--accent" bindtap="goHeart">
+        <view class="fl-list-row__left">
+          <fl-icon name="heart-filled" size="18" color="#F2C12E"></fl-icon>
+          <view>
+            <view>心动的 Lobby</view>
+            <view class="fl-list-row__cap">Heart Lobby · 我的资料 + 心动结果</view>
+          </view>
+        </view>
+        <view class="fl-list-row__badge">{{matchCount}} 互相</view>
+      </view>
+
+      <view class="fl-list-row" bindtap="goMyEvents">
+        <view class="fl-list-row__left">
+          <fl-icon name="calendar" size="18" color="#F2C12E"></fl-icon>
+          <view>
+            <view>我的活动</view>
+            <view class="fl-list-row__cap">My Events</view>
+          </view>
+        </view>
+        <fl-icon name="chev" size="14" color="rgba(242,193,46,0.42)"></fl-icon>
+      </view>
+
+      <view class="fl-list-row">
+        <view class="fl-list-row__left">
+          <fl-icon name="info" size="18" color="#F2C12E"></fl-icon>
+          <view>
+            <view>关于 Funky Lobby</view>
+            <view class="fl-list-row__cap">About</view>
+          </view>
+        </view>
+        <fl-icon name="chev" size="14" color="rgba(242,193,46,0.42)"></fl-icon>
+      </view>
+
+      <view class="fl-list-row">
+        <view class="fl-list-row__left">
+          <fl-icon name="pin" size="18" color="#F2C12E"></fl-icon>
+          <view>
+            <view>怎么去</view>
+            <view class="fl-list-row__cap">Location</view>
+          </view>
+        </view>
+        <fl-icon name="chev" size="14" color="rgba(242,193,46,0.42)"></fl-icon>
+      </view>
+    </view>
+
+    <view class="fl-profile-foot">
+      <fl-icon name="flower" size="32" color="rgba(242,193,46,0.18)"></fl-icon>
+      <text class="fl-mutecaps">Check in to the Funky Side</text>
+      <view class="fl-signout" bindtap="signOut">Sign Out · 退出登录</view>
+    </view>
+  </scroll-view>
+
+  <fl-tabbar active="profile"></fl-tabbar>
+</view>

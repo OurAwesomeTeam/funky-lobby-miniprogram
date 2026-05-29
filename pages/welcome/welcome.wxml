@@ -1,0 +1,25 @@
+<view class="fl-welcome">
+  <view class="fl-welcome__art">
+    <fl-icon name="flower" size="132" color="#F2C12E"></fl-icon>
+    <view class="fl-welcome__art-pulse"></view>
+    <view class="fl-welcome__art-pulse2"></view>
+  </view>
+
+  <view class="fl-welcome__copy">
+    <view class="fl-welcome__eyebrow">
+      <view class="dot"></view>
+      饭趣酒堂 · Multi-sensory Social Space
+    </view>
+    <text class="fl-display-font fl-welcome__title">FUNKY LOBBY</text>
+    <text class="fl-welcome__tag">Check in to the funky side.</text>
+    <text class="fl-welcome__sub">上海 · 淮海中路 1680</text>
+  </view>
+
+  <view class="fl-welcome__cta">
+    <view class="fl-cta fl-welcome__primary" bindtap="goSignin">
+      Check In · 入场报到
+      <fl-icon name="arrow-right" size="13" color="#000000" stroke-width="1.8"></fl-icon>
+    </view>
+    <view class="fl-welcome__alt" bindtap="goStaff">Staff Entrance · 工作台入口</view>
+  </view>
+</view>

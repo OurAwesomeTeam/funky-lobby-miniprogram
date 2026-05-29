@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-cn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Funky Lobby × 活动小程序 — 重设计</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    /* ---------- Print-specific overrides ---------- */
+    @page {
+      /* Wide landscape so the multi-phone rows fit without horizontal slicing */
+      size: 1800px 2400px;
+      margin: 24px;
+    }
+
+    @media print {
+      html, body {
+        background: #050302 !important;
+      }
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      /* Hide the floating tweaks panel + its host button — print-only chrome out */
+      .tweaks-panel,
+      [class*="tweaks-panel"],
+      tweaks-panel,
+      #tweaks-root,
+      .tweaks-host,
+      [data-tweaks-panel],
+      [data-tweak-root] {
+        display: none !important;
+      }
+
+      /* Constrain canvas to a predictable width so phones land in tidy rows */
+      .canvas {
+        padding: 32px 40px 40px !important;
+        width: 1752px !important;     /* page width minus margins */
+        min-width: 1752px !important;
+        max-width: 1752px !important;
+        min-height: 0 !important;
+      }
+
+      /* Keep each phone intact across pages */
+      .phone-slot {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+
+      /* Avoid awful breaks right after a section header */
+      .canvas__sub-divider,
+      .canvas__section-divider,
+      .canvas__head {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        break-after: avoid !important;
+        page-break-after: avoid !important;
+      }
+
+      /* Make every section start on a fresh page so a row of phones isn't split */
+      .phones {
+        break-before: auto;
+        break-inside: avoid-page;
+        page-break-inside: avoid;
+      }
+
+      /* Disable hover transitions that can confuse layout calc during print */
+      * {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+  <script src="data.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- Component libraries -->
+  <script type="text/babel" src="lib/ios-frame.jsx"></script>
+  <script type="text/babel" src="lib/tweaks-panel.jsx"></script>
+
+  <!-- Screens & shared components -->
+  <script type="text/babel" src="screens/common.jsx"></script>
+  <script type="text/babel" src="screens/discover.jsx"></script>
+  <script type="text/babel" src="screens/detail.jsx"></script>
+  <script type="text/babel" src="screens/register.jsx"></script>
+  <script type="text/babel" src="screens/my-events.jsx"></script>
+  <script type="text/babel" src="screens/profile.jsx"></script>
+  <script type="text/babel" src="screens/admin.jsx"></script>
+  <script type="text/babel" src="screens/admin-events.jsx"></script>
+  <script type="text/babel" src="screens/admin-edit.jsx"></script>
+  <script type="text/babel" src="screens/admin-heart.jsx"></script>
+  <script type="text/babel" src="screens/heart-lobby.jsx"></script>
+  <script type="text/babel" src="screens/heart-candidate.jsx"></script>
+  <script type="text/babel" src="screens/heart-profile.jsx"></script>
+  <script type="text/babel" src="screens/live-nav.jsx"></script>
+
+  <!-- App entry -->
+  <script type="text/babel" src="app.jsx"></script>
+
+  <!-- Auto-print: wait for fonts + Babel-transformed React render, then print -->
+  <script type="text/babel">
+    (function autoPrint() {
+      const ready = async () => {
+        try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+        // Wait for the root to actually have rendered content (Babel JSX takes a moment)
+        const waitForRoot = () => new Promise((resolve) => {
+          const start = Date.now();
+          const check = () => {
+            const root = document.getElementById('root');
+            if (root && root.childElementCount > 0) return resolve();
+            if (Date.now() - start > 8000) return resolve();
+            requestAnimationFrame(check);
+          };
+          check();
+        });
+        await waitForRoot();
+        // Extra settle for images / late layout
+        await new Promise(r => setTimeout(r, 1200));
+        window.print();
+      };
+      if (document.readyState === 'complete') ready();
+      else window.addEventListener('load', ready);
+    })();
+  </script>
+</body>
+</html>

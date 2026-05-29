@@ -1,0 +1,95 @@
+<view class="screen">
+  <fl-topbar caption="Admin" title="心动的 Lobby 管理"></fl-topbar>
+
+  <scroll-view class="screen-scroll" scroll-y>
+    <view class="fl-hero fl-hero--admin">
+      <view class="fl-hero__eyebrow"><view class="dot"></view><text>Heart Admin · 心动管理 · 今天状态</text></view>
+    </view>
+
+    <view class="fl-metric-grid fl-metric-grid--quad fl-metric-grid--3up">
+      <view class="fl-metric"><text class="fl-metric__num">{{profiles.length}}</text><text class="fl-metric__label">Profiles</text><text class="fl-metric__sub">用户资料</text></view>
+      <view class="fl-metric"><text class="fl-metric__num">{{todayLikes}}</text><text class="fl-metric__label">Likes</text><text class="fl-metric__sub">今日心动</text></view>
+      <view class="fl-metric fl-metric--clickable"><text class="fl-metric__num">{{totalMatches}}</text><text class="fl-metric__label">Matches</text><text class="fl-metric__sub">明细 ↓</text></view>
+    </view>
+
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head">
+        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+        <view class="fl-section__head-col">
+          <text class="fl-section__label">Profiles · 用户资料 · {{profiles.length}}</text>
+          <text class="fl-section__title">资料列表</text>
+        </view>
+        <view class="fl-link-btn">Refresh</view>
+      </view>
+    </view>
+
+    <view class="fl-hidden-banner {{hiddenCount === 0 ? 'fl-hidden-banner--clear' : ''}}">
+      <view class="fl-hidden-banner__icon">
+        <fl-icon name="{{hiddenCount === 0 ? 'eye' : 'eye-off'}}" size="14" color="#000000"></fl-icon>
+      </view>
+      <view class="fl-hidden-banner__text">
+        <block wx:if="{{hiddenCount === 0}}">
+          <text style="display:block;font-weight:700;">全部资料对外可见</text>
+          <text style="display:block;margin-top:2px;font-size:10px;color:var(--fl-screen-soft);">All {{visibleCount}} profiles are visible in the Heart Lobby.</text>
+        </block>
+        <block wx:else>
+          <text style="display:block;font-weight:700;">当前有 {{hiddenCount}} 份资料处于隐藏状态</text>
+          <text style="display:block;margin-top:2px;font-size:10px;color:var(--fl-screen-soft);">{{hiddenCount}} hidden · {{visibleCount}} visible · 点开任一资料后可切换</text>
+        </block>
+      </view>
+      <text class="fl-hidden-banner__count">{{hiddenCount}}/{{profiles.length}}</text>
+    </view>
+
+    <view>
+      <view wx:for="{{profiles}}" wx:key="id" class="fl-admin-heart-row {{!item.visible ? 'fl-admin-heart-row--hidden' : ''}}" data-id="{{item.id}}" bindtap="openProfile">
+        <view class="fl-admin-heart-row__avatar">
+          <image class="fl-fill-img" src="{{item.photo}}" mode="aspectFill"></image>
+          <view wx:if="{{!item.visible}}" class="fl-admin-heart-row__avatar-veil"><fl-icon name="eye-off" size="16" color="#F2C12E"></fl-icon></view>
+        </view>
+        <view class="fl-admin-heart-row__main">
+          <view class="fl-admin-heart-row__name">{{item.displayName}}<text class="fl-gender-mark">{{item.mark}}</text></view>
+          <text class="fl-admin-heart-row__meta">{{item.city}} · 收到 <text style="color:var(--fl-screen-fg);font-weight:700;">{{item.receivedLikes}}</text> · 互相 <text style="color:var(--fl-screen-fg);font-weight:700;">{{item.matches}}</text></text>
+          <text wx:if="{{item.flag}}" class="fl-admin-heart-row__reason">⚑ {{item.flag}}</text>
+        </view>
+        <view class="fl-admin-heart-row__side">
+          <view class="fl-vis-pip {{item.visible ? 'fl-vis-pip--on' : 'fl-vis-pip--off'}}">
+            <fl-icon name="{{item.visible ? 'eye' : 'eye-off'}}" size="10" color="{{item.visible ? '#6FA85B' : '#E08E1A'}}"></fl-icon>
+            {{item.visible ? 'Visible' : 'Hidden'}}
+          </view>
+          <fl-icon name="chev" size="14" color="rgba(242,193,46,0.42)"></fl-icon>
+        </view>
+      </view>
+    </view>
+
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head">
+        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+        <view class="fl-section__head-col">
+          <text class="fl-section__label">Matches · 互相心动明细 · {{matchPairs.length}}+</text>
+          <text class="fl-section__title">最近互相</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="fl-admin-match-list">
+      <view wx:for="{{matchPairs}}" wx:key="id" class="fl-admin-match-pair">
+        <view class="fl-admin-match-pair__side">
+          <view class="fl-admin-match-pair__avatar"><image class="fl-fill-img" src="{{item.a.photo}}" mode="aspectFill"></image></view>
+          <text class="fl-admin-match-pair__name">{{item.a.name}}<text class="fl-gender-mark">{{item.a.mark}}</text></text>
+        </view>
+        <view class="fl-admin-match-pair__heart"><fl-icon name="heart-filled" size="14" color="#000000"></fl-icon></view>
+        <view class="fl-admin-match-pair__side fl-admin-match-pair__side--right">
+          <text class="fl-admin-match-pair__name">{{item.b.name}}<text class="fl-gender-mark">{{item.b.mark}}</text></text>
+          <view class="fl-admin-match-pair__avatar"><image class="fl-fill-img" src="{{item.b.photo}}" mode="aspectFill"></image></view>
+        </view>
+        <view class="fl-admin-match-pair__when">{{item.when}}</view>
+      </view>
+    </view>
+
+    <view style="height:16px;"></view>
+  </scroll-view>
+
+  <fl-tabbar active="admin-heart" admin="{{true}}"></fl-tabbar>
+</view>

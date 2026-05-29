@@ -1,0 +1,2 @@
+/* uses global .fl-event-card etc. */
+.fl-stamp { white-space: pre-line; }

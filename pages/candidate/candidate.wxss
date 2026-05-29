@@ -1,0 +1,2 @@
+.fl-heart-stamp { transform: rotate(-14deg); }
+.fl-heart-stamp__text { white-space: pre-line; }

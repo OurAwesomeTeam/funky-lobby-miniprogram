@@ -1,0 +1,39 @@
+<view class="fl-event-card" bindtap="onOpen">
+  <view class="fl-event-cover">
+    <image class="fl-event-cover__img" src="{{event.cover}}" mode="aspectFill"></image>
+    <view class="fl-event-cover__grad"></view>
+
+    <view class="fl-cover-bar">
+      <text class="fl-cover-bar__date">{{dateLabel}} · {{event.weekday}}</text>
+      <text class="fl-cover-bar__time">{{timeLabel}}</text>
+    </view>
+
+    <view wx:if="{{showCheckedIn || registered}}" class="fl-stamp">已报名{{'\n'}}✻</view>
+
+    <view wx:if="{{!registered}}" class="fl-fav-btn {{isFav ? 'fl-fav-btn--on' : ''}}" catchtap="onToggleFav">
+      <fl-icon name="{{isFav ? 'bookmark-filled' : 'bookmark'}}" size="14" color="{{isFav ? '#F2C12E' : '#F1EDE2'}}"></fl-icon>
+    </view>
+  </view>
+
+  <view class="fl-event-body">
+    <text class="fl-event-title">{{event.title}}</text>
+    <text class="fl-event-zh">{{event.subtitle}}</text>
+    <view class="fl-event-meta">
+      <view class="fl-event-meta__item">
+        <fl-icon name="users" size="12" color="rgba(242,193,46,0.85)"></fl-icon>
+        {{event.going}}/{{event.capacity || '∞'}}
+      </view>
+      <view class="fl-event-meta__item">
+        <fl-icon name="pin" size="12" color="rgba(242,193,46,0.85)"></fl-icon>
+        淮海中路 1680
+      </view>
+    </view>
+    <view class="fl-event-row">
+      <text class="fl-event-row__price">{{event.price}}</text>
+      <view wx:if="{{showCheckedIn || registered}}" class="fl-checked-in"><view class="dot"></view>已报名</view>
+      <view wx:else class="fl-event-row__cta" catchtap="onRegister">
+        立即报名 <fl-icon name="arrow-right" size="12" color="#000000" stroke-width="1.8"></fl-icon>
+      </view>
+    </view>
+  </view>
+</view>
