@@ -1,0 +1,50 @@
+// Thin wrapper around WeChat Cloud Development.
+//
+// Centralizes wx.cloud.init and gives a uniform calling convention:
+//  - callFn(name, data)  → resolves with res.data, rejects with {code,msg} on error
+//  - db()                → the cloud database handle (for public direct reads)
+//  - available()         → whether cloud is configured & usable (else LOCAL mode)
+//
+// Cloud functions return { code: 0, data } on success or { code: <non-zero>, msg }
+// on failure. callFn unwraps that so callers get plain data or a thrown error.
+const cfg = require('../config.js');
+
+let inited = false;
+
+function ensureInit() {
+  if (inited) return true;
+  if (!wx.cloud || !cfg.CLOUD_ENV) return false;
+  try {
+    wx.cloud.init({ env: cfg.CLOUD_ENV, traceUser: true });
+    inited = true;
+  } catch (e) {
+    return false;
+  }
+  return true;
+}
+
+function available() { return ensureInit(); }
+
+function callFn(name, data) {
+  if (!ensureInit()) return Promise.reject({ code: -1, msg: 'cloud_not_configured' });
+  return wx.cloud
+    .callFunction({ name, data: data || {} })
+    .then((r) => r.result)
+    .then((res) => {
+      if (!res || res.code !== 0) throw (res || { code: -1, msg: 'empty_result' });
+      return res.data;
+    });
+}
+
+function db() {
+  ensureInit();
+  return wx.cloud.database();
+}
+
+// db.command helper (for _.eq / _.neq / _.inc etc. on the client side)
+function command() {
+  ensureInit();
+  return wx.cloud.database().command;
+}
+
+module.exports = { available, callFn, db, command };

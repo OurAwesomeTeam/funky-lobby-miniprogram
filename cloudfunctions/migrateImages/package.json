@@ -1,0 +1,9 @@
+{
+  "name": "migrateImages",
+  "version": "1.0.0",
+  "description": "Admin tool: rewrite event/heart image refs to cloud fileIDs.",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

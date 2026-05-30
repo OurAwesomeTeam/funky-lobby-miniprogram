@@ -11,6 +11,11 @@
       <text class="fl-admin-list-summary__label">{{meta.zh}}的活动 · <text style="color:var(--fl-screen-fg);font-weight:700;"> {{totalReg}} </text> 人累计报名</text>
     </view>
 
+    <view class="fl-admin-newbtn" bindtap="newEvent">
+      <fl-icon name="plus" size="13" color="#0a0a0a"></fl-icon>
+      <text>新建活动</text>
+    </view>
+
     <view wx:if="{{rows.length === 0}}" class="fl-admin-list-empty">✻ 还没有{{meta.zh}}的活动</view>
     <view wx:else>
       <view wx:for="{{rows}}" wx:key="id" class="fl-admin-row" data-id="{{item.ev.id}}" bindtap="openEdit">

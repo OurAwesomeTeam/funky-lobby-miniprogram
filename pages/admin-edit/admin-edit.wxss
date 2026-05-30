@@ -1,1 +1,39 @@
 .fl-edit-about { font-family: var(--fl-font-zh-body); font-size: 13px; color: var(--fl-screen-fg); line-height: 1.65; }
+
+.fl-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+  padding: 9px 11px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  color: var(--fl-screen-fg);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1rpx solid rgba(242, 193, 46, 0.22);
+  border-radius: 8px;
+  min-height: 20px;
+}
+.fl-input--ph, .fl-input__ph { color: var(--fl-screen-mute); }
+
+.fl-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--fl-screen-fg);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1rpx solid rgba(242, 193, 46, 0.22);
+  border-radius: 8px;
+  min-height: 88px;
+}
+
+.fl-roster-link {
+  margin-top: 8px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  color: var(--fl-yellow, #F2C12E);
+  letter-spacing: 0.03em;
+}
+.fl-roster-link:active { opacity: 0.7; }

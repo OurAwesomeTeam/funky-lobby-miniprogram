@@ -20,6 +20,19 @@
       Check In · 入场报到
       <fl-icon name="arrow-right" size="13" color="#000000" stroke-width="1.8"></fl-icon>
     </view>
+    <view class="fl-welcome__secondary" bindtap="bookTable">
+      Book a Table · 订座/菜单 <text class="fl-welcome__secondary-arrow">↗</text>
+    </view>
     <view class="fl-welcome__alt" bindtap="goStaff">Staff Entrance · 工作台入口</view>
+  </view>
+
+  <!-- Booking QR sheet: long-press the code to open the venue's Meituan page -->
+  <view wx:if="{{bookSheet}}" class="fl-booksheet" bindtap="closeBookSheet">
+    <view class="fl-booksheet__card" catchtap="noop">
+      <view class="fl-booksheet__title">Book a Table · 订座 / 菜单</view>
+      <image class="fl-booksheet__qr" src="{{bookQr}}" mode="widthFix" show-menu-by-longpress bindtap="previewQr"></image>
+      <view class="fl-booksheet__hint">{{bookCaption}}</view>
+      <view class="fl-booksheet__close" catchtap="closeBookSheet">关闭</view>
+    </view>
   </view>
 </view>

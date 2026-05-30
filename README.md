@@ -8,7 +8,7 @@ matching flow and a back-of-house admin mode.
 ## Run it
 
 1. Open the **WeChat DevTools** (微信开发者工具) and import this folder as a mini program.
-2. Use a test AppID (the project is set to `touristappid`), or your own.
+2. The project is set to AppID `wxa4421a8af0d815d2` (required for cloud features).
 3. The Monoton / Manrope display fonts load at runtime via `wx.loadFontFace` from Google
    Fonts. In DevTools enable **本地设置 → 不校验合法域名** (or add `fonts.gstatic.com` to the
    request domain allowlist) so they load; without them the UI falls back to a bold sans.

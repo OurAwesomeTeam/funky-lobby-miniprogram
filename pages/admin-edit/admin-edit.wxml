@@ -1,12 +1,12 @@
-<view class="screen" wx:if="{{ev}}">
-  <fl-topbar back="{{true}}" caption="Edit Event" title="{{ev.title}}"></fl-topbar>
+<view class="screen" wx:if="{{form}}">
+  <fl-topbar back="{{true}}" caption="Edit Event" title="{{form.title || '新活动'}}"></fl-topbar>
 
   <scroll-view class="screen-scroll" scroll-y>
     <view class="fl-status-strip">
-      <view class="fl-status-strip__pip {{ev.draft ? 'fl-status-strip__pip--draft' : ''}}"></view>
+      <view class="fl-status-strip__pip {{(ev.status !== 'published') ? 'fl-status-strip__pip--draft' : ''}}"></view>
       <view class="fl-status-strip__text">
-        {{ev.draft ? '草稿 · 仅工作台可见' : '已发布 · 用户端可见'}}
-        <text style="display:block;font-size:9px;letter-spacing:0.22em;text-transform:uppercase;color:var(--fl-screen-mute);margin-top:2px;">{{ev.draft ? 'Draft · Admin Only' : 'Live · Public'}}</text>
+        {{ev.status === 'published' ? '已发布 · 用户端可见' : (ev.status === 'completed' ? '已结束' : '草稿 · 仅工作台可见')}}
+        <text style="display:block;font-size:9px;letter-spacing:0.22em;text-transform:uppercase;color:var(--fl-screen-mute);margin-top:2px;">{{ev.status === 'published' ? 'Live · Public' : 'Draft · Admin Only'}}</text>
       </view>
     </view>
 
@@ -14,12 +14,12 @@
       <view class="fl-section__rule"></view>
       <view class="fl-section__head"><fl-icon name="flower" size="12" color="#F2C12E"></fl-icon><view class="fl-section__head-col"><text class="fl-section__label">Cover · 活动封面</text></view></view>
     </view>
-    <view class="fl-cover-picker">
-      <image class="fl-cover-picker__img" src="{{ev.cover}}" mode="aspectFill"></image>
+    <view class="fl-cover-picker" bindtap="chooseCover">
+      <image wx:if="{{form.cover}}" class="fl-cover-picker__img" src="{{form.cover}}" mode="aspectFill"></image>
       <view class="fl-cover-picker__inner">
         <fl-icon name="camera" size="22" color="#F2C12E"></fl-icon>
-        <view class="fl-cover-picker__title">更换封面</view>
-        <view class="fl-cover-picker__sub">Tap to replace</view>
+        <view class="fl-cover-picker__title">{{form.cover ? '更换封面' : '上传封面'}}</view>
+        <view class="fl-cover-picker__sub">Tap to upload</view>
       </view>
     </view>
 
@@ -28,24 +28,36 @@
       <view class="fl-section__head"><fl-icon name="flower" size="12" color="#F2C12E"></fl-icon><view class="fl-section__head-col"><text class="fl-section__label">Basics · 基础信息</text></view></view>
     </view>
     <view style="padding:0 var(--fl-pad-x);">
-      <view class="fl-field"><text class="fl-field__label">Title · 活动名称</text><text class="fl-field__value">{{ev.title}}</text></view>
-      <view class="fl-field"><text class="fl-field__label">Subtitle · 副标题</text><text class="fl-field__value">{{ev.subtitle}}</text></view>
-      <view style="display:grid;grid-template-columns:1fr 1fr;">
-        <view class="fl-field"><text class="fl-field__label">Time · 时间</text><text class="fl-field__value">{{ev.startTime}}–{{ev.endTime}}</text></view>
-        <view class="fl-field"><text class="fl-field__label">Date · 日期</text><text class="fl-field__value">{{ev.shortDate}}</text></view>
+      <view class="fl-field"><text class="fl-field__label">Title · 活动名称</text>
+        <input class="fl-input" value="{{form.title}}" data-field="title" bindinput="onField" placeholder="活动名称" placeholder-class="fl-input__ph" /></view>
+      <view class="fl-field"><text class="fl-field__label">Subtitle · 副标题</text>
+        <input class="fl-input" value="{{form.subtitle}}" data-field="subtitle" bindinput="onField" placeholder="一句话副标题" placeholder-class="fl-input__ph" /></view>
+
+      <view style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px;">
+        <view class="fl-field"><text class="fl-field__label">Date · 日期</text>
+          <picker mode="date" value="{{form.date}}" bindchange="onDate">
+            <view class="fl-input {{form.date ? '' : 'fl-input--ph'}}">{{form.date || '选择日期'}}</view>
+          </picker></view>
+        <view class="fl-field"><text class="fl-field__label">Room · 房号</text>
+          <input class="fl-input" value="{{form.room}}" data-field="room" bindinput="onField" placeholder="如 1680" placeholder-class="fl-input__ph" /></view>
       </view>
 
-      <view class="fl-field">
-        <text class="fl-field__label">Schedule · 日程</text>
-        <view class="fl-edit-schedule">
-          <view wx:for="{{ev.schedule}}" wx:key="time" class="fl-edit-schedule__row">
-            <view class="fl-edit-schedule__time">{{item.time}}</view>
-            <view class="fl-edit-schedule__title">{{item.title}}</view>
-            <view class="fl-edit-schedule__remove"><fl-icon name="trash" size="12" color="rgba(242,193,46,0.42)"></fl-icon></view>
-          </view>
-          <view class="fl-edit-schedule__add"><fl-icon name="plus" size="11" color="rgba(242,193,46,0.7)"></fl-icon> 添加一项日程</view>
-        </view>
+      <view style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px;">
+        <view class="fl-field"><text class="fl-field__label">Start · 开始</text>
+          <picker mode="time" value="{{form.startTime}}" bindchange="onStart">
+            <view class="fl-input {{form.startTime ? '' : 'fl-input--ph'}}">{{form.startTime || '开始时间'}}</view>
+          </picker></view>
+        <view class="fl-field"><text class="fl-field__label">End · 结束</text>
+          <picker mode="time" value="{{form.endTime}}" bindchange="onEnd">
+            <view class="fl-input {{form.endTime ? '' : 'fl-input--ph'}}">{{form.endTime || '结束时间'}}</view>
+          </picker></view>
       </view>
+
+      <view class="fl-field"><text class="fl-field__label">Category · 分类</text>
+        <input class="fl-input" value="{{form.category}}" data-field="category" bindinput="onField" placeholder="如 社交 / DJ / 工作坊" placeholder-class="fl-input__ph" /></view>
+
+      <view class="fl-field"><text class="fl-field__label">Tags · 标签（空格分隔）</text>
+        <input class="fl-input" value="{{tagsText}}" bindinput="onTags" placeholder="社交 开放夜" placeholder-class="fl-input__ph" /></view>
 
       <view class="fl-field">
         <text class="fl-field__label">Capacity · 最大人数</text>
@@ -58,6 +70,7 @@
           <view class="fl-capacity-stepper__btn" bindtap="capInc">+</view>
           <text class="fl-capacity-stepper__current">当前 {{ev.going || 0}} 人已报名</text>
         </view>
+        <view wx:if="{{!isNew}}" class="fl-roster-link" bindtap="viewRoster">查看报名名单 ›</view>
       </view>
 
       <view class="fl-field">
@@ -77,24 +90,6 @@
           <view wx:if="{{priceMode === 'free'}}" class="fl-price-field__hint">免费活动。仍需用户报名以预约名额。</view>
         </view>
       </view>
-
-      <view class="fl-field">
-        <text class="fl-field__label">Tags · 标签</text>
-        <view style="display:flex;gap:6px;flex-wrap:wrap;">
-          <text wx:for="{{ev.tags}}" wx:key="*this" class="fl-detail-tags__chip">{{item}} ×</text>
-          <text class="fl-detail-tags__chip" style="color:var(--fl-screen-mute);">+ 添加</text>
-        </view>
-      </view>
-    </view>
-
-    <view class="fl-section">
-      <view class="fl-section__rule"></view>
-      <view class="fl-section__head"><fl-icon name="flower" size="12" color="#F2C12E"></fl-icon><view class="fl-section__head-col"><text class="fl-section__label">Location · 活动地点</text></view></view>
-    </view>
-    <view class="fl-map" style="margin:0 var(--fl-pad-x);">
-      <text class="fl-map__label">HUAIHAI MIDDLE RD</text>
-      <view class="fl-map__pin"><fl-icon name="pin" size="26" color="#F2C12E"></fl-icon></view>
-      <view class="fl-map__addr"><small>Tap to change</small>上海市徐汇区淮海中路 1680 号</view>
     </view>
 
     <view class="fl-section">
@@ -102,16 +97,16 @@
       <view class="fl-section__head"><fl-icon name="flower" size="12" color="#F2C12E"></fl-icon><view class="fl-section__head-col"><text class="fl-section__label">About · 活动介绍</text></view></view>
     </view>
     <view style="padding:0 var(--fl-pad-x) 16px;">
-      <view class="fl-edit-about">{{ev.blurb}}</view>
+      <textarea class="fl-textarea" value="{{form.blurb}}" data-field="blurb" bindinput="onField" placeholder="活动介绍…" placeholder-class="fl-input__ph" auto-height maxlength="-1"></textarea>
     </view>
   </scroll-view>
 
   <view class="fl-admin-actions">
     <view class="fl-admin-actions__row">
-      <view class="fl-cta fl-cta--outline" style="height:44px;font-size:12px;">保存草稿</view>
-      <view class="fl-cta" style="height:44px;font-size:12px;">{{ev.draft ? '发布' : '保存发布'}}</view>
+      <view class="fl-cta fl-cta--outline" style="height:44px;font-size:12px;" bindtap="saveDraft">{{isNew ? '存为草稿' : '保存'}}</view>
+      <view class="fl-cta" style="height:44px;font-size:12px;" bindtap="savePublish">{{ev.status === 'published' ? '保存并更新' : '发布'}}</view>
     </view>
-    <view class="fl-admin-actions__danger">Delete Event · 删除活动</view>
+    <view wx:if="{{!isNew}}" class="fl-admin-actions__danger" bindtap="remove">Delete Event · 删除活动</view>
   </view>
 
   <fl-tabbar active="admin" admin="{{true}}"></fl-tabbar>

@@ -14,6 +14,7 @@
     "pages/admin/admin",
     "pages/admin-events/admin-events",
     "pages/admin-edit/admin-edit",
+    "pages/admin-registrations/admin-registrations",
     "pages/admin-heart/admin-heart",
     "pages/admin-heart-profile/admin-heart-profile"
   ],
@@ -26,5 +27,9 @@
   "componentFramework": "glass-easel",
   "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json",
+  "navigateToMiniProgramAppIdList": [
+    "wx2c348cf579062e56",
+    "wxde8ac0a21135c07d"
+  ],
   "style": "v2"
 }

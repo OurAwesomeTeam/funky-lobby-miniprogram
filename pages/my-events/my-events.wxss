@@ -1,1 +1,13 @@
 /* uses global styles */
+
+.fl-my-event { position: relative; }
+.fl-my-event__cancel {
+  text-align: center;
+  margin: -4px var(--fl-pad-x) 14px;
+  padding: 8px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: rgba(241, 237, 226, 0.5);
+}
+.fl-my-event__cancel:active { color: #d9534f; }

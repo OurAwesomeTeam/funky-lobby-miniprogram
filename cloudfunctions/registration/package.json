@@ -1,0 +1,9 @@
+{
+  "name": "registration",
+  "version": "1.0.0",
+  "description": "Event registration: sign up / cancel / list, with capacity transaction.",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

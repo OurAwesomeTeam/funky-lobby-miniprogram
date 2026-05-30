@@ -1,0 +1,12 @@
+# WeChat DevTools per-developer IDE state
+project.private.config.json
+
+# Cloud function dependencies (installed in the cloud via --r)
+cloudfunctions/**/node_modules/
+
+# OS / editor cruft
+.DS_Store
+
+# npm
+node_modules/
+miniprogram_npm/

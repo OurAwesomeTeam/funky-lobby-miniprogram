@@ -1,1 +1,18 @@
 /* uses global styles */
+
+.fl-admin-newbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 4px var(--fl-pad-x) 14px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--fl-yellow, #F2C12E);
+  color: #0a0a0a;
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.fl-admin-newbtn:active { opacity: 0.85; }

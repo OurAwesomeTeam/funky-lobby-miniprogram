@@ -1,0 +1,30 @@
+<view class="screen">
+  <fl-topbar back="{{true}}" caption="Registrations" title="报名名单"></fl-topbar>
+
+  <scroll-view class="screen-scroll" scroll-y>
+    <view class="fl-hero fl-hero--admin">
+      <view class="fl-hero__eyebrow"><view class="dot"></view><text>{{title}}</text></view>
+    </view>
+
+    <view class="fl-admin-list-summary">
+      <text class="fl-admin-list-summary__num">{{count}}</text>
+      <text class="fl-admin-list-summary__label">人已报名</text>
+    </view>
+
+    <view wx:if="{{!loading && rows.length === 0}}" class="fl-admin-list-empty">✻ 还没有人报名</view>
+
+    <view wx:else>
+      <view wx:for="{{rows}}" wx:key="id" class="fl-reg-row">
+        <view class="fl-reg-row__avatar">{{index + 1}}</view>
+        <view class="fl-reg-row__main">
+          <view class="fl-reg-row__name">{{item.name}}</view>
+          <view class="fl-reg-row__when">{{item.when}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view style="height:20px;"></view>
+  </scroll-view>
+
+  <fl-tabbar active="admin" admin="{{true}}"></fl-tabbar>
+</view>
