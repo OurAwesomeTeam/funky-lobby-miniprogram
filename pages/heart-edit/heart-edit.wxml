@@ -1,0 +1,78 @@
+<view class="screen" wx:if="{{form}}">
+  <fl-topbar back="{{true}}" caption="Heart Profile" title="{{isNew ? '创建资料' : '编辑资料'}}"></fl-topbar>
+
+  <scroll-view class="screen-scroll" scroll-y>
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head"><fl-icon name="flower" size="12" color="#F2C12E"></fl-icon><view class="fl-section__head-col"><text class="fl-section__label">Photos · 照片</text></view></view>
+    </view>
+    <view class="fl-he-photos">
+      <view wx:for="{{form.photos}}" wx:key="*this" class="fl-he-photo">
+        <image src="{{item}}" mode="aspectFill"></image>
+        <view class="fl-he-photo__del" data-i="{{index}}" bindtap="removePhoto">×</view>
+        <view wx:if="{{index === 0}}" class="fl-he-photo__primary">主图</view>
+      </view>
+      <view wx:if="{{form.photos.length < 6}}" class="fl-he-photo fl-he-photo--add" bindtap="addPhoto">
+        <fl-icon name="camera" size="22" color="#F2C12E"></fl-icon>
+        <text>添加</text>
+      </view>
+    </view>
+
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head"><fl-icon name="flower" size="12" color="#F2C12E"></fl-icon><view class="fl-section__head-col"><text class="fl-section__label">Basics · 基础</text></view></view>
+    </view>
+    <view style="padding:0 var(--fl-pad-x);">
+      <view class="fl-field"><text class="fl-field__label">昵称 · Name</text>
+        <input class="fl-input" value="{{form.displayName}}" data-field="displayName" bindinput="onField" placeholder="昵称" placeholder-class="fl-input__ph" /></view>
+
+      <view style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px;">
+        <view class="fl-field"><text class="fl-field__label">性别 · Gender</text>
+          <picker range="{{genders}}" range-key="label" value="{{genderIndex}}" bindchange="onGender">
+            <view class="fl-input">{{genders[genderIndex].label}}</view>
+          </picker></view>
+        <view class="fl-field"><text class="fl-field__label">年龄段 · Age</text>
+          <picker range="{{ageRanges}}" value="{{ageIndex}}" bindchange="onAge">
+            <view class="fl-input">{{ageRanges[ageIndex]}}</view>
+          </picker></view>
+      </view>
+
+      <view class="fl-field"><text class="fl-field__label">想认识 · Seeking（可多选）</text>
+        <view class="fl-he-chips">
+          <view wx:for="{{seeking}}" wx:key="value"
+            class="fl-he-chip {{form.seekingGenders.indexOf(item.value) > -1 ? 'fl-he-chip--on' : ''}}"
+            data-v="{{item.value}}" bindtap="toggleSeek">{{item.label}}</view>
+        </view>
+      </view>
+
+      <view style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px;">
+        <view class="fl-field"><text class="fl-field__label">城市 · City</text>
+          <input class="fl-input" value="{{form.city}}" data-field="city" bindinput="onField" placeholder="如 上海 · 徐汇" placeholder-class="fl-input__ph" /></view>
+        <view class="fl-field"><text class="fl-field__label">收入 · Income</text>
+          <picker range="{{incomes}}" value="{{incomeIndex}}" bindchange="onIncome">
+            <view class="fl-input">{{incomes[incomeIndex]}}</view>
+          </picker></view>
+      </view>
+
+      <view class="fl-field"><text class="fl-field__label">职业 · Job</text>
+        <input class="fl-input" value="{{form.occupation}}" data-field="occupation" bindinput="onField" placeholder="如 杂志编辑" placeholder-class="fl-input__ph" /></view>
+
+      <view class="fl-field"><text class="fl-field__label">一句话 · Tagline</text>
+        <input class="fl-input" value="{{form.tagline}}" data-field="tagline" bindinput="onField" placeholder="一句话介绍自己" placeholder-class="fl-input__ph" /></view>
+    </view>
+
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head"><fl-icon name="flower" size="12" color="#F2C12E"></fl-icon><view class="fl-section__head-col"><text class="fl-section__label">About · 自我介绍</text></view></view>
+    </view>
+    <view style="padding:0 var(--fl-pad-x) 16px;">
+      <textarea class="fl-textarea" value="{{form.bio}}" data-field="bio" bindinput="onField" placeholder="多说点关于你的事…" placeholder-class="fl-input__ph" auto-height></textarea>
+    </view>
+  </scroll-view>
+
+  <view class="fl-cta-bar">
+    <view class="fl-cta" style="width:100%;height:48px;" bindtap="save">{{isNew ? '创建并发布' : '保存'}}</view>
+  </view>
+
+  <fl-tabbar active="heart"></fl-tabbar>
+</view>

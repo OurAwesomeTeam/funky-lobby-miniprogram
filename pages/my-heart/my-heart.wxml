@@ -17,6 +17,15 @@
   <scroll-view class="screen-scroll" scroll-y>
     <!-- PROFILE TAB -->
     <block wx:if="{{tab === 'profile'}}">
+      <view wx:if="{{!hasProfile && !loading}}" class="fl-heart-empty">
+        <view class="fl-heart-empty__title">还没有心动资料</view>
+        <view class="fl-heart-empty__text">创建一份资料，出现在心动 Lobby，开始认识新朋友。</view>
+        <view class="fl-cta" style="width:auto;display:inline-flex;padding:0 24px;height:46px;" bindtap="goEdit">
+          创建资料 <fl-icon name="arrow-right" size="13" color="#000000" stroke-width="1.8"></fl-icon>
+        </view>
+      </view>
+
+      <block wx:if="{{hasProfile}}">
       <view class="fl-heart-me-photos">
         <view wx:for="{{me.photos}}" wx:key="*this" class="fl-heart-me-photo {{index === 0 ? 'fl-heart-me-photo--primary' : ''}}">
           <image src="{{item}}" mode="aspectFill"></image>
@@ -51,9 +60,10 @@
       </view>
 
       <view class="fl-heart-me-actions">
-        <view class="fl-cta fl-cta--outline"><fl-icon name="edit" size="14" color="#F2C12E"></fl-icon>编辑资料</view>
-        <view class="fl-heart-me-delete"><fl-icon name="trash" size="13" color="#B23A2A"></fl-icon>删除资料 · 会清空心动结果</view>
+        <view class="fl-cta fl-cta--outline" bindtap="goEdit"><fl-icon name="edit" size="14" color="#F2C12E"></fl-icon>编辑资料</view>
+        <view class="fl-heart-me-delete" bindtap="removeProfile"><fl-icon name="trash" size="13" color="#B23A2A"></fl-icon>删除资料 · 会清空心动结果</view>
       </view>
+      </block>
     </block>
 
     <!-- RESULTS TAB -->

@@ -65,8 +65,30 @@ function listRegistrations(eventId) {
   return cloud.callFn('registration', { action: 'listByEvent', eventId });
 }
 
+// ── Heart profiles ──
+function myHeartProfile() {
+  if (cloud.available()) return cloud.callFn('heartProfile', { action: 'mine' }).then((p) => (p ? normalize(p) : null));
+  return Promise.resolve(null);
+}
+function upsertHeartProfile(d) { return cloud.callFn('heartProfile', { action: 'upsert', data: d }); }
+function deleteHeartProfile() { return cloud.callFn('heartProfile', { action: 'delete' }); }
+function setHeartVisibility(visible) { return cloud.callFn('heartProfile', { action: 'setVisibility', visible }); }
+function browseHeartProfiles(limit) {
+  if (cloud.available()) return cloud.callFn('heartProfile', { action: 'browse', limit }).then((l) => (l || []).map(normalize));
+  return Promise.resolve([]);
+}
+function getHeartProfile(id) { return cloud.callFn('heartProfile', { action: 'get', id }).then(normalize); }
+function adminListHeartProfiles() {
+  return cloud.callFn('heartProfile', { action: 'adminList' }).then((l) => (l || []).map(normalize));
+}
+function adminUpdateHeartProfile(id, patch) {
+  return cloud.callFn('heartProfile', Object.assign({ action: 'adminUpdate', id }, patch));
+}
+
 module.exports = {
   statusOf,
   listEvents, getEvent, createEvent, updateEvent, deleteEvent, setEventStatus,
   registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,
+  myHeartProfile, upsertHeartProfile, deleteHeartProfile, setHeartVisibility,
+  browseHeartProfiles, getHeartProfile, adminListHeartProfiles, adminUpdateHeartProfile,
 };

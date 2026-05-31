@@ -1,21 +1,30 @@
-const data = require('../../utils/data.js');
-const store = require('../../utils/store.js');
+const api = require('../../utils/api.js');
 
-const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他' };
+const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他', private: '暂不公开' };
+function mark(g) { return g === 'male' ? '♂' : (g === 'female' ? '♀' : '⚥'); }
 
 Page({
   data: { p: null, genderLabel: '—', genderMark: '' },
   onLoad(q) { this.id = q.id; this.refresh(); },
+
   refresh() {
-    const p = data.HEART_PROFILES.find((x) => x.id === this.id) || data.HEART_PROFILES[0];
-    this.setData({
-      p: Object.assign({}, p),
-      genderLabel: GENDER[p.gender] || '—',
-      genderMark: p.gender === 'male' ? '♂' : (p.gender === 'female' ? '♀' : '⚥'),
+    api.getHeartProfile(this.id).then((doc) => {
+      if (!doc) return;
+      const p = Object.assign({}, doc, {
+        photo: (doc.photos && doc.photos[0]) || '',
+        receivedLikes: doc.receivedLikes || 0,
+        matches: doc.matches || 0,
+      });
+      this.setData({ p, genderLabel: GENDER[doc.gender] || '—', genderMark: mark(doc.gender) });
     });
   },
+
   toggle() {
-    store.toggleVisibility(this.id);
-    this.refresh();
+    const p = this.data.p;
+    if (!p) return;
+    wx.showLoading({ title: '处理中', mask: true });
+    api.adminUpdateHeartProfile(this.id, { visible: !p.visible })
+      .then(() => { wx.hideLoading(); this.refresh(); })
+      .catch((e) => { wx.hideLoading(); wx.showToast({ title: (e && e.msg) || '操作失败', icon: 'none' }); });
   },
 });

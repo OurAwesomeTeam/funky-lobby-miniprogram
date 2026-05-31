@@ -10,6 +10,7 @@
     "pages/heart/heart",
     "pages/candidate/candidate",
     "pages/my-heart/my-heart",
+    "pages/heart-edit/heart-edit",
     "pages/profile/profile",
     "pages/admin/admin",
     "pages/admin-events/admin-events",
