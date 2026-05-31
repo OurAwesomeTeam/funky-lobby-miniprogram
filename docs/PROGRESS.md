@@ -6,8 +6,9 @@
 ## 一、总览
 
 Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后台管理）。
-起点是一个**纯静态原型**（数据写死在 `utils/data.js`），现已完成 **Phase 0 / 1 / 2** 的云端化改造：
-活动、报名、心动资料、喜欢/匹配四大模块的核心增删查改全部落到**微信云开发**，并通过自动化在真机模拟器上逐项验证。
+起点是一个**纯静态原型**（数据写死在 `utils/data.js`），现已完成 **Phase 0 / 1 / 2 / 3** 的云端化改造：
+活动、报名、心动资料、喜欢/匹配四大模块的核心增删查改全部落到**微信云开发**，并通过自动化在真机模拟器上逐项验证；
+同时支持**匿名浏览**，仅在涉及身份的动作（报名 / 建资料 / 喜欢）前要求微信登录。
 
 - **AppID**：`wxa4421a8af0d815d2`
 - **云环境**：`cloud1-d5gbek9nyfa557917`（写在 `config.js`；留空则回退本地数据）
@@ -26,7 +27,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 ### 云函数（7 个，均已部署）
 | 函数 | 作用 | 鉴权 |
 |---|---|---|
-| `login` | 取 openid、upsert 用户、返回角色 | 登录用户 |
+| `login` | 取 openid、upsert 用户、返回角色；带 `profile` 时标记 `onboarded=true` | 登录用户 |
 | `seed` | 一次性：建集合 + 种子数据 + 设管理员（幂等） | 一次性 |
 | `event` | 活动 list/get/create/update/delete/publish… | 读公开 / 写管理员 |
 | `registration` | 报名 create/cancel/listMine/isRegistered/listByEvent（容量事务） | 登录 / 名单限管理员 |
@@ -38,7 +39,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 `users` · `events` · `registrations` · `heartProfiles` · `likes` · `matches`
 （由 `seed` 自动创建）
 
-## 三、已完成功能（Phase 0 / 1 / 2）
+## 三、已完成功能（Phase 0 / 1 / 2 / 3）
 
 ### Phase 0 — 云环境地基 ✅
 - `config.js`（CLOUD_ENV）、`utils/cloud.js`、`app.js` 启动调 `login`
@@ -67,6 +68,16 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 | 互相喜欢自动生成匹配（事务、去重） | ✅ |
 | 收到的喜欢（匿名计数）、互相心动列表 | ✅ |
 | 管理员：今日心动 / 匹配明细 | ✅ |
+
+### Phase 3 — 匿名浏览 + 登录门禁 ✅
+| 功能 | 状态 |
+|---|---|
+| 欢迎页直接进入 `discover`，不再强制登录（移除旧 `signin` 页） | ✅ |
+| 新组件 `login-sheet`（`chooseAvatar` 取头像 + 输入昵称）+ `utils/auth.js` 的 `ensureLogin` | ✅ |
+| 身份动作前置登录门禁：报名 `register`、心动资料 `heart-edit`、喜欢/不喜欢（`heart` / `candidate`） | ✅ |
+| `login` 云函数：携带 `profile` 时把用户标记为 `onboarded=true` | ✅ |
+| `profile` 页未登录态展示 + 登录按钮 | ✅ |
+| 欢迎页：wordmark 换成门店 logo（2/3 宽）、更新 CTA 文案 | ✅ |
 
 ### 资源与打包 ✅
 - 内容图片（活动/人物照）移出主包到 `cloud-assets/`（已排除打包），并上传云存储用 fileID

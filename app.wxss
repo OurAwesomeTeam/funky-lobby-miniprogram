@@ -165,13 +165,13 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
   padding: 18px 18px 16px; color: var(--fl-yellow);
   display: flex; flex-direction: column; gap: 10px;
 }
-.fl-event-title { font-weight: 700; font-size: 22px; letter-spacing: 0.01em; color: var(--fl-yellow); margin: 0; }
+.fl-event-title { font-weight: 700; font-size: 27px; letter-spacing: 0.01em; color: var(--fl-yellow); margin: 0; }
 .fl-event-zh { font-family: var(--fl-font-zh-body); font-size: 13px; color: rgba(242,193,46,0.85); margin: -6px 0 0; }
-.fl-event-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; letter-spacing: 0.06em; color: rgba(242,193,46,0.85); }
+.fl-event-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; letter-spacing: 0.06em; color: rgba(242,193,46,0.85); }
 .fl-event-meta__item { display: flex; align-items: center; gap: 5px; }
 .fl-event-row {
   display: flex; align-items: center; justify-content: space-between;
-  border-top: 1px dashed rgba(242,193,46,0.5); padding-top: 12px; margin-top: 4px;
+  border-top: 1px solid rgba(242,193,46,0.5); padding-top: 12px; margin-top: 4px;
 }
 .fl-event-row__price { font-weight: 700; font-size: 16px; letter-spacing: 0.02em; color: var(--fl-screen-fg); }
 .fl-event-row__cta {
