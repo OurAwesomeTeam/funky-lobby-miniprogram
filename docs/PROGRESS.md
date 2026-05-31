@@ -1,0 +1,125 @@
+# Funky Lobby · 开发进度文档
+
+> 更新时间：2026-05-30
+> 配套文档：功能设计见 [`FEATURE_DESIGN.md`](./FEATURE_DESIGN.md)；云端部署见 [`../cloudfunctions/README.md`](../cloudfunctions/README.md)
+
+## 一、总览
+
+Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后台管理）。
+起点是一个**纯静态原型**（数据写死在 `utils/data.js`），现已完成 **Phase 0 / 1 / 2** 的云端化改造：
+活动、报名、心动资料、喜欢/匹配四大模块的核心增删查改全部落到**微信云开发**，并通过自动化在真机模拟器上逐项验证。
+
+- **AppID**：`wxa4421a8af0d815d2`
+- **云环境**：`cloud1-d5gbek9nyfa557917`（写在 `config.js`；留空则回退本地数据）
+- **架构**：读写都走云函数（集合保持"仅云函数可访问"，无需手工配安全规则）；前端统一经 `utils/api.js`（带本地兜底），云端文档 `_id` 归一为 `id` 兼容旧 WXML。
+
+## 二、技术架构
+
+```
+小程序前端 (pages/*)
+  → utils/api.js（数据层，云端 + 本地兜底）
+  → utils/cloud.js（wx.cloud 封装：callFn / db / available）
+  → 云函数 cloudfunctions/*（鉴权、事务、CRUD）
+  → 云数据库（6 集合）+ 云存储（图片 fileID）
+```
+
+### 云函数（7 个，均已部署）
+| 函数 | 作用 | 鉴权 |
+|---|---|---|
+| `login` | 取 openid、upsert 用户、返回角色 | 登录用户 |
+| `seed` | 一次性：建集合 + 种子数据 + 设管理员（幂等） | 一次性 |
+| `event` | 活动 list/get/create/update/delete/publish… | 读公开 / 写管理员 |
+| `registration` | 报名 create/cancel/listMine/isRegistered/listByEvent（容量事务） | 登录 / 名单限管理员 |
+| `heartProfile` | 心动资料 mine/upsert/delete/setVisibility/browse/get/adminList/adminUpdate | 本人 / 管理员 |
+| `like` | 喜欢 like/pass/cancel + 互相匹配、receivedCount/myMatches/adminRecent/adminSeedLike | 登录 / 管理员 |
+| `migrateImages` | 维护工具：把图片引用批量改为云存储 fileID | 管理员 |
+
+### 云数据库集合（6 个）
+`users` · `events` · `registrations` · `heartProfiles` · `likes` · `matches`
+（由 `seed` 自动创建）
+
+## 三、已完成功能（Phase 0 / 1 / 2）
+
+### Phase 0 — 云环境地基 ✅
+- `config.js`（CLOUD_ENV）、`utils/cloud.js`、`app.js` 启动调 `login`
+- `login` / `seed` 云函数；6 集合 + 种子数据；当前微信号设为管理员
+
+### Phase 1 — 活动 + 报名 ✅
+| 功能 | 状态 |
+|---|---|
+| 活动 增/删/查/改、发布状态流转 | ✅ |
+| `admin-edit` 完整编辑器（输入框、日期/时间选择器、保存/发布/删除） | ✅ |
+| 封面上传到云存储（chooseMedia + uploadFile） | ✅ |
+| `discover` / `detail` / `admin-events` 云端读 | ✅ |
+| 报名 / 取消（容量原子事务、去重） | ✅ |
+| `my-events` 我的报名、`detail` 已报名状态 | ✅ |
+| 管理员报名名单页 `admin-registrations` | ✅ |
+| 工作台 `admin` 真实聚合指标 | ✅ |
+
+### Phase 2 — 心动 Lobby ✅
+| 功能 | 状态 |
+|---|---|
+| 心动资料 创建/编辑/删除（新页 `heart-edit`：性别/年龄/收入选择器、想认识多选、照片上传） | ✅ |
+| `my-heart` 资料展示 + 空态 + 编辑/删除 | ✅ |
+| 资料可见性：用户自管 + 管理员复核（`admin-heart` / `admin-heart-profile`） | ✅ |
+| 滑卡浏览（`heart` 云端候选队列，排除自己 + 已划过） | ✅ |
+| 喜欢 / 不喜欢 / 撤回（`candidate`、滑卡） | ✅ |
+| 互相喜欢自动生成匹配（事务、去重） | ✅ |
+| 收到的喜欢（匿名计数）、互相心动列表 | ✅ |
+| 管理员：今日心动 / 匹配明细 | ✅ |
+
+### 资源与打包 ✅
+- 内容图片（活动/人物照）移出主包到 `cloud-assets/`（已排除打包），并上传云存储用 fileID
+- topbar logo 压缩（210K→45K）；主包恢复达标（无 >200K 资源）
+
+### 入口页订座按钮 ✅（务实方案）
+- 「Book a Table · 订座/菜单」弹出**美团门店小程序码海报**，长按识别进店
+- 背景：美团对第三方 `navigateToMiniProgram` 深链有风控，公开链接也拿不到带签名的 path；
+  长按识别正规小程序码是当前唯一稳定可用的方式（详见本文件"决策记录"）
+
+## 四、验证方式
+
+全程用 `miniprogram-automator` 驱动开发者工具模拟器做端到端验证（脚本在 `/tmp/seed-runner/`）：
+逐个云函数调用 + 逐页 `reLaunch` 后读取页面 data。已验证：活动全 CRUD、报名容量增减/去重、
+心动资料 CRUD、浏览排除逻辑、**真实互相匹配生成**、各页面数据正确反映。
+
+## 五、当前演示数据（验证时写入，便于真机查看）
+- 你（管理员）在心动 Lobby 已有资料「戴茜 Daisy」
+- 与 **Kai 凯 互相心动**（1 个 match）、收到 1 个喜欢
+- 7 个种子活动（4 已发布 / 1 草稿 / 2 已结束）、4 份种子心动资料
+
+> ⚠️ 注意：种子活动的 `going`（如 21、64）是**静态数字**，并没有对应的报名记录，
+> 所以这些活动的"报名名单"是空的、和 going 数字对不上——属预期，真实报名后才一致。
+
+## 六、后续要做的事（TODO）
+
+### A. 功能收尾（设计文档内、非核心）
+- [ ] **管理员代取消报名**（`registration` 加 `adminCancel`，名单页加按钮）
+- [ ] **消息中心**：`pages/admin` 的 `ADMIN_MESSAGES` 目前仍是静态假数据，可做成真实聚合（新报名/满员/草稿提醒）
+- [ ] **付费活动**：`price` 含 `¥xx`，目前仅展示，未接微信支付
+- [ ] **匹配后续**：当前匹配后无聊天/联系方式（设计上引导线下见面），可考虑订阅消息通知"有新匹配"
+
+### B. 工程健壮性
+- [ ] `seedData.js` 里图片仍是 `/images/...` 本地路径；换云环境重新 seed 会显示空白。
+      建议改为占位或 seed 后自动跑 `migrateImages`（fileID 是环境相关的，不能硬编码）
+- [ ] 给关键集合配**数据库索引**（如 `registrations._openid+eventId`、`likes._openid+toProfileId`、`matches.pairKey`）以提升查询性能
+- [ ] 错误与边界：弱网/超时统一提示、列表分页（活动/资料目前 limit 100/200，量大时要分页）
+- [ ] 把 `cloudfunctions/README.md` 的部署步骤补上新函数（event/registration/heartProfile/like/migrateImages）
+
+### C. 体验打磨
+- [ ] 各列表/详情的 loading 骨架屏与空态统一
+- [ ] 订座按钮：真机确认长按识别体验；若商家后台能拿到带签名的小程序外链，可换成一键直达
+- [ ] `discover` 的"已报名"置顶排序依赖 `registrations`，可加缓存减少云函数调用
+
+### D. 上线准备
+- [ ] 小程序**实名认证 / 备案**（部分平台工具、正式发布需要）
+- [ ] 配置正式环境的数据库安全规则复核（即便走云函数，也建议显式 deny 客户端直写）
+- [ ] 体验版 → 提交审核 → 发布
+
+## 七、关键决策记录（避免重复踩坑）
+- **读写都走云函数**：省去手工配安全规则，且能 CLI 全程部署 + 自动化验证。
+- **云函数部署**：CLI `cloud functions deploy --r`（`--r` = 云端装依赖，否则运行时报 `Cannot find module 'wx-server-sdk'`）；
+  首次需在开发者工具里打开过一次云开发控制台初始化凭证，否则 CLI 签名报 `41002`。
+- **CLI 无"调用云函数"命令**：用 `miniprogram-automator` 驱动模拟器 `wx.cloud.callFunction` 来调。
+- **美团深链**：第三方 `navigateToMiniProgram` 到具体店铺被风控挡；普通网址二维码小程序内长按识别不了，
+  只有**正规微信小程序码**可长按识别 → 故订座用小程序码海报方案。
