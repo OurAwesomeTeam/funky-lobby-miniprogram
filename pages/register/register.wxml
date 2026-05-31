@@ -66,3 +66,5 @@
 
   <fl-tabbar active="discover"></fl-tabbar>
 </view>
+
+<login-sheet id="login"></login-sheet>

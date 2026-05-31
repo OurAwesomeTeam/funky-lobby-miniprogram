@@ -17,7 +17,11 @@ exports.main = async (event) => {
     if (found && found.data) {
       const u = found.data;
       const patch = { updatedAt: db.serverDate() };
-      if (profile.nickName) patch.nickName = profile.nickName;
+      if (profile.nickName) {
+        patch.nickName = profile.nickName;
+        patch.initial = profile.nickName.slice(0, 1).toUpperCase();
+        patch.onboarded = true; // supplying a profile = product-level "logged in"
+      }
       if (profile.avatar) patch.avatar = profile.avatar;
       await users.doc(OPENID).update({ data: patch });
       return {
@@ -25,7 +29,7 @@ exports.main = async (event) => {
         data: {
           openid: OPENID,
           role: u.role || 'user',
-          onboarded: !!u.onboarded,
+          onboarded: patch.onboarded || !!u.onboarded,
           nickName: patch.nickName || u.nickName || '',
           avatar: patch.avatar || u.avatar || null,
         },
@@ -35,7 +39,7 @@ exports.main = async (event) => {
     const doc = {
       _id: OPENID,
       role: 'user',
-      onboarded: false,
+      onboarded: !!profile.nickName,
       nickName: profile.nickName || '',
       avatar: profile.avatar || null,
       initial: (profile.nickName || 'U').slice(0, 1).toUpperCase(),
@@ -45,7 +49,7 @@ exports.main = async (event) => {
     await users.add({ data: doc });
     return {
       code: 0,
-      data: { openid: OPENID, role: 'user', onboarded: false, nickName: doc.nickName, avatar: doc.avatar },
+      data: { openid: OPENID, role: 'user', onboarded: doc.onboarded, nickName: doc.nickName, avatar: doc.avatar },
     };
   } catch (e) {
     return { code: 500, msg: e.message || 'login_failed' };

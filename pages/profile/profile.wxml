@@ -5,11 +5,19 @@
     <view class="fl-hero">
       <view class="fl-hero__eyebrow"><view class="dot"></view><text>Profile · 个人中心</text></view>
       <view class="fl-profile-head">
-        <view class="fl-avatar">{{user.initial}}</view>
-        <view>
+        <view class="fl-avatar">
+          <image wx:if="{{loggedIn && user.avatar}}" class="fl-avatar__img" src="{{user.avatar}}" mode="aspectFill"></image>
+          <text wx:else>{{loggedIn ? user.initial : '·'}}</text>
+        </view>
+        <view wx:if="{{loggedIn}}">
           <view class="fl-profile-name">{{user.nickName}}</view>
           <view class="fl-mutecaps">会员 No. 0247</view>
           <view class="fl-profile-status">已登录 · 可直接报名</view>
+        </view>
+        <view wx:else>
+          <view class="fl-profile-name">未登录</view>
+          <view class="fl-mutecaps">浏览无需登录</view>
+          <view class="fl-profile-login-btn" bindtap="login">微信登录 · Sign in</view>
         </view>
       </view>
     </view>
@@ -89,9 +97,11 @@
     <view class="fl-profile-foot">
       <fl-icon name="flower" size="32" color="rgba(242,193,46,0.18)"></fl-icon>
       <text class="fl-mutecaps">Check in to the Funky Side</text>
-      <view class="fl-signout" bindtap="signOut">Sign Out · 退出登录</view>
+      <view wx:if="{{loggedIn}}" class="fl-signout" bindtap="signOut">Sign Out · 退出登录</view>
     </view>
   </scroll-view>
 
   <fl-tabbar active="profile"></fl-tabbar>
+
+  <login-sheet id="login"></login-sheet>
 </view>

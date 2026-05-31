@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js');
+const auth = require('../../utils/auth.js');
 
 const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他', private: '暂不公开' };
 const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元', any: '不限' };
@@ -26,12 +27,19 @@ Page({
   },
 
   like() {
+    if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.like(); }); return; }
     api.likeProfile(this.id)
       .then((r) => { if (r && r.matched) wx.showToast({ title: '互相心动！', icon: 'none' }); this.back(); })
       .catch((e) => { if (e && e.msg === 'no_profile') this.promptCreate(); else this.back(); });
   },
-  pass() { api.passProfile(this.id).then(() => this.back()).catch(() => this.back()); },
-  undo() { api.cancelLike(this.id).then(() => this.back()).catch(() => this.back()); },
+  pass() {
+    if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.pass(); }); return; }
+    api.passProfile(this.id).then(() => this.back()).catch(() => this.back());
+  },
+  undo() {
+    if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.undo(); }); return; }
+    api.cancelLike(this.id).then(() => this.back()).catch(() => this.back());
+  },
 
   promptCreate() {
     wx.showModal({

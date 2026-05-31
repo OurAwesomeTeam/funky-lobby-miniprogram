@@ -68,4 +68,6 @@
   </scroll-view>
 
   <fl-tabbar active="heart"></fl-tabbar>
+
+  <login-sheet id="login"></login-sheet>
 </view>

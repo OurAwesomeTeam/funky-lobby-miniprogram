@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js');
+const auth = require('../../utils/auth.js');
 
 const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元', any: '不限' };
 
@@ -35,6 +36,7 @@ Page({
   onPass() {
     const cur = this.data.current;
     if (!cur) return;
+    if (!auth.isLoggedIn()) { auth.ensureLogin(this); return; }
     const id = cur.id;
     this.advance();
     api.passProfile(id).catch(() => {});
@@ -43,6 +45,7 @@ Page({
   onLike() {
     const cur = this.data.current;
     if (!cur) return;
+    if (!auth.isLoggedIn()) { auth.ensureLogin(this); return; }
     const id = cur.id;
     this.advance();
     api.likeProfile(id).then((r) => {

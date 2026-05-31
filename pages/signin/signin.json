@@ -1,7 +1,0 @@
-{
-  "navigationStyle": "custom",
-  "usingComponents": {
-    "fl-icon": "/components/icon/icon",
-    "fl-topbar": "/components/topbar/topbar"
-  }
-}

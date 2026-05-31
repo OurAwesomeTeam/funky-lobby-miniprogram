@@ -1,5 +1,13 @@
 .fl-welcome__title { font-family: 'Monoton', 'Manrope', sans-serif; }
 
+.fl-welcome__logo {
+  display: block;
+  width: 66.66vw;
+  height: calc(66.66vw * 482 / 720);
+  border-radius: 16px;
+  margin: 8px 0 6px;
+}
+
 .fl-welcome__secondary {
   width: 100%;
   box-sizing: border-box;

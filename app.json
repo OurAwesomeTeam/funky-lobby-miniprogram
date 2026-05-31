@@ -1,7 +1,6 @@
 {
   "pages": [
     "pages/welcome/welcome",
-    "pages/signin/signin",
     "pages/discover/discover",
     "pages/detail/detail",
     "pages/register/register",

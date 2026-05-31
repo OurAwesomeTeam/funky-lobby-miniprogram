@@ -40,7 +40,9 @@ Page({
     if (qr) wx.previewImage({ current: qr, urls: [qr] });
   },
 
-  goSignin() { wx.navigateTo({ url: '/pages/signin/signin' }); },
+  // Anonymous browsing: enter the app directly. Login is requested later, only
+  // when the user performs an identity-bound action (register, heart, etc.).
+  goSignin() { wx.reLaunch({ url: '/pages/discover/discover' }); },
 
   goStaff() {
     store.setAdmin(true);

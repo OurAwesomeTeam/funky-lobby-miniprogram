@@ -1,5 +1,6 @@
 const api = require('../../utils/api.js');
 const data = require('../../utils/data.js');
+const auth = require('../../utils/auth.js');
 
 const BLANK = {
   displayName: '', gender: 'female', seekingGenders: [], ageRange: '26–28',
@@ -23,6 +24,20 @@ Page({
   },
 
   onLoad() {
+    if (auth.isLoggedIn()) this.loadProfile();
+  },
+
+  // Editing your heart profile is identity-bound. Gate in onReady so the
+  // <login-sheet> component is rendered and selectable.
+  onReady() {
+    if (auth.isLoggedIn()) return;
+    auth.ensureLogin(this).then((ok) => {
+      if (!ok) { wx.navigateBack({ delta: 1, fail: () => wx.reLaunch({ url: '/pages/discover/discover' }) }); return; }
+      this.loadProfile();
+    });
+  },
+
+  loadProfile() {
     api.myHeartProfile().then((doc) => {
       const form = doc ? Object.assign({}, BLANK, pick(doc)) : Object.assign({}, BLANK);
       const gVals = this.data.genders.map((g) => g.value);

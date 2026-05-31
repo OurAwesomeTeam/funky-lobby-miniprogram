@@ -1,18 +1,34 @@
 const api = require('../../utils/api.js');
 const data = require('../../utils/data.js');
+const auth = require('../../utils/auth.js');
 
 Page({
   data: { ev: null, user: data.USER, submitting: false },
 
   onLoad(q) {
     this.eventId = q.id;
+    api.getEvent(q.id).then((ev) => { if (ev) this.setData({ ev }); });
+    if (auth.isLoggedIn()) this.fillUser();
+  },
+
+  // Registering is identity-bound. Gate in onReady so the <login-sheet>
+  // component is rendered and selectable.
+  onReady() {
+    if (auth.isLoggedIn()) return;
+    auth.ensureLogin(this).then((ok) => {
+      if (!ok) { wx.navigateBack({ delta: 1, fail: () => wx.reLaunch({ url: '/pages/discover/discover' }) }); return; }
+      this.fillUser();
+    });
+  },
+
+  fillUser() {
     const g = getApp().globalData.user;
     if (g && g.nickName) this.setData({ user: Object.assign({}, data.USER, { nickName: g.nickName, avatar: g.avatar }) });
-    api.getEvent(q.id).then((ev) => { if (ev) this.setData({ ev }); });
   },
 
   confirm() {
     if (this.data.submitting || !this.data.ev) return;
+    if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) { this.fillUser(); this.confirm(); } }); return; }
     this.setData({ submitting: true });
     wx.showLoading({ title: '报名中', mask: true });
     const u = this.data.user || {};
