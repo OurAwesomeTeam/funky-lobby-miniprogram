@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js');
+const store = require('../../utils/store.js');
 
 const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他', private: '暂不公开' };
 const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元/其他', any: '不限' };
@@ -27,6 +28,18 @@ Page({
         loading: false,
       });
     }).catch(() => this.setData({ loading: false }));
+
+    api.heartReceivedCount()
+      .then((s) => { this.setData({ stats: s || { receivedLikeCount: 0, matchCount: 0 } }); this.computeAnon(); })
+      .catch(() => {});
+    api.myMatches().then((list) => this.setData({ matches: list || [] })).catch(() => {});
+  },
+
+  computeAnon() {
+    const total = this.data.stats.receivedLikeCount;
+    const seen = store.getAnonSeen();
+    const fresh = Math.max(0, total - seen);
+    this.setData({ anonShow: total > 0 && fresh > 0, anonFresh: fresh, anonFirst: seen === 0 });
   },
 
   switchTab(e) { this.setData({ tab: e.currentTarget.dataset.tab }); },
@@ -46,5 +59,8 @@ Page({
     });
   },
 
-  dismissAnon() { this.setData({ anonShow: false }); },
+  dismissAnon() {
+    store.setAnonSeen(this.data.stats.receivedLikeCount);
+    this.setData({ anonShow: false });
+  },
 });

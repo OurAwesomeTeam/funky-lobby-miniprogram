@@ -67,14 +67,14 @@
       <fl-icon name="heart-filled" size="16" color="#F2C12E"></fl-icon>
       <text>你们已互相心动</text>
     </view>
-    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--undo" bindtap="back">撤回心动</view>
+    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--undo" bindtap="undo">撤回心动</view>
   </view>
   <view wx:else class="fl-heart-cand-bar">
-    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--pass" bindtap="back">
+    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--pass" bindtap="pass">
       <fl-icon name="x" size="20" color="#F2C12E" stroke-width="1.8"></fl-icon>
       不喜欢
     </view>
-    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--like" bindtap="back">
+    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--like" bindtap="like">
       <fl-icon name="heart-filled" size="20" color="#000000"></fl-icon>
       喜欢
     </view>

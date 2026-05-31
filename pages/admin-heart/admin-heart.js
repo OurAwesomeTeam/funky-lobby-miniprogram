@@ -19,10 +19,16 @@ Page({
         visible: p.visible, flag: p.flag,
       }));
       const hiddenCount = profiles.filter((p) => !p.visible).length;
-      this.setData({
-        profiles, hiddenCount, visibleCount: profiles.length - hiddenCount,
-        totalMatches: 0, matchPairs: [],
-      });
+      this.setData({ profiles, hiddenCount, visibleCount: profiles.length - hiddenCount });
+    }).catch(() => {});
+
+    api.adminHeartRecent().then((r) => {
+      const pairs = (r.matchPairs || []).map((m) => ({
+        id: m.id, when: m.when,
+        a: Object.assign({}, m.a, { mark: mark(m.a.gender) }),
+        b: Object.assign({}, m.b, { mark: mark(m.b.gender) }),
+      }));
+      this.setData({ todayLikes: r.todayLikes || 0, totalMatches: r.totalMatches || 0, matchPairs: pairs });
     }).catch(() => {});
   },
 

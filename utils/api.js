@@ -91,4 +91,22 @@ module.exports = {
   registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,
   myHeartProfile, upsertHeartProfile, deleteHeartProfile, setHeartVisibility,
   browseHeartProfiles, getHeartProfile, adminListHeartProfiles, adminUpdateHeartProfile,
+  likeProfile, passProfile, cancelLike, heartReceivedCount, myMatches, adminHeartRecent,
 };
+
+// ── Likes / matches ──
+function likeProfile(toProfileId) { return cloud.callFn('like', { action: 'like', toProfileId }); }
+function passProfile(toProfileId) { return cloud.callFn('like', { action: 'pass', toProfileId }); }
+function cancelLike(toProfileId) { return cloud.callFn('like', { action: 'cancel', toProfileId }); }
+function heartReceivedCount() {
+  if (cloud.available()) return cloud.callFn('like', { action: 'receivedCount' });
+  return Promise.resolve({ receivedLikeCount: 0, matchCount: 0 });
+}
+function myMatches() {
+  if (cloud.available()) return cloud.callFn('like', { action: 'myMatches' });
+  return Promise.resolve([]);
+}
+function adminHeartRecent() {
+  if (cloud.available()) return cloud.callFn('like', { action: 'adminRecent' });
+  return Promise.resolve({ todayLikes: 0, totalMatches: 0, matchPairs: [] });
+}
