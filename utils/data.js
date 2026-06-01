@@ -20,7 +20,7 @@ const EVENTS = [
       { time: '19:30', title: '主题破冰', place: 'Yellow Room' },
       { time: '20:30', title: '自由交流', place: 'Lounge' },
     ],
-    registered: true,
+    registered: false,
   },
   {
     id: 'screenplay-salon',
@@ -38,7 +38,7 @@ const EVENTS = [
       { time: '20:00', title: '小组讨论', place: 'Wine Room' },
       { time: '21:00', title: '反馈整理', place: 'Lounge' },
     ],
-    registered: true, status: 'completed',
+    registered: false, status: 'completed',
   },
   {
     id: 'city-night-exhibit',
@@ -134,8 +134,8 @@ const USER = {
   nickName: 'Daisy 戴茜',
   initial: 'D',
   avatar: null,
-  registered: 2,
-  favorites: 5,
+  registered: 0,
+  favorites: 0,
 };
 
 // ── 心动的 Lobby — Heart Lobby data ──

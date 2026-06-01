@@ -1,6 +1,7 @@
 const api = require('../../utils/api.js');
 const data = require('../../utils/data.js');
 const store = require('../../utils/store.js');
+const auth = require('../../utils/auth.js');
 
 Page({
   data: { filters: data.FILTERS, filter: '全部', visible: [], loading: true },
@@ -8,9 +9,14 @@ Page({
   onShow() { this.load(); },
 
   load() {
-    api.listEvents({ status: 'published' })
-      .then((events) => {
-        this.events = events || [];
+    const eventsReq = api.listEvents({ status: 'published' });
+    const regsReq = auth.isLoggedIn() ? api.listMyEvents().catch(() => []) : Promise.resolve([]);
+    Promise.all([eventsReq, regsReq])
+      .then(([events, regs]) => {
+        const regIds = (regs || []).map((e) => e.id);
+        this.events = (events || []).map((e) => Object.assign({}, e, {
+          registered: regIds.indexOf(e.id) !== -1,
+        }));
         this.refresh();
         this.setData({ loading: false });
       })

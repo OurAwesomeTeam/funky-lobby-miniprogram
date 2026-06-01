@@ -13,13 +13,30 @@ Page({
     const g = getApp().globalData.user;
     const user = (loggedIn && g && g.nickName)
       ? Object.assign({}, data.USER, { nickName: g.nickName, avatar: g.avatar, initial: g.initial || (g.nickName || 'U').slice(0, 1).toUpperCase() })
-      : data.USER;
+      : Object.assign({}, data.USER);
+    user.registered = 0;
+    user.favorites = 0;
     this.setData({ loggedIn, user, matchCount: 0 });
+    this.refreshEventStats(loggedIn);
     if (loggedIn) {
       api.heartReceivedCount()
         .then((s) => this.setData({ matchCount: (s && s.matchCount) || 0 }))
         .catch(() => {});
     }
+  },
+
+  refreshEventStats(loggedIn) {
+    const favs = store.getFavorites();
+    const eventsReq = api.listEvents({ status: 'published' }).catch(() => []);
+    const regsReq = loggedIn ? api.listMyEvents().catch(() => []) : Promise.resolve([]);
+    Promise.all([eventsReq, regsReq]).then(([events, regs]) => {
+      const visibleIds = (events || []).map((e) => e.id);
+      const favoriteCount = favs.filter((id) => visibleIds.indexOf(id) !== -1).length;
+      this.setData({
+        'user.registered': (regs || []).length,
+        'user.favorites': favoriteCount,
+      });
+    });
   },
 
   login() {

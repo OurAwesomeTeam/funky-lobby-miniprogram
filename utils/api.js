@@ -4,6 +4,7 @@
 // binds `item.id` / `ev.id` keeps working unchanged.
 const cloud = require('./cloud.js');
 const data = require('./data.js');
+const store = require('./store.js');
 
 function statusOf(e) { return e.status || (e.draft ? 'draft' : 'published'); }
 
@@ -24,22 +25,36 @@ function listEvents(opts) {
   opts = opts || {};
   if (cloud.available()) {
     return cloud.callFn('event', { action: 'list', status: opts.status })
-      .then((list) => (list || []).map(normalize));
+      .then((list) => (list || []).map((e) => {
+        const ev = normalize(Object.assign({}, e));
+        ev.registered = false;
+        return ev;
+      }));
   }
   let arr = data.EVENTS.slice();
   arr = opts.status
     ? arr.filter((e) => statusOf(e) === opts.status)
     : arr.filter((e) => statusOf(e) === 'published');
   arr.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-  return Promise.resolve(arr.map(normalize));
+  return Promise.resolve(arr.map((e) => {
+    const ev = normalize(Object.assign({}, e));
+    ev.registered = store.isRegistered(ev.id);
+    return ev;
+  }));
 }
 
 function getEvent(id) {
   if (cloud.available()) {
-    return cloud.callFn('event', { action: 'get', id }).then(normalize);
+    return cloud.callFn('event', { action: 'get', id }).then((e) => {
+      const ev = normalize(Object.assign({}, e));
+      ev.registered = false;
+      return ev;
+    });
   }
   const e = data.EVENTS.find((x) => (x._id || x.id) === id) || data.EVENTS[0];
-  return Promise.resolve(normalize(Object.assign({}, e)));
+  const ev = normalize(Object.assign({}, e));
+  ev.registered = store.isRegistered(ev.id);
+  return Promise.resolve(ev);
 }
 
 function createEvent(d) { return cloud.callFn('event', { action: 'create', data: d }); }
@@ -57,15 +72,25 @@ function cancelRegistration(eventId) {
 }
 function listMyEvents() {
   if (cloud.available()) {
-    return cloud.callFn('registration', { action: 'listMine' }).then((l) => (l || []).map(normalize));
+    return cloud.callFn('registration', { action: 'listMine' }).then((l) => (l || []).map((e) => {
+      const ev = normalize(Object.assign({}, e));
+      ev.registered = true;
+      return ev;
+    }));
   }
-  return Promise.resolve(data.EVENTS.filter((e) => e.registered).map((e) => normalize(Object.assign({}, e))));
+  return Promise.resolve(data.EVENTS
+    .filter((e) => store.isRegistered(e.id))
+    .map((e) => {
+      const ev = normalize(Object.assign({}, e));
+      ev.registered = true;
+      return ev;
+    }));
 }
 function isRegistered(eventId) {
   if (cloud.available()) {
     return cloud.callFn('registration', { action: 'isRegistered', eventId }).then((d) => !!(d && d.registered));
   }
-  return Promise.resolve(false);
+  return Promise.resolve(store.isRegistered(eventId));
 }
 function listRegistrations(eventId) {
   return cloud.callFn('registration', { action: 'listByEvent', eventId });

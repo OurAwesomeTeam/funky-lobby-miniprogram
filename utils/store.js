@@ -29,6 +29,7 @@ function toggleFav(id) {
 }
 
 // ── Registration ──
+function getRegistrations() { return readArr(REG_KEY); }
 function markRegistered(id) {
   const list = readArr(REG_KEY);
   if (list.indexOf(id) === -1) list.push(id);
@@ -37,8 +38,7 @@ function markRegistered(id) {
   if (ev) ev.registered = true;
 }
 function isRegistered(id) {
-  const ev = data.EVENTS.find((e) => e.id === id);
-  return !!(ev && ev.registered) || readArr(REG_KEY).indexOf(id) !== -1;
+  return readArr(REG_KEY).indexOf(id) !== -1;
 }
 
 // ── Session flags ──
@@ -82,7 +82,7 @@ function hydrate() {
 
 module.exports = {
   getFavorites, isFav, toggleFav,
-  markRegistered, isRegistered,
+  getRegistrations, markRegistered, isRegistered,
   getAdmin, setAdmin, getOnboarded, setOnboarded,
   toggleVisibility, getAnonSeen, setAnonSeen,
   hydrate,

@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js');
+const auth = require('../../utils/auth.js');
 
 Page({
   data: { events: [], loading: true },
@@ -6,6 +7,10 @@ Page({
   onShow() { this.load(); },
 
   load() {
+    if (!auth.isLoggedIn()) {
+      this.setData({ events: [], loading: false });
+      return;
+    }
     api.listMyEvents()
       .then((events) => this.setData({ events: events || [], loading: false }))
       .catch(() => this.setData({ loading: false }));
