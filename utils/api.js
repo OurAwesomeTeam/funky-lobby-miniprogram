@@ -13,6 +13,12 @@ function normalize(e) {
   return e;
 }
 
+function normalizeHeartProfile(p) {
+  normalize(p);
+  if (p && Array.isArray(p.photos)) p.photo = p.photos[0] || '';
+  return p;
+}
+
 // ── Events ──
 function listEvents(opts) {
   opts = opts || {};
@@ -74,7 +80,7 @@ function upsertHeartProfile(d) { return cloud.callFn('heartProfile', { action: '
 function deleteHeartProfile() { return cloud.callFn('heartProfile', { action: 'delete' }); }
 function setHeartVisibility(visible) { return cloud.callFn('heartProfile', { action: 'setVisibility', visible }); }
 function browseHeartProfiles(limit) {
-  if (cloud.available()) return cloud.callFn('heartProfile', { action: 'browse', limit }).then((l) => (l || []).map(normalize));
+  if (cloud.available()) return cloud.callFn('heartProfile', { action: 'browse', limit }).then((l) => (l || []).map(normalizeHeartProfile));
   return Promise.resolve([]);
 }
 function getHeartProfile(id) { return cloud.callFn('heartProfile', { action: 'get', id }).then(normalize); }
