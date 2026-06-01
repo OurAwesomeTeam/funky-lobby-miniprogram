@@ -29,10 +29,17 @@ Page({
       });
     }).catch(() => this.setData({ loading: false }));
 
-    api.heartReceivedCount()
-      .then((s) => { this.setData({ stats: s || { receivedLikeCount: 0, matchCount: 0 } }); this.computeAnon(); })
-      .catch(() => {});
-    api.myMatches().then((list) => this.setData({ matches: list || [] })).catch(() => {});
+    Promise.all([
+      api.heartReceivedCount().catch(() => ({ receivedLikeCount: 0, matchCount: 0 })),
+      api.myMatches().catch(() => []),
+    ]).then(([s, list]) => {
+      const matches = list || [];
+      this.setData({
+        stats: Object.assign({}, s || { receivedLikeCount: 0 }, { matchCount: matches.length }),
+        matches,
+      });
+      this.computeAnon();
+    });
   },
 
   computeAnon() {
@@ -44,6 +51,11 @@ Page({
 
   switchTab(e) { this.setData({ tab: e.currentTarget.dataset.tab }); },
   goEdit() { wx.navigateTo({ url: '/pages/heart-edit/heart-edit' }); },
+  openMatch(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: '/pages/candidate/candidate?id=' + encodeURIComponent(id) + '&matched=1' });
+  },
 
   removeProfile() {
     wx.showModal({

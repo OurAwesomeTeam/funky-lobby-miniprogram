@@ -90,7 +90,7 @@
         </view>
       </view>
 
-      <view wx:for="{{matches}}" wx:key="profileId" class="fl-match-card">
+      <view wx:for="{{matches}}" wx:key="profileId" class="fl-match-card" data-id="{{item.profileId}}" bindtap="openMatch">
         <view class="fl-match-card__photo">
           <image class="fl-fill-img" src="{{item.photo}}" mode="aspectFill"></image>
           <view class="fl-heart-card__photo-tint"></view>

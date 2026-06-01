@@ -33,7 +33,7 @@
         <text class="fl-metric__label">Favorites</text>
         <text class="fl-metric__sub">关注活动</text>
       </view>
-      <view class="fl-metric fl-metric--heart">
+      <view class="fl-metric fl-metric--heart" bindtap="goHeart">
         <text class="fl-metric__num">{{matchCount}}</text>
         <text class="fl-metric__label">Mutual ♥</text>
         <text class="fl-metric__sub">互相心动</text>
