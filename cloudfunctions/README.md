@@ -12,10 +12,10 @@
 
 ## 2. 创建数据库集合（已自动化）
 
-**无需手动创建**：`seed` 云函数运行时会通过 `db.createCollection` 自动建好这 6 个集合：
+**无需手动创建**：`seed` 云函数运行时会通过 `db.createCollection` 自动建好这 5 个集合：
 
 ```
-users  events  registrations  heartProfiles  likes  matches
+users  events  registrations  heartProfiles  likes
 ```
 
 （如需手动，也可在 云开发控制台 → 数据库 新建，名字必须一致。）
@@ -38,12 +38,10 @@ users  events  registrations  heartProfiles  likes  matches
 { "read": "doc.visible == true || doc._openid == auth.openid", "write": "doc._openid == auth.openid" }
 ```
 
-**users / registrations / likes / matches**（仅本人相关可读；写仅云函数）
+**users / registrations / likes**（仅本人相关可读；写仅云函数）
 ```json
 { "read": "doc._openid == auth.openid", "write": false }
 ```
-> `matches` 用 `openidA/openidB`，建议直接设 `{ "read": false, "write": false }` 并全部走云函数查询；
-> 或用：`{ "read": "doc.openidA == auth.openid || doc.openidB == auth.openid", "write": false }`。
 
 ## 4. 部署云函数
 
@@ -66,7 +64,7 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
    ```js
    wx.cloud.callFunction({ name: 'seed' })
    ```
-3. `seed` 会把**当前调用者提升为管理员**，并写入种子活动与示例心动资料。
+3. `seed` 会把**当前调用者提升为管理员**，写入种子活动与示例心动资料。
    - 想换管理员：用目标微信在真机/工具上调用一次 `seed`。
 
 ## 6. 验证

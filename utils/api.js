@@ -100,7 +100,7 @@ module.exports = {
   likeProfile, passProfile, cancelLike, heartReceivedCount, myMatches, adminHeartRecent,
 };
 
-// ── Likes / matches ──
+// ── Likes / mutuals ──
 function likeProfile(toProfileId) { return cloud.callFn('like', { action: 'like', toProfileId }); }
 function passProfile(toProfileId) { return cloud.callFn('like', { action: 'pass', toProfileId }); }
 function cancelLike(toProfileId) { return cloud.callFn('like', { action: 'cancel', toProfileId }); }

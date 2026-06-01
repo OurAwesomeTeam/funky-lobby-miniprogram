@@ -8,12 +8,18 @@ Page({
   onLoad(q) { this.id = q.id; this.refresh(); },
 
   refresh() {
-    api.getHeartProfile(this.id).then((doc) => {
+    Promise.all([
+      api.getHeartProfile(this.id),
+      api.adminHeartRecent().catch(() => ({ matchPairs: [] })),
+    ]).then(([doc, recent]) => {
       if (!doc) return;
+      const matchCount = (recent.matchPairs || []).filter((m) => {
+        return (m.a && m.a.profileId === doc.id) || (m.b && m.b.profileId === doc.id);
+      }).length;
       const p = Object.assign({}, doc, {
         photo: (doc.photos && doc.photos[0]) || '',
         receivedLikes: doc.receivedLikes || 0,
-        matches: doc.matches || 0,
+        matches: matchCount,
       });
       this.setData({ p, genderLabel: GENDER[doc.gender] || '—', genderMark: mark(doc.gender) });
     });

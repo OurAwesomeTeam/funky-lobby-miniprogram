@@ -176,23 +176,6 @@ const HEART_ME = {
   status: 'published',
 };
 
-const HEART_STATS = { receivedLikeCount: 14, matchCount: 2 };
-
-const HEART_MATCHES = [
-  {
-    profileId: 'h-kai', displayName: 'Kai 凯', gender: 'male', ageRange: '29–31',
-    city: '上海', incomeRange: '25–50k',
-    bio: '事务所小合伙人。喜欢老房子、布鲁斯、骑车、爬山。',
-    photo: IMG + 'space_dining_wide.png', photoTint: 'yellow', roomNo: '1102', matchedAt: '2 天前',
-  },
-  {
-    profileId: 'h-luna', displayName: 'Luna 露娜', gender: 'female', ageRange: '27–29',
-    city: '上海', incomeRange: '15–25k',
-    bio: '剧场灯光设计，喜欢拍胶片。',
-    photo: IMG + 'space_storefront.png', photoTint: 'wine', roomNo: '0511', matchedAt: '5 天前',
-  },
-];
-
 const HEART_GENDERS = [
   { value: 'male', label: '男' },
   { value: 'female', label: '女' },
@@ -214,40 +197,32 @@ const HEART_PROFILES = [
     id: 'h-me', displayName: 'Daisy 戴茜', city: '上海', ageRange: '28–32', gender: 'female',
     occupation: '品牌策划 · Brand Lead', photo: IMG + 'heart_portrait_1.jpg',
     bio: '常驻 Funky Lobby 的二楼座位。喜欢手冲、唱片店、和会讲故事的人。',
-    receivedLikes: 14, matches: 2, visible: true, flag: null,
+    receivedLikes: 14, visible: true, flag: null,
   },
   {
     id: 'h-yuyu', displayName: '小柚', city: '上海', ageRange: '26–28', gender: 'female',
     occupation: '插画师', photo: IMG + 'heart_portrait_1.jpg',
     bio: '住在静安。喜欢看冷门展、独立书店、自然酒、半夜的便利店。',
-    receivedLikes: 9, matches: 1, visible: true, flag: null,
+    receivedLikes: 9, visible: true, flag: null,
   },
   {
     id: 'h-kai', displayName: 'Kai 凯', city: '上海', ageRange: '29–31', gender: 'male',
     occupation: '建筑师', photo: IMG + 'space_dining_wide.png',
     bio: '事务所小合伙人。喜欢老房子、布鲁斯、骑车、爬山。',
-    receivedLikes: 23, matches: 4, visible: false, flag: '用户本人申请暂时隐藏',
+    receivedLikes: 23, visible: false, flag: '用户本人申请暂时隐藏',
   },
   {
     id: 'h-mu', displayName: 'Mu 木子', city: '上海', ageRange: '24–26', gender: 'non_binary_or_other',
     occupation: '独立音乐人', photo: IMG + 'space_night_shisha.png',
     bio: '做电子音乐，偶尔在小场子演出。养了一只叫"Lobby"的橘猫。',
-    receivedLikes: 6, matches: 0, visible: true, flag: null,
+    receivedLikes: 6, visible: true, flag: null,
   },
   {
     id: 'h-x', displayName: 'X 阿建', city: '上海', ageRange: '30–34', gender: 'male',
     occupation: '独立摄影师 · Photographer', photo: IMG + 'space_storefront.png',
     bio: '拍黑白胶片，常驻徐汇。周末偶尔在 Lobby 客串 DJ。',
-    receivedLikes: 31, matches: 0, visible: false, flag: '管理员复核中 · 资料疑似不完整',
+    receivedLikes: 31, visible: false, flag: '管理员复核中 · 资料疑似不完整',
   },
-];
-
-const HEART_MATCH_PAIRS = [
-  { id: 'm-001', when: '2 小时前', a: { name: 'Daisy 戴茜', gender: 'female', photo: IMG + 'heart_portrait_1.jpg' }, b: { name: 'Kai 凯', gender: 'male', photo: IMG + 'space_dining_wide.png' } },
-  { id: 'm-002', when: '今天 11:24', a: { name: 'Daisy 戴茜', gender: 'female', photo: IMG + 'heart_portrait_1.jpg' }, b: { name: 'Luna 露娜', gender: 'female', photo: IMG + 'space_storefront.png' } },
-  { id: 'm-003', when: '昨天', a: { name: 'Kai 凯', gender: 'male', photo: IMG + 'space_dining_wide.png' }, b: { name: '小柚', gender: 'female', photo: IMG + 'heart_portrait_1.jpg' } },
-  { id: 'm-004', when: '昨天', a: { name: 'Kai 凯', gender: 'male', photo: IMG + 'space_dining_wide.png' }, b: { name: 'Vee 微微', gender: 'female', photo: IMG + 'space_dining_wide.png' } },
-  { id: 'm-005', when: '3 天前', a: { name: 'Kai 凯', gender: 'male', photo: IMG + 'space_dining_wide.png' }, b: { name: 'Mira 米拉', gender: 'non_binary_or_other', photo: IMG + 'space_lounge_yellow.png' } },
 ];
 
 const ADMIN_MESSAGES = [
@@ -260,7 +235,7 @@ const ADMIN_MESSAGES = [
 
 module.exports = {
   EVENTS, FILTERS, USER,
-  HEART_CANDIDATES, HEART_ME, HEART_STATS, HEART_MATCHES,
+  HEART_CANDIDATES, HEART_ME,
   HEART_GENDERS, HEART_SEEKING, HEART_AGE_RANGES, HEART_INCOMES,
-  HEART_PROFILES, HEART_MATCH_PAIRS, ADMIN_MESSAGES,
+  HEART_PROFILES, ADMIN_MESSAGES,
 };

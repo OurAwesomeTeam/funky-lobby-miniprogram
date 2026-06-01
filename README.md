@@ -17,7 +17,7 @@ matching flow and a back-of-house admin mode.
 
 - `app.js / app.json / app.wxss` — globals, font loading, design tokens, shared component styles
 - `styles/screens.wxss` — heart-lobby + admin screen styles (imported by `app.wxss`)
-- `utils/data.js` — seed events, heart profiles, matches (ported from the design's `data.js`)
+- `utils/data.js` — seed events and heart profiles (ported from the design's `data.js`)
 - `utils/store.js` — favorites, registration, admin/onboarded flags, heart visibility (persisted to storage)
 - `components/`
   - `icon` — renders the design's SVG icon set + flower/heart-stamp as colored data-URI images

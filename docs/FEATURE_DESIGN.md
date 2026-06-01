@@ -10,7 +10,7 @@
 
 当前小程序是一个**纯静态原型**：
 
-- 所有数据来自 `utils/data.js` 里的内存单例（`EVENTS` / `HEART_CANDIDATES` / `HEART_ME` / `HEART_PROFILES` / `HEART_MATCH_PAIRS` / `ADMIN_MESSAGES` 等）。
+- 所有数据来自 `utils/data.js` 里的内存单例（`EVENTS` / `HEART_CANDIDATES` / `HEART_ME` / `HEART_PROFILES` / `ADMIN_MESSAGES` 等）。
 - `utils/store.js` 只把**少量标志位**持久化到本地 `wx.setStorageSync`：收藏 (`fl:favorited-events`)、报名 (`fl:registered-events`)、管理员/引导标志、心动资料可见性 (`fl:heart-visibility`)、匿名喜欢已读数 (`fl:anon-likes-seen`)。
 - **没有任何云端**：无 `cloudfunctions/` 目录，`app.js` 没有 `wx.cloud.init`，`project.config.json` 里没有 `cloudfunctionRoot`。
 - 数据**重启即丢/仅本机可见**：报名只在本地标记 `registered=true`；管理员"编辑活动"页（`admin-edit`）的容量加减、价格模式改动**完全不保存**；心动资料、喜欢/匹配全是写死的假数据，无法新增或修改。
@@ -166,7 +166,7 @@ docs/FEATURE_DESIGN.md（本文件）
 | `status` | string | `'draft'` \| `'published'` |
 | `createdAt` / `updatedAt` | date | |
 
-> 派生统计 `receivedLikes` / `matches` 不存这里，按 `likes` / `matches` 集合实时聚合（或用云函数定时/触发更新缓存字段，本期先实时算）。
+> 派生统计 `receivedLikes` / `matchCount` 不存这里，按 `likes` 集合实时计算；互相心动由双方 active like 推导。
 
 ### 4.5 `likes` — 喜欢（谁喜欢谁）
 新集合，替代滑卡只切下一张的假交互。
@@ -183,16 +183,10 @@ docs/FEATURE_DESIGN.md（本文件）
 
 唯一约束（逻辑层）：`fromProfileId + toProfileId` 一条。
 
-### 4.6 `matches` — 互相喜欢
-| 字段 | 类型 | 说明 |
-|---|---|---|
-| `_id` | string | 自动 |
-| `profileA` / `profileB` | object | 两方资料快照（id/name/gender/photo） |
-| `openidA` / `openidB` | string | 便于双方查询 |
-| `status` | string | `'active'` \| `'unmatched'` |
-| `createdAt` | date | 用于"2 天前"等展示 |
+### 4.6 互相喜欢的判定
+不设 `matches` 集合。只要 `likes` 中同时存在 A → B 与 B → A 的 active like，即认为双方互相心动。撤销任意一方 like 后，这组互相心动自然消失。
 
-> 当 B 也对 A 发起 `like` 时，`like` 云函数在事务里检测到反向 like，写入一条 `matches`。`HEART_MATCH_PAIRS`（管理员看的全站匹配流）即 `matches` 集合的查询结果。
+旧版 `matches` 集合不再参与读取或兼容。
 
 ---
 
@@ -280,7 +274,7 @@ docs/FEATURE_DESIGN.md（本文件）
 ### 5.4 谁喜欢谁（Likes / Match）CRUD
 
 #### F-L1 发起喜欢 / Pass **[云][UI]**
-- **云**：`like` 云函数 `action:'like'|'pass'`。**事务**内：写 `likes`（去重）；若 `like` 且存在反向 active like → 写一条 `matches`，返回 `{matched:true, match}`。
+- **云**：`like` 云函数 `action:'like'|'pass'` 写 `likes`（去重）；若 `like` 且存在反向 active like，返回 `{matched:true, profile}`，不额外写匹配集合。
 - **UI**：`pages/heart/heart.js` 的 `onLike()/onPass()` 当前只 `cycle()` 切下一张——改为调云函数；返回 `matched:true` 时弹匹配横幅（现有 `hasMatch` UI 复用）。
 
 #### F-L2 查看收到的喜欢 **[云][UI]**
@@ -288,16 +282,16 @@ docs/FEATURE_DESIGN.md（本文件）
 - **UI**：`my-heart` 的"收到的喜欢"匿名提示（`computeAnon` 现基于写死的 `receivedLikeCount`）改为真实计数；可设计是否展示具体来源（产品决定，见 §9）。
 
 #### F-L3 查看互相喜欢（匹配） **[云][UI]**
-- **云**：查 `matches.where(openidA=me or openidB=me, status:'active')`。
-- **UI**：`my-heart` 的"互相心动"tab（`matches`）改云端读，替代 `data.HEART_MATCHES`。
+- **云**：查当前用户收到的 active like 与发出的 active like，按双方关系求交集。
+- **UI**：`my-heart` 的"互相心动"tab 改云端读，数量按实际列表长度显示。
 
 #### F-L4 撤销喜欢 / 取消匹配 **[云][UI]**
-- **云**：`like` 云函数 `action:'cancel'`：置 `likes.status='cancelled'`；若已成匹配，连带把 `matches.status='unmatched'`（事务）。
+- **云**：`like` 云函数 `action:'cancel'`：置当前用户对目标资料的 like 为 `cancelled`。互相心动由 active like 推导，不需要额外更新匹配记录。
 - **UI**：候选详情/匹配列表增加"撤销"操作 + 确认。
 
 #### F-L5 管理员查看全站匹配流 **[云][UI]**
-- **云**：管理员查 `matches` 最新 N 条。
-- **UI**：`pages/admin-heart/admin-heart.js` 的 `matchPairs`（现为 `data.HEART_MATCH_PAIRS`）改云端读；`todayLikes`/`totalMatches` 改真实聚合。
+- **云**：管理员读取 active likes 后推导互相心动列表。
+- **UI**：`pages/admin-heart/admin-heart.js` 的 `matchPairs` 改云端读；`todayLikes`/`totalMatches` 改真实聚合。
 
 ---
 
@@ -360,7 +354,7 @@ function callFn(name, payload) {
 - **数据库安全规则**（前端直读时）：
   - `events`：所有人可读 `status=='published'`；写操作仅云函数。
   - `heartProfiles`：可读 `visible==true`；本人可读自己全部；写仅云函数/本人。
-  - `registrations` / `likes` / `matches`：仅本人相关可读，写仅云函数。
+  - `registrations` / `likes`：仅本人相关可读，写仅云函数。
 - **校验**：所有写入做字段白名单 + 枚举校验，防止脏数据。
 - **隐私**："收到的喜欢"默认匿名计数；是否暴露来源由产品确认（§9）。
 
@@ -380,7 +374,7 @@ function callFn(name, payload) {
 ## 10. 分阶段实施计划
 
 **Phase 0 — 云环境搭建**
-- 开通云开发环境；`project.config.json` 加 `cloudfunctionRoot`；`app.js` 加 `wx.cloud.init`；建 6 个集合 + 安全规则；写 `login` 云函数与 `utils/cloud.js`；`seed` 导入种子数据。
+- 开通云开发环境；`project.config.json` 加 `cloudfunctionRoot`；`app.js` 加 `wx.cloud.init`；建 5 个集合 + 安全规则；写 `login` 云函数与 `utils/cloud.js`；`seed` 导入种子数据。
 
 **Phase 1 — 活动 + 报名（F-E*, F-R*）**
 - 活动直读改造（discover/detail/admin-events）→ `event` 云函数与 `admin-edit` 完整表单 → `registration` 云函数与 register/my-events → 管理员报名名单。

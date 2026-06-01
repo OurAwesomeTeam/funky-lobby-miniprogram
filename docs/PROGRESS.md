@@ -21,7 +21,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
   → utils/api.js（数据层，云端 + 本地兜底）
   → utils/cloud.js（wx.cloud 封装：callFn / db / available）
   → 云函数 cloudfunctions/*（鉴权、事务、CRUD）
-  → 云数据库（6 集合）+ 云存储（图片 fileID）
+  → 云数据库（5 集合）+ 云存储（图片 fileID）
 ```
 
 ### 云函数（7 个，均已部署）
@@ -32,18 +32,20 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 | `event` | 活动 list/get/create/update/delete/publish… | 读公开 / 写管理员 |
 | `registration` | 报名 create/cancel/listMine/isRegistered/listByEvent（容量事务） | 登录 / 名单限管理员 |
 | `heartProfile` | 心动资料 mine/upsert/delete/setVisibility/browse/get/adminList/adminUpdate | 本人 / 管理员 |
-| `like` | 喜欢 like/pass/cancel + 互相匹配、receivedCount/myMatches/adminRecent/adminSeedLike | 登录 / 管理员 |
+| `like` | 喜欢 like/pass/cancel + 基于双向 like 推导互相心动、receivedCount/myMatches/adminRecent/adminSeedLike | 登录 / 管理员 |
 | `migrateImages` | 维护工具：把图片引用批量改为云存储 fileID | 管理员 |
 
-### 云数据库集合（6 个）
-`users` · `events` · `registrations` · `heartProfiles` · `likes` · `matches`
+### 云数据库集合（5 个）
+`users` · `events` · `registrations` · `heartProfiles` · `likes`
 （由 `seed` 自动创建）
+
+旧版 `matches` 集合已废弃；历史匹配记录可以丢弃。
 
 ## 三、已完成功能（Phase 0 / 1 / 2 / 3）
 
 ### Phase 0 — 云环境地基 ✅
 - `config.js`（CLOUD_ENV）、`utils/cloud.js`、`app.js` 启动调 `login`
-- `login` / `seed` 云函数；6 集合 + 种子数据；当前微信号设为管理员
+- `login` / `seed` 云函数；5 集合 + 种子数据；当前微信号设为管理员
 
 ### Phase 1 — 活动 + 报名 ✅
 | 功能 | 状态 |
@@ -65,7 +67,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 | 资料可见性：用户自管 + 管理员复核（`admin-heart` / `admin-heart-profile`） | ✅ |
 | 滑卡浏览（`heart` 云端候选队列，排除自己 + 已划过） | ✅ |
 | 喜欢 / 不喜欢 / 撤回（`candidate`、滑卡） | ✅ |
-| 互相喜欢自动生成匹配（事务、去重） | ✅ |
+| 互相喜欢由双向 active like 推导 | ✅ |
 | 收到的喜欢（匿名计数）、互相心动列表 | ✅ |
 | 管理员：今日心动 / 匹配明细 | ✅ |
 
@@ -92,11 +94,11 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 
 全程用 `miniprogram-automator` 驱动开发者工具模拟器做端到端验证（脚本在 `/tmp/seed-runner/`）：
 逐个云函数调用 + 逐页 `reLaunch` 后读取页面 data。已验证：活动全 CRUD、报名容量增减/去重、
-心动资料 CRUD、浏览排除逻辑、**真实互相匹配生成**、各页面数据正确反映。
+心动资料 CRUD、浏览排除逻辑、**真实互相心动推导**、各页面数据正确反映。
 
 ## 五、当前演示数据（验证时写入，便于真机查看）
 - 你（管理员）在心动 Lobby 已有资料「戴茜 Daisy」
-- 与 **Kai 凯 互相心动**（1 个 match）、收到 1 个喜欢
+- 与 **Kai 凯 互相心动**、收到 1 个喜欢
 - 7 个种子活动（4 已发布 / 1 草稿 / 2 已结束）、4 份种子心动资料
 
 > ⚠️ 注意：种子活动的 `going`（如 21、64）是**静态数字**，并没有对应的报名记录，
@@ -113,7 +115,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 ### B. 工程健壮性
 - [ ] `seedData.js` 里图片仍是 `/images/...` 本地路径；换云环境重新 seed 会显示空白。
       建议改为占位或 seed 后自动跑 `migrateImages`（fileID 是环境相关的，不能硬编码）
-- [ ] 给关键集合配**数据库索引**（如 `registrations._openid+eventId`、`likes._openid+toProfileId`、`matches.pairKey`）以提升查询性能
+- [ ] 给关键集合配**数据库索引**（如 `registrations._openid+eventId`、`likes._openid+toProfileId`、`likes.toOpenid+action+status`）以提升查询性能
 - [ ] 错误与边界：弱网/超时统一提示、列表分页（活动/资料目前 limit 100/200，量大时要分页）
 - [ ] 把 `cloudfunctions/README.md` 的部署步骤补上新函数（event/registration/heartProfile/like/migrateImages）
 

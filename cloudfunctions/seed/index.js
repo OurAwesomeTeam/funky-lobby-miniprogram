@@ -9,9 +9,9 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const seed = require('./seedData.js');
 
-const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'likes', 'matches'];
+const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'likes'];
 
-// Create the 6 collections if they don't exist yet. createCollection throws
+// Create the 5 collections if they don't exist yet. createCollection throws
 // when the collection already exists (error -501007 / ResourceUnavailable);
 // that's expected on re-runs, so it's swallowed.
 async function ensureCollections() {
@@ -76,7 +76,12 @@ exports.main = async () => {
     const profiles = await seedProfiles();
     return {
       code: 0,
-      data: { admin: OPENID, collectionsCreated: collections, eventsInserted: events, profilesInserted: profiles },
+      data: {
+        admin: OPENID,
+        collectionsCreated: collections,
+        eventsInserted: events,
+        profilesInserted: profiles,
+      },
     };
   } catch (e) {
     return { code: 500, msg: e.message || 'seed_failed' };

@@ -1,7 +1,7 @@
 {
   "name": "like",
   "version": "1.0.0",
-  "description": "Likes / passes and mutual-match creation for the Heart Lobby.",
+  "description": "Likes / passes and mutual-like derivation for the Heart Lobby.",
   "main": "index.js",
   "dependencies": {
     "wx-server-sdk": "~2.6.3"
