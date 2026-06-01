@@ -1,8 +1,10 @@
 .fl-input {
-  width: 100%; box-sizing: border-box; margin-top: 4px; padding: 9px 11px;
+  width: 100%; box-sizing: border-box; margin-top: 4px; padding: 0 11px;
+  height: 44px; min-height: 44px; line-height: 44px;
+  display: flex; align-items: center;
   font-family: var(--fl-font-zh-body); font-size: 13px; color: var(--fl-screen-fg);
   background: rgba(255, 255, 255, 0.04); border: 1rpx solid rgba(242, 193, 46, 0.22);
-  border-radius: 8px; min-height: 20px;
+  border-radius: 8px;
 }
 .fl-input__ph { color: var(--fl-screen-mute); }
 .fl-textarea {
@@ -10,6 +12,10 @@
   font-family: var(--fl-font-zh-body); font-size: 13px; line-height: 1.6; color: var(--fl-screen-fg);
   background: rgba(255, 255, 255, 0.04); border: 1rpx solid rgba(242, 193, 46, 0.22);
   border-radius: 8px; min-height: 96px;
+}
+.fl-textarea--bio {
+  height: 148px;
+  min-height: 148px;
 }
 
 .fl-he-photos { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 var(--fl-pad-x); }

@@ -65,8 +65,8 @@
       <view class="fl-section__rule"></view>
       <view class="fl-section__head"><fl-icon name="flower" size="12" color="#F2C12E"></fl-icon><view class="fl-section__head-col"><text class="fl-section__label">About · 自我介绍</text></view></view>
     </view>
-    <view style="padding:0 var(--fl-pad-x) 16px;">
-      <textarea class="fl-textarea" value="{{form.bio}}" data-field="bio" bindinput="onField" placeholder="多说点关于你的事…" placeholder-class="fl-input__ph" auto-height></textarea>
+    <view style="padding:0 var(--fl-pad-x) 18px;">
+      <textarea class="fl-textarea fl-textarea--bio" value="{{form.bio}}" data-field="bio" bindinput="onField" placeholder="多说点关于你的事…" placeholder-class="fl-input__ph"></textarea>
     </view>
   </scroll-view>
 
