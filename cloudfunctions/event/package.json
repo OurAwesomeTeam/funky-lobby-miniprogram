@@ -1,9 +1,0 @@
-{
-  "name": "event",
-  "version": "1.0.0",
-  "description": "CRUD for events collection (reads + admin writes).",
-  "main": "index.js",
-  "dependencies": {
-    "wx-server-sdk": "~2.6.3"
-  }
-}

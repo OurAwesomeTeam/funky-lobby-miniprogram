@@ -1,9 +1,0 @@
-{
-  "name": "heartProfile",
-  "version": "1.0.0",
-  "description": "CRUD for heart Lobby profiles (self + browse + admin).",
-  "main": "index.js",
-  "dependencies": {
-    "wx-server-sdk": "~2.6.3"
-  }
-}
