@@ -163,7 +163,7 @@ async function testFavoriteAndRegistration(miniProgram, envId) {
 async function testHeartProfileCrud(miniProgram, envId) {
   await resetData(miniProgram, envId);
   let page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
-  let data = await waitForData(page, (d) => d.hasProfile === false, '无心动资料状态');
+  let data = await waitForData(page, (d) => d.loading === false && d.hasProfile === false, '无心动资料状态');
   assert.strictEqual(data.hasProfile, false, '重置后不应存在当前用户心动资料');
   await tap(page, '[data-testid="heart-profile-create"]');
   await sleep(800);
@@ -198,7 +198,7 @@ async function testHeartProfileCrud(miniProgram, envId) {
   await autoConfirmModals(miniProgram);
   await tap(page, '[data-testid="heart-profile-delete"]');
   await sleep(1200);
-  data = await waitForData(page, (d) => d.hasProfile === false, '删除后的无心动资料状态');
+  data = await waitForData(page, (d) => d.loading === false && d.hasProfile === false, '删除后的无心动资料状态');
   assert.strictEqual(data.hasProfile, false, '删除资料后仍显示个人资料');
 }
 
