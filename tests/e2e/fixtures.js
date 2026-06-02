@@ -1,4 +1,5 @@
 const PROD_ENV = 'funky-lobby-release-env-d3a9637e';
+const E2E_CLOUD_ENV = 'cloud1-d5gbek9nyfa557917';
 
 const EVENT_ID = 'e2e-main-event';
 const EVENT_TITLE = 'E2E Open Night';
@@ -10,6 +11,10 @@ const HEART = {
   passTargetId: 'e2e-heart-pass',
   likeTargetId: 'e2e-heart-like',
   mutualTargetId: 'e2e-heart-mutual',
+  genderMismatchTargetId: 'e2e-heart-gender-mismatch',
+  seekingMismatchTargetId: 'e2e-heart-seeking-mismatch',
+  hiddenTargetId: 'e2e-heart-hidden',
+  draftTargetId: 'e2e-heart-draft',
 };
 
 const CURRENT_PROFILE = {
@@ -29,6 +34,7 @@ const CURRENT_PROFILE = {
 
 module.exports = {
   PROD_ENV,
+  E2E_CLOUD_ENV,
   EVENT_ID,
   EVENT_TITLE,
   UPDATED_EVENT_TITLE,

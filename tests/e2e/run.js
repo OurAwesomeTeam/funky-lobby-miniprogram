@@ -32,6 +32,7 @@ async function main() {
     await runCase('活动 CRUD', () => testEventCrud(miniProgram, envId));
     await runCase('收藏、报名与撤销', () => testFavoriteAndRegistration(miniProgram, envId));
     await runCase('心动资料 CRUD', () => testHeartProfileCrud(miniProgram, envId));
+    await runCase('心动候选可见性', () => testHeartCandidateVisibility(miniProgram, envId));
     await runCase('喜欢、不喜欢与互相心动', () => testHeartActions(miniProgram, envId));
   } catch (e) {
     console.error(await dumpState(miniProgram));
@@ -199,6 +200,44 @@ async function testHeartProfileCrud(miniProgram, envId) {
   await sleep(1200);
   data = await waitForData(page, (d) => d.hasProfile === false, '删除后的无心动资料状态');
   assert.strictEqual(data.hasProfile, false, '删除资料后仍显示个人资料');
+}
+
+async function readHeartDeckIds(miniProgram) {
+  return miniProgram.evaluate(() => {
+    const pages = getCurrentPages();
+    const page = pages[pages.length - 1];
+    return {
+      currentId: page && page.data && page.data.current && (page.data.current.id || page.data.current._id),
+      deckIds: ((page && page.deck) || []).map((p) => p.id || p._id),
+    };
+  });
+}
+
+async function testHeartCandidateVisibility(miniProgram, envId) {
+  await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
+
+  let page = await relaunch(miniProgram, '/pages/heart/heart');
+  await waitForData(page, (d) => d.loading === false, '心动候选加载');
+  const visible = await readHeartDeckIds(miniProgram);
+  const ids = visible.deckIds || [];
+
+  assert(ids.includes(HEART.passTargetId), '符合双向性别偏好的候选没有出现在心动 deck');
+  assert(ids.includes(HEART.likeTargetId), '第二个符合双向性别偏好的候选没有出现在心动 deck');
+  assert(ids.includes(HEART.mutualTargetId), '互相心动候选没有出现在心动 deck');
+  assert(!ids.includes(HEART.genderMismatchTargetId), '当前用户不感兴趣的性别不应出现在心动 deck');
+  assert(!ids.includes(HEART.seekingMismatchTargetId), '对当前用户性别不感兴趣的候选不应出现在心动 deck');
+  assert(!ids.includes(HEART.hiddenTargetId), '隐藏资料不应出现在心动 deck');
+  assert(!ids.includes(HEART.draftTargetId), '草稿资料不应出现在心动 deck');
+
+  const opened = await miniProgram.evaluate((url) => new Promise((resolve) => {
+    wx.redirectTo({
+      url,
+      success: () => resolve(true),
+      fail: () => resolve(false),
+    });
+  }), `/pages/candidate/candidate?id=${HEART.seekingMismatchTargetId}`);
+  assert(opened, '无法打开候选详情页做可见性校验');
+  await waitForRoute(miniProgram, '/pages/heart/heart', 10000);
 }
 
 async function testHeartActions(miniProgram, envId) {

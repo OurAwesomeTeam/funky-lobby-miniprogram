@@ -11,11 +11,16 @@ const db = cloud.database();
 const _ = db.command;
 
 const PROD_ENV = 'funky-lobby-release-env-d3a9637e';
+const E2E_CLOUD_ENV = 'cloud1-d5gbek9nyfa557917';
 const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'likes', 'settings'];
 const EVENT_ID = 'e2e-main-event';
 const PASS_TARGET = 'e2e-heart-pass';
 const LIKE_TARGET = 'e2e-heart-like';
 const MUTUAL_TARGET = 'e2e-heart-mutual';
+const GENDER_MISMATCH_TARGET = 'e2e-heart-gender-mismatch';
+const SEEKING_MISMATCH_TARGET = 'e2e-heart-seeking-mismatch';
+const HIDDEN_TARGET = 'e2e-heart-hidden';
+const DRAFT_TARGET = 'e2e-heart-draft';
 const MUTUAL_OPENID = 'e2e-openid-mutual';
 
 function ok(data) { return { code: 0, data }; }
@@ -24,6 +29,7 @@ function fail(code, msg) { return { code, msg }; }
 function guard(event) {
   if (!event.envId) return fail(400, 'missing_envId');
   if (event.envId === PROD_ENV) return fail(403, 'prod_env_forbidden');
+  if (event.envId !== E2E_CLOUD_ENV) return fail(403, 'unexpected_e2e_env');
   const ctx = cloud.getWXContext();
   if (ctx.ENV && ctx.ENV !== event.envId) return fail(403, 'env_mismatch');
   return null;
@@ -177,7 +183,7 @@ async function reset(event) {
   await addDoc('events', eventDoc());
   await addDoc('users', {
     _id: OPENID,
-    role: 'admin',
+    role: event.userRole || 'admin',
     onboarded: true,
     nickName: 'E2E Admin',
     avatar: null,
@@ -191,6 +197,20 @@ async function reset(event) {
     heartProfile(PASS_TARGET, 'e2e-openid-pass', 'E2E Pass Target'),
     heartProfile(LIKE_TARGET, 'e2e-openid-like', 'E2E Like Target'),
     heartProfile(MUTUAL_TARGET, MUTUAL_OPENID, 'E2E Mutual Target'),
+    heartProfile(GENDER_MISMATCH_TARGET, 'e2e-openid-gender-mismatch', 'E2E Gender Mismatch', {
+      gender: 'female',
+      seekingGenders: ['female'],
+    }),
+    heartProfile(SEEKING_MISMATCH_TARGET, 'e2e-openid-seeking-mismatch', 'E2E Seeking Mismatch', {
+      gender: 'male',
+      seekingGenders: ['male'],
+    }),
+    heartProfile(HIDDEN_TARGET, 'e2e-openid-hidden', 'E2E Hidden Target', {
+      visible: false,
+    }),
+    heartProfile(DRAFT_TARGET, 'e2e-openid-draft', 'E2E Draft Target', {
+      status: 'draft',
+    }),
   ];
   if (event.currentProfile) profiles.push(currentProfile(OPENID));
   for (const profile of profiles) await addDoc('heartProfiles', profile);
