@@ -34,7 +34,7 @@ matching flow and a back-of-house admin mode.
 
 - **Welcome** → Check In → **Sign In** → Discover (user). "Staff Entrance" → admin mode.
 - Discover sorts events Registered → Favorited → others, each by date. Tap a card → Detail → Sign Up → Success.
-- **Heart**: swipe deck (like/pass cycles), tap card → candidate profile; match banner → matched profile with yellow mutual stamp. "我的心动" has Profile + 互相心动 tabs.
+- **Heart**: swipe deck only shows candidates whose gender preferences match both sides; like/pass cycles, tap card → candidate profile; match banner → matched profile with yellow mutual stamp. "我的心动" has Profile + 互相心动 tabs.
 - **Admin**: workbench metrics drill into filtered event lists; events open the editor. Heart admin manages per-profile visibility (toggle inside the detail page; the deck/list reflect it).
 - Sign Out (Profile) clears the session and returns to Welcome.
 

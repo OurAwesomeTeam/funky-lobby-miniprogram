@@ -20,6 +20,19 @@ async function myProfile(openid) {
   const r = await db.collection('heartProfiles').where({ _openid: openid }).limit(1).get();
   return r.data[0] || null;
 }
+function hasGenderInterest(seekingGenders, gender) {
+  return Array.isArray(seekingGenders) && seekingGenders.indexOf(gender) > -1;
+}
+function canActOnProfile(me, target) {
+  return !!(
+    me && target &&
+    target.visible === true &&
+    target.status === 'published' &&
+    target._openid !== me._openid &&
+    hasGenderInterest(me.seekingGenders, target.gender) &&
+    hasGenderInterest(target.seekingGenders, me.gender)
+  );
+}
 function snap(p) {
   return {
     profileId: p._id, openid: p._openid, displayName: p.displayName, gender: p.gender,
@@ -117,6 +130,7 @@ exports.main = async (event) => {
       const toDoc = await db.collection('heartProfiles').doc(toProfileId).get().catch(() => null);
       if (!toDoc || !toDoc.data) return { code: 404, msg: 'target_not_found' };
       const to = toDoc.data;
+      if (!canActOnProfile(me, to)) return { code: 403, msg: 'forbidden' };
 
       const existing = await likes.where({ _openid: OPENID, toProfileId }).limit(1).get();
       if (existing.data.length) {

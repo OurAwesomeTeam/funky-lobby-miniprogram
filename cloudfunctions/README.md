@@ -88,6 +88,6 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 | `seed` | 提升调用者为管理员 + 写入种子数据与 settings（幂等，可重复跑） | 一次性 |
 | `event` | 活动 CRUD、收藏、门店 settings、后台 dashboard | 读公开 / 写管理员 |
 | `registration` | 报名、取消、我的活动、名单 | 登录 / 管理员 |
-| `heartProfile` | 心动资料 CRUD、浏览、管理员复核 | 登录 / 管理员 |
-| `like` | 喜欢、不喜欢、互相心动统计 | 登录 / 管理员 |
+| `heartProfile` | 心动资料 CRUD、按双向性别偏好浏览、管理员复核 | 登录 / 管理员 |
+| `like` | 喜欢、不喜欢、互相心动统计；写入前校验双向性别偏好 | 登录 / 管理员 |
 | `migrateImages` | 把 seed 图片路径迁到云存储 fileID | 管理员 |

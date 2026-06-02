@@ -7,8 +7,10 @@
 //   delete        {}                    → delete my profile
 //   setVisibility { visible }           → self show/hide
 //   browse        { limit? }            → candidate deck (visible, published, not me,
+//                                          mutually matching gender preferences,
 //                                          excluding ones I already liked/passed)
-//   get           { id }                → one profile by _id
+//   get           { id }                → one profile by _id (admin, self, or mutual
+//                                          gender-interest candidate)
 //   adminList     {}                    → admin: all profiles
 //   adminUpdate   { id, visible, flag } → admin: set visibility / review flag
 //   adminRemoveAnySeeking {}            → admin: remove legacy "any" seeking value
@@ -36,6 +38,18 @@ async function getRole(openid) {
 async function myProfile(openid) {
   const r = await db.collection('heartProfiles').where({ _openid: openid }).limit(1).get();
   return r.data[0] || null;
+}
+
+function hasGenderInterest(seekingGenders, gender) {
+  return Array.isArray(seekingGenders) && seekingGenders.indexOf(gender) > -1;
+}
+
+function canBrowseCandidate(me, candidate) {
+  return !!(
+    me && candidate &&
+    hasGenderInterest(me.seekingGenders, candidate.gender) &&
+    hasGenderInterest(candidate.seekingGenders, me.gender)
+  );
 }
 
 async function removeAnySeeking(col) {
@@ -105,18 +119,42 @@ exports.main = async (event) => {
 
     if (action === 'browse') {
       const limit = Math.min(event.limit || 20, 50);
+      const me = await myProfile(OPENID);
+      if (!me) return { code: 409, msg: 'no_profile' };
+      if (!Array.isArray(me.seekingGenders) || !me.seekingGenders.length) return { code: 0, data: [] };
+
       const seen = await db.collection('likes')
         .where({ _openid: OPENID, status: 'active' }).limit(500).get();
       const excludeIds = seen.data.map((l) => l.toProfileId);
-      const where = { visible: true, status: 'published', _openid: _.neq(OPENID) };
+      const where = {
+        visible: true,
+        status: 'published',
+        _openid: _.neq(OPENID),
+        gender: _.in(me.seekingGenders),
+      };
       if (excludeIds.length) where._id = _.nin(excludeIds);
-      const r = await col.where(where).limit(limit).get();
-      return { code: 0, data: r.data };
+
+      const candidates = [];
+      let scanned = 0;
+      while (candidates.length < limit) {
+        const r = await col.where(where).skip(scanned).limit(50).get();
+        const docs = r.data || [];
+        if (!docs.length) break;
+        scanned += docs.length;
+        docs.forEach((doc) => {
+          if (candidates.length < limit && canBrowseCandidate(me, doc)) candidates.push(doc);
+        });
+      }
+      return { code: 0, data: candidates };
     }
 
     if (action === 'get') {
       const r = await col.doc(event.id).get().catch(() => null);
       if (!r || !r.data) return { code: 404, msg: 'not_found' };
+      if ((await getRole(OPENID)) === 'admin' || r.data._openid === OPENID) return { code: 0, data: r.data };
+      const me = await myProfile(OPENID);
+      if (!me) return { code: 409, msg: 'no_profile' };
+      if (!canBrowseCandidate(me, r.data)) return { code: 403, msg: 'forbidden' };
       return { code: 0, data: r.data };
     }
 

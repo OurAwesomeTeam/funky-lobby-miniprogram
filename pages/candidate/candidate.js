@@ -23,6 +23,9 @@ Page({
         seekLabel: (doc.seekingGenders || []).map((v) => SEEK[v] || v).join(' · '),
         genderMark: doc.gender === 'male' ? '♂' : (doc.gender === 'female' ? '♀' : '⚥'),
       });
+    }).catch((e) => {
+      if (e && e.msg === 'no_profile') this.promptCreate();
+      else this.back();
     });
   },
 

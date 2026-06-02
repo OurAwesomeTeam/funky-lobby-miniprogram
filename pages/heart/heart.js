@@ -18,7 +18,13 @@ Page({
       this.idx = 0;
       this.render();
       this.setData({ loading: false });
-    }).catch(() => this.setData({ loading: false }));
+    }).catch((e) => {
+      this.deck = [];
+      this.idx = 0;
+      this.render();
+      this.setData({ loading: false });
+      if (e && e.msg === 'no_profile') this.promptCreate();
+    });
   },
 
   render() {
