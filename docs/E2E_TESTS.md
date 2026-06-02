@@ -1,0 +1,47 @@
+# E2E 自动化测试
+
+这套测试用 `miniprogram-automator` 驱动微信开发者工具模拟器，覆盖活动、收藏、报名、心动资料和喜欢/不喜欢/互相心动。
+
+## 前置条件
+
+- 使用独立 CloudBase 测试环境。不要使用 `cloud1-d5gbek9nyfa557917`。
+- 在测试环境部署业务云函数：`login`、`event`、`registration`、`heartProfile`、`like`。
+- 在测试环境额外部署 `cloudfunctions/e2eTestHelper`。这个函数会清空测试集合，只能放在测试环境。
+- 微信开发者工具需要开启自动化端口。常见做法是在工具里打开安全设置里的 CLI/HTTP 服务。
+
+## 环境变量
+
+```sh
+export E2E_CLOUD_ENV="你的测试环境 ID"
+export WECHAT_DEVTOOLS_CLI="/Applications/wechatwebdevtools.app/Contents/MacOS/cli"
+export WECHAT_DEVTOOLS_PORT="9420"
+```
+
+`WECHAT_DEVTOOLS_CLI` 和 `WECHAT_DEVTOOLS_PORT` 可以不填；脚本会尝试常见 CLI 路径。找不到时会提示你补。
+
+## 运行
+
+```sh
+npm install
+npm run test:e2e
+```
+
+脚本会复制一个临时小程序到 `.e2e-tmp/project`，把其中的 `config.js` 改成 `E2E_CLOUD_ENV`，然后打开临时项目运行测试。不会改当前仓库里的 `config.js`。
+
+## 测试数据
+
+每个用例开始前都会调用 `e2eTestHelper.reset`：
+
+- 清空测试环境里的 `users`、`events`、`registrations`、`heartProfiles`、`likes`、`settings`。
+- 写入一条发布活动 `e2e-main-event`。
+- 把当前开发者工具用户设成 admin 且 onboarded。
+- 写入三张心动候选资料，用于喜欢、不喜欢和互相心动。
+
+如果 `E2E_CLOUD_ENV` 等于当前正式/演示环境，测试脚本和 helper 都会拒绝执行。
+
+## 失败排查
+
+- `找不到微信开发者工具 CLI`：设置 `WECHAT_DEVTOOLS_CLI`。
+- `云函数 e2eTestHelper 调用失败`：确认 helper 已部署到测试环境，且临时项目里的 `config.js` 指向同一个环境。
+- 页面元素找不到：先确认开发者工具打开的是 `.e2e-tmp/project`，再看失败日志里打印的当前页面和 page data。
+- 发现页加载失败：检查测试环境是否部署了 `event` 云函数，`settings` 里是否存在 `_id: "venue"`。

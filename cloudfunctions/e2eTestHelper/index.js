@@ -1,0 +1,268 @@
+// e2eTestHelper — test-only data reset and snapshot helper.
+//
+// Deploy this function only to an isolated CloudBase test environment. Every
+// call must pass the same envId used by the test runner. Calls targeting the
+// known production/demo environment are rejected.
+const cloud = require('wx-server-sdk');
+
+cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
+
+const db = cloud.database();
+const _ = db.command;
+
+const PROD_ENV = 'cloud1-d5gbek9nyfa557917';
+const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'likes', 'settings'];
+const EVENT_ID = 'e2e-main-event';
+const PASS_TARGET = 'e2e-heart-pass';
+const LIKE_TARGET = 'e2e-heart-like';
+const MUTUAL_TARGET = 'e2e-heart-mutual';
+const MUTUAL_OPENID = 'e2e-openid-mutual';
+
+function ok(data) { return { code: 0, data }; }
+function fail(code, msg) { return { code, msg }; }
+
+function guard(event) {
+  if (!event.envId) return fail(400, 'missing_envId');
+  if (event.envId === PROD_ENV) return fail(403, 'prod_env_forbidden');
+  const ctx = cloud.getWXContext();
+  if (ctx.ENV && ctx.ENV !== event.envId) return fail(403, 'env_mismatch');
+  return null;
+}
+
+async function ensureCollections() {
+  const created = [];
+  for (const name of COLLECTIONS) {
+    try {
+      await db.createCollection(name);
+      created.push(name);
+    } catch (e) {}
+  }
+  return created;
+}
+
+async function clearCollection(name) {
+  const col = db.collection(name);
+  let removed = 0;
+  while (true) {
+    const res = await col.limit(100).get().catch(() => ({ data: [] }));
+    const docs = res.data || [];
+    if (!docs.length) break;
+    for (const doc of docs) {
+      await col.doc(doc._id).remove().catch(() => {});
+      removed += 1;
+    }
+  }
+  return removed;
+}
+
+async function clearAll() {
+  const removed = {};
+  for (const name of COLLECTIONS) {
+    removed[name] = await clearCollection(name);
+  }
+  return removed;
+}
+
+function venue() {
+  return {
+    _id: 'venue',
+    name: 'Funky Lobby',
+    cnName: '饭趣酒堂',
+    room: '1680',
+    addressShort: '上海 · 淮海中路 1680',
+    addressLine: '淮海中路 1680',
+    addressFull: '上海市徐汇区淮海中路 1680 号 · Funky Lobby',
+    addressEn: '1680 Huaihai Middle Rd',
+    mapLabel: 'HUAIHAI MIDDLE RD',
+    booking: {
+      qrImage: '',
+      qrCaption: '测试环境',
+      appId: '',
+      path: '',
+      envVersion: 'develop',
+    },
+    updatedAt: db.serverDate(),
+  };
+}
+
+function eventDoc() {
+  return {
+    _id: EVENT_ID,
+    room: 'E2E',
+    title: 'E2E Open Night',
+    subtitle: '自动化测试活动',
+    blurb: '这是一场端到端测试用活动。',
+    date: '2026-08-08',
+    weekday: '周六',
+    shortDate: '8月8日',
+    startTime: '19:00',
+    endTime: '22:00',
+    category: '测试',
+    tags: ['测试', '自动化'],
+    cover: '/images/event_cover_white.png',
+    capacity: 8,
+    going: 2,
+    price: 'FREE',
+    priceMode: 'free',
+    priceAmount: '0',
+    schedule: [
+      { time: '19:00', title: '签到', place: 'Lobby' },
+      { time: '20:00', title: '测试流程', place: 'Yellow Room' },
+    ],
+    status: 'published',
+    createdAt: db.serverDate(),
+    updatedAt: db.serverDate(),
+  };
+}
+
+function heartProfile(id, openid, name, extra) {
+  return Object.assign({
+    _id: id,
+    _openid: openid,
+    displayName: name,
+    gender: 'male',
+    seekingGenders: ['female'],
+    ageRange: '29-31',
+    city: '上海',
+    occupation: '测试候选人',
+    incomeRange: '25-50k',
+    tagline: '这是一张自动化测试候选卡。',
+    bio: '用于验证喜欢、不喜欢和互相心动结果。',
+    photos: ['/images/heart_portrait_1.jpg'],
+    photoTint: 'none',
+    roomNo: 'E2E',
+    visible: true,
+    flag: null,
+    status: 'published',
+    createdAt: db.serverDate(),
+    updatedAt: db.serverDate(),
+  }, extra || {});
+}
+
+function currentProfile(openid) {
+  return {
+    _id: 'e2e-heart-current',
+    _openid: openid,
+    displayName: 'E2E Daisy',
+    gender: 'female',
+    seekingGenders: ['male'],
+    ageRange: '26-28',
+    city: '上海',
+    occupation: '测试编辑',
+    incomeRange: '15-25k',
+    tagline: '自动化测试资料',
+    bio: '这是一份端到端测试创建的心动资料。',
+    photos: ['/images/heart_portrait_1.jpg'],
+    photoTint: 'none',
+    roomNo: 'E2E',
+    visible: true,
+    flag: null,
+    status: 'published',
+    createdAt: db.serverDate(),
+    updatedAt: db.serverDate(),
+  };
+}
+
+async function addDoc(collection, data) {
+  await db.collection(collection).add({ data });
+}
+
+async function reset(event) {
+  const { OPENID } = cloud.getWXContext();
+  if (!OPENID) return fail(401, 'no_openid');
+  const created = await ensureCollections();
+  const removed = await clearAll();
+
+  await addDoc('settings', venue());
+  await addDoc('events', eventDoc());
+  await addDoc('users', {
+    _id: OPENID,
+    role: 'admin',
+    onboarded: true,
+    nickName: 'E2E Admin',
+    avatar: null,
+    initial: 'E',
+    favorites: [],
+    createdAt: db.serverDate(),
+    updatedAt: db.serverDate(),
+  });
+
+  const profiles = [
+    heartProfile(PASS_TARGET, 'e2e-openid-pass', 'E2E Pass Target'),
+    heartProfile(LIKE_TARGET, 'e2e-openid-like', 'E2E Like Target'),
+    heartProfile(MUTUAL_TARGET, MUTUAL_OPENID, 'E2E Mutual Target'),
+  ];
+  if (event.currentProfile) profiles.push(currentProfile(OPENID));
+  for (const profile of profiles) await addDoc('heartProfiles', profile);
+  if (event.incomingLike && event.currentProfile) {
+    await seedIncomingLike(OPENID);
+  }
+
+  return ok({ admin: OPENID, created, removed, eventId: EVENT_ID });
+}
+
+async function seedIncomingLike(openid) {
+  await addDoc('likes', {
+    _openid: MUTUAL_OPENID,
+    fromProfileId: MUTUAL_TARGET,
+    toProfileId: 'e2e-heart-current',
+    toOpenid: openid,
+    action: 'like',
+    status: 'active',
+    createdAt: db.serverDate(),
+  });
+}
+
+async function snapshot() {
+  const { OPENID } = cloud.getWXContext();
+  const users = await db.collection('users').limit(100).get();
+  const events = await db.collection('events').limit(100).get();
+  const registrations = await db.collection('registrations').limit(100).get();
+  const heartProfiles = await db.collection('heartProfiles').limit(100).get();
+  const likes = await db.collection('likes').limit(100).get();
+  return ok({
+    openid: OPENID,
+    currentUser: (users.data || []).find((u) => u._id === OPENID) || null,
+    users: users.data || [],
+    events: events.data || [],
+    registrations: registrations.data || [],
+    heartProfiles: heartProfiles.data || [],
+    likes: likes.data || [],
+  });
+}
+
+async function clearLikes() {
+  return ok({ removed: await clearCollection('likes') });
+}
+
+async function clearMyLike(event) {
+  const { OPENID } = cloud.getWXContext();
+  if (!event.toProfileId) return fail(400, 'missing_toProfileId');
+  const found = await db.collection('likes')
+    .where({ _openid: OPENID, toProfileId: event.toProfileId, status: 'active' })
+    .get();
+  for (const row of found.data || []) {
+    await db.collection('likes').doc(row._id).update({ data: { status: 'cancelled' } });
+  }
+  return ok({ updated: (found.data || []).length });
+}
+
+exports.main = async (event) => {
+  const blocked = guard(event || {});
+  if (blocked) return blocked;
+  const action = event.action;
+  try {
+    if (action === 'reset') return await reset(event);
+    if (action === 'snapshot') return await snapshot();
+    if (action === 'seedIncomingLike') {
+      const { OPENID } = cloud.getWXContext();
+      await seedIncomingLike(OPENID);
+      return ok({});
+    }
+    if (action === 'clearLikes') return await clearLikes();
+    if (action === 'clearMyLike') return await clearMyLike(event);
+    return fail(400, 'unknown_action');
+  } catch (e) {
+    return fail(500, e.message || 'e2e_helper_failed');
+  }
+};

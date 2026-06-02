@@ -6,7 +6,7 @@
       <image src="{{c.photo}}" mode="aspectFill"></image>
       <view class="fl-heart-card__photo-tint"></view>
 
-      <view wx:if="{{matched}}" class="fl-heart-stamp">
+      <view wx:if="{{matched}}" class="fl-heart-stamp" data-testid="candidate-mutual-stamp">
         <view class="fl-heart-stamp__svg">
           <fl-icon name="heart-stamp" size="124" color="#F2C12E"></fl-icon>
         </view>
@@ -67,14 +67,14 @@
       <fl-icon name="heart-filled" size="16" color="#F2C12E"></fl-icon>
       <text>你们已互相心动</text>
     </view>
-    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--undo" bindtap="undo">撤回心动</view>
+    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--undo" data-testid="candidate-undo-button" bindtap="undo">撤回心动</view>
   </view>
   <view wx:else class="fl-heart-cand-bar">
-    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--pass" bindtap="pass">
+    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--pass" data-testid="candidate-pass-button" bindtap="pass">
       <fl-icon name="x" size="20" color="#F2C12E" stroke-width="1.8"></fl-icon>
       不喜欢
     </view>
-    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--like" bindtap="like">
+    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--like" data-testid="candidate-like-button" bindtap="like">
       <fl-icon name="heart-filled" size="20" color="#000000"></fl-icon>
       喜欢
     </view>

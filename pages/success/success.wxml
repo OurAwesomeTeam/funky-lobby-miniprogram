@@ -5,10 +5,10 @@
   </view>
 </view>
 
-<view class="fl-confirm" wx:elif="{{ev && venue}}">
+<view class="fl-confirm" wx:elif="{{ev && venue}}" data-testid="register-success-page">
   <view class="fl-confirm__art">
     <fl-icon name="flower" size="104" color="#F2C12E"></fl-icon>
-    <view class="fl-confirm__stamp">报名成功{{'\n'}}SIGNED UP</view>
+    <view class="fl-confirm__stamp" data-testid="register-success-stamp">报名成功{{'\n'}}SIGNED UP</view>
   </view>
 
   <view class="fl-confirm__copy">

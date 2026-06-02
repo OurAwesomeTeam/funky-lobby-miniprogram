@@ -2,12 +2,12 @@
   <fl-topbar back="{{true}}" logo="{{true}}" caption="Funky Lobby" title="我的心动"></fl-topbar>
 
   <view class="fl-heart-tabs">
-    <view class="fl-heart-tab {{tab === 'profile' ? 'fl-heart-tab--active' : ''}}" data-tab="profile" bindtap="switchTab">
+    <view class="fl-heart-tab {{tab === 'profile' ? 'fl-heart-tab--active' : ''}}" data-testid="heart-profile-tab" data-tab="profile" bindtap="switchTab">
       <text class="fl-heart-tab__en">Profile</text>
       <text class="fl-heart-tab__zh">我的资料</text>
       <view wx:if="{{tab === 'profile'}}" class="fl-heart-tab__bar"></view>
     </view>
-    <view class="fl-heart-tab {{tab === 'results' ? 'fl-heart-tab--active' : ''}}" data-tab="results" bindtap="switchTab">
+    <view class="fl-heart-tab {{tab === 'results' ? 'fl-heart-tab--active' : ''}}" data-testid="heart-results-tab" data-tab="results" bindtap="switchTab">
       <text class="fl-heart-tab__en">MUTUAL LIKES</text>
       <text class="fl-heart-tab__zh">互相心动 · {{stats.matchCount}}</text>
       <view wx:if="{{tab === 'results'}}" class="fl-heart-tab__bar"></view>
@@ -20,7 +20,7 @@
       <view wx:if="{{!hasProfile && !loading}}" class="fl-heart-empty">
         <view class="fl-heart-empty__title">还没有心动资料</view>
         <view class="fl-heart-empty__text">创建一份资料，出现在心动 Lobby，开始认识新朋友。</view>
-        <view class="fl-cta" style="width:auto;display:inline-flex;padding:0 24px;height:46px;" bindtap="goEdit">
+        <view class="fl-cta" style="width:auto;display:inline-flex;padding:0 24px;height:46px;" data-testid="heart-profile-create" bindtap="goEdit">
           创建资料 <fl-icon name="arrow-right" size="13" color="#000000" stroke-width="1.8"></fl-icon>
         </view>
       </view>
@@ -35,7 +35,7 @@
 
       <view class="fl-heart-me-head">
         <view>
-          <view class="fl-heart-me-name">{{me.displayName}}<text class="fl-gender-mark">{{genderMark}}</text></view>
+          <view class="fl-heart-me-name" data-testid="heart-profile-name">{{me.displayName}}<text class="fl-gender-mark">{{genderMark}}</text></view>
           <view class="fl-heart-me-age">{{me.ageRange}} · {{me.city}}</view>
         </view>
         <view class="fl-heart-status-tag"><view class="dot"></view>PUBLISHED · 已发布</view>
@@ -60,8 +60,8 @@
       </view>
 
       <view class="fl-heart-me-actions">
-        <view class="fl-cta fl-cta--outline" bindtap="goEdit"><fl-icon name="edit" size="14" color="#F2C12E"></fl-icon>编辑资料</view>
-        <view class="fl-heart-me-delete" bindtap="removeProfile"><fl-icon name="trash" size="13" color="#B23A2A"></fl-icon>删除资料 · 会清空心动结果</view>
+        <view class="fl-cta fl-cta--outline" data-testid="heart-profile-edit" bindtap="goEdit"><fl-icon name="edit" size="14" color="#F2C12E"></fl-icon>编辑资料</view>
+        <view class="fl-heart-me-delete" data-testid="heart-profile-delete" bindtap="removeProfile"><fl-icon name="trash" size="13" color="#B23A2A"></fl-icon>删除资料 · 会清空心动结果</view>
       </view>
       </block>
     </block>
@@ -90,7 +90,7 @@
         </view>
       </view>
 
-      <view wx:for="{{matches}}" wx:key="profileId" class="fl-match-card" data-id="{{item.profileId}}" bindtap="openMatch">
+      <view wx:for="{{matches}}" wx:key="profileId" class="fl-match-card" data-testid="heart-match-card" data-id="{{item.profileId}}" bindtap="openMatch">
         <view class="fl-match-card__photo">
           <image class="fl-fill-img" src="{{item.photo}}" mode="aspectFill"></image>
           <view class="fl-heart-card__photo-tint"></view>

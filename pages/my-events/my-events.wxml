@@ -25,9 +25,9 @@
       </view>
     </block>
     <block wx:else>
-      <view wx:for="{{events}}" wx:key="id" class="fl-my-event">
+      <view wx:for="{{events}}" wx:key="id" class="fl-my-event" data-testid="my-event-row" data-event-id="{{item.id}}">
         <fl-event-card event="{{item}}" venue="{{venue}}" show-checked-in="{{isRegisteredMode}}" bindfavoritechange="onFavoriteChange"></fl-event-card>
-        <view wx:if="{{isRegisteredMode}}" class="fl-my-event__cancel" data-id="{{item.id}}" data-title="{{item.title}}" catchtap="cancel">取消报名</view>
+        <view wx:if="{{isRegisteredMode}}" class="fl-my-event__cancel" data-testid="my-event-cancel" data-id="{{item.id}}" data-title="{{item.title}}" catchtap="cancel">取消报名</view>
       </view>
     </block>
 

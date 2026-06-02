@@ -24,7 +24,7 @@
     </view>
     <view style="padding:0 var(--fl-pad-x);">
       <view class="fl-field"><text class="fl-field__label">昵称 · Name</text>
-        <input class="fl-input" value="{{form.displayName}}" data-field="displayName" bindinput="onField" placeholder="昵称" placeholder-class="fl-input__ph" /></view>
+        <input class="fl-input" value="{{form.displayName}}" data-testid="heart-profile-name-input" data-field="displayName" bindinput="onField" placeholder="昵称" placeholder-class="fl-input__ph" /></view>
 
       <view style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px;">
         <view class="fl-field"><text class="fl-field__label">性别 · Gender</text>
@@ -71,7 +71,7 @@
   </scroll-view>
 
   <view class="fl-cta-bar">
-    <view class="fl-cta" style="width:100%;height:48px;" bindtap="save">{{isNew ? '创建并发布' : '保存'}}</view>
+      <view class="fl-cta" style="width:100%;height:48px;" data-testid="heart-profile-save" bindtap="save">{{isNew ? '创建并发布' : '保存'}}</view>
   </view>
 
   <fl-tabbar active="heart"></fl-tabbar>

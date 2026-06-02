@@ -10,3 +10,5 @@ cloudfunctions/**/node_modules/
 # npm
 node_modules/
 miniprogram_npm/
+.e2e-tmp/
+test-results/

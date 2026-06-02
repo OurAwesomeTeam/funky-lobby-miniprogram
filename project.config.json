@@ -13,6 +13,30 @@
       {
         "value": "docs",
         "type": "folder"
+      },
+      {
+        "value": "tests",
+        "type": "folder"
+      },
+      {
+        "value": "node_modules",
+        "type": "folder"
+      },
+      {
+        "value": ".e2e-tmp",
+        "type": "folder"
+      },
+      {
+        "value": "test-results",
+        "type": "folder"
+      },
+      {
+        "value": "package-lock.json",
+        "type": "file"
+      },
+      {
+        "value": "package.json",
+        "type": "file"
       }
     ],
     "include": []

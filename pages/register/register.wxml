@@ -19,7 +19,7 @@
     <!-- ticket -->
     <view class="fl-checkin-card">
       <view class="fl-checkin-card__row">
-        <view class="fl-checkin-card__cover"><image src="{{ev.cover}}" mode="aspectFill"></image></view>
+        <view class="fl-checkin-card__cover"><image src="{{ev.cover}}" mode="aspectFill" lazy-load="true"></image></view>
         <view style="flex:1;min-width:0;">
           <view class="fl-reg-date">{{ev.shortDate}} · {{ev.weekday}}</view>
           <view class="fl-reg-title">{{ev.title}}</view>
@@ -67,7 +67,7 @@
   </scroll-view>
 
   <view class="fl-cta-bar">
-    <view class="fl-cta" style="height:62px;font-size:16px;letter-spacing:0.22em;" bindtap="confirm">
+    <view class="fl-cta" style="height:62px;font-size:16px;letter-spacing:0.22em;" data-testid="register-confirm-button" bindtap="confirm">
       确认报名 · Confirm <fl-icon name="flower" size="14" color="#000000"></fl-icon>
     </view>
   </view>

@@ -1,0 +1,247 @@
+const assert = require('assert');
+const { assertEnv, copyProject } = require('./project');
+const {
+  launch,
+  relaunch,
+  tap,
+  classOf,
+  dataOf,
+  resetData,
+  snapshot,
+  autoConfirmModals,
+  dumpState,
+  helper,
+  sleep,
+} = require('./harness');
+const {
+  EVENT_ID,
+  EVENT_TITLE,
+  UPDATED_EVENT_TITLE,
+  HEART,
+  CURRENT_PROFILE,
+} = require('./fixtures');
+
+async function main() {
+  const envId = assertEnv();
+  const projectPath = copyProject();
+  const miniProgram = await launch(projectPath);
+  try {
+    await runCase('活动 CRUD', () => testEventCrud(miniProgram, envId));
+    await runCase('收藏、报名与撤销', () => testFavoriteAndRegistration(miniProgram, envId));
+    await runCase('心动资料 CRUD', () => testHeartProfileCrud(miniProgram, envId));
+    await runCase('喜欢、不喜欢与互相心动', () => testHeartActions(miniProgram, envId));
+  } catch (e) {
+    console.error(await dumpState(miniProgram));
+    throw e;
+  } finally {
+    await miniProgram.close();
+  }
+}
+
+async function runCase(name, fn) {
+  process.stdout.write(`\n- ${name}... `);
+  await fn();
+  console.log('ok');
+}
+
+async function testEventCrud(miniProgram, envId) {
+  await resetData(miniProgram, envId);
+  let page = await relaunch(miniProgram, '/pages/admin-edit/admin-edit');
+  await page.setData({
+    form: {
+      title: 'E2E CRUD Draft',
+      subtitle: '自动化创建活动',
+      blurb: '这是通过管理编辑页创建的测试活动。',
+      room: 'T001',
+      date: '2026-08-01',
+      startTime: '19:30',
+      endTime: '21:30',
+      category: '测试',
+      tags: ['测试'],
+      schedule: [],
+      cover: '/images/event_cover_white.png',
+    },
+    tagsText: '测试 自动化',
+    capacity: 9,
+    priceMode: 'paid',
+    amount: '66',
+  });
+  await tap(page, '[data-testid="admin-event-publish"]');
+
+  let snap = await snapshot(miniProgram, envId);
+  const created = snap.events.find((ev) => ev.title === 'E2E CRUD Draft');
+  assert(created, '新建活动没有写入数据库');
+  assert.strictEqual(created.status, 'published');
+
+  page = await relaunch(miniProgram, '/pages/discover/discover');
+  let data = await dataOf(page);
+  assert((data.visible || []).some((ev) => ev.title === 'E2E CRUD Draft'), '发现页没有显示新建活动');
+
+  page = await relaunch(miniProgram, `/pages/admin-edit/admin-edit?id=${created._id}`);
+  await page.setData({
+    'form.title': UPDATED_EVENT_TITLE,
+    capacity: 11,
+    priceMode: 'paid',
+    amount: '77',
+  });
+  await tap(page, '[data-testid="admin-event-publish"]');
+
+  page = await relaunch(miniProgram, `/pages/detail/detail?id=${created._id}`);
+  data = await dataOf(page);
+  assert.strictEqual(data.ev.title, UPDATED_EVENT_TITLE);
+  assert.strictEqual(data.ev.capacity, 11);
+  assert.strictEqual(data.ev.price, '¥ 77');
+
+  page = await relaunch(miniProgram, `/pages/admin-edit/admin-edit?id=${created._id}`);
+  await autoConfirmModals(miniProgram);
+  await tap(page, '[data-testid="admin-event-delete"]');
+  await sleep(1000);
+  snap = await snapshot(miniProgram, envId);
+  assert(!snap.events.some((ev) => ev._id === created._id), '删除活动后数据库仍然存在');
+}
+
+async function testFavoriteAndRegistration(miniProgram, envId) {
+  await resetData(miniProgram, envId);
+
+  let page = await relaunch(miniProgram, `/pages/detail/detail?id=${EVENT_ID}`);
+  await tap(page, '[data-testid="detail-favorite-button"]');
+  let data = await dataOf(page);
+  assert.strictEqual(data.isFav, true, '详情页收藏状态没有点亮');
+  let cls = await classOf(page, '[data-testid="detail-favorite-button"]');
+  assert(cls.indexOf('fl-fav-btn--on') >= 0, '收藏按钮样式没有变为已收藏');
+  let snap = await snapshot(miniProgram, envId);
+  assert(snap.currentUser.favorites.includes(EVENT_ID), 'favoriteList 没有包含测试活动');
+
+  page = await relaunch(miniProgram, '/pages/my-events/my-events?type=favorites');
+  data = await dataOf(page);
+  assert((data.events || []).some((ev) => ev.id === EVENT_ID), '关注活动页没有显示收藏活动');
+
+  page = await relaunch(miniProgram, `/pages/detail/detail?id=${EVENT_ID}`);
+  await tap(page, '[data-testid="detail-favorite-button"]');
+  data = await dataOf(page);
+  assert.strictEqual(data.isFav, false, '取消收藏后详情页仍显示已收藏');
+  snap = await snapshot(miniProgram, envId);
+  assert(!snap.currentUser.favorites.includes(EVENT_ID), '取消收藏后 favoriteList 仍包含测试活动');
+
+  await tap(page, '[data-testid="detail-register-button"]');
+  await sleep(800);
+  let current = await miniProgram.currentPage();
+  await tap(current, '[data-testid="register-confirm-button"]');
+  await sleep(1200);
+  current = await miniProgram.currentPage();
+  data = await dataOf(current);
+  assert(data.ev && data.ev.id === EVENT_ID, '报名成功页没有显示测试活动');
+
+  page = await relaunch(miniProgram, `/pages/detail/detail?id=${EVENT_ID}`);
+  data = await dataOf(page);
+  assert.strictEqual(data.ev.registered, true, '详情页没有显示已报名');
+  snap = await snapshot(miniProgram, envId);
+  assert(snap.registrations.some((r) => r.eventId === EVENT_ID && r.status === 'active'), '数据库没有 active 报名记录');
+
+  page = await relaunch(miniProgram, '/pages/my-events/my-events');
+  data = await dataOf(page);
+  assert((data.events || []).some((ev) => ev.id === EVENT_ID), '我的活动页没有测试活动');
+  await autoConfirmModals(miniProgram);
+  await tap(page, '[data-testid="my-event-cancel"]');
+  await sleep(1200);
+  data = await dataOf(page);
+  assert(!(data.events || []).some((ev) => ev.id === EVENT_ID), '取消报名后我的活动页仍有测试活动');
+  snap = await snapshot(miniProgram, envId);
+  const event = snap.events.find((ev) => ev._id === EVENT_ID);
+  assert.strictEqual(event.going, 2, '取消报名后 going 没有回退');
+}
+
+async function testHeartProfileCrud(miniProgram, envId) {
+  await resetData(miniProgram, envId);
+  let page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
+  let data = await dataOf(page);
+  assert.strictEqual(data.hasProfile, false, '重置后不应存在当前用户心动资料');
+  await tap(page, '[data-testid="heart-profile-create"]');
+  await sleep(800);
+
+  page = await miniProgram.currentPage();
+  await page.setData({ form: CURRENT_PROFILE, seeking: [] });
+  await tap(page, '[data-testid="heart-profile-save"]');
+  await sleep(1000);
+
+  page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
+  data = await dataOf(page);
+  assert.strictEqual(data.hasProfile, true, '创建资料后我的心动页没有资料');
+  assert.strictEqual(data.me.displayName, HEART.currentName);
+
+  await tap(page, '[data-testid="heart-profile-edit"]');
+  await sleep(800);
+  page = await miniProgram.currentPage();
+  await page.setData({
+    'form.displayName': HEART.editedName,
+    'form.city': '杭州',
+    'form.occupation': '测试导演',
+  });
+  await tap(page, '[data-testid="heart-profile-save"]');
+  await sleep(1000);
+
+  page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
+  data = await dataOf(page);
+  assert.strictEqual(data.me.displayName, HEART.editedName);
+  assert.strictEqual(data.me.city, '杭州');
+  assert.strictEqual(data.me.occupation, '测试导演');
+
+  await autoConfirmModals(miniProgram);
+  await tap(page, '[data-testid="heart-profile-delete"]');
+  await sleep(1200);
+  data = await dataOf(page);
+  assert.strictEqual(data.hasProfile, false, '删除资料后仍显示个人资料');
+}
+
+async function testHeartActions(miniProgram, envId) {
+  await resetData(miniProgram, envId, { currentProfile: true, incomingLike: true });
+
+  let page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.passTargetId}`);
+  await tap(page, '[data-testid="candidate-pass-button"]');
+  await sleep(1000);
+  let snap = await snapshot(miniProgram, envId);
+  assert(snap.likes.some((l) => l.toProfileId === HEART.passTargetId && l.action === 'pass' && l.status === 'active'), '不喜欢没有写入 pass 记录');
+
+  page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.likeTargetId}`);
+  await tap(page, '[data-testid="candidate-like-button"]');
+  await sleep(1000);
+  snap = await snapshot(miniProgram, envId);
+  assert(snap.likes.some((l) => l.toProfileId === HEART.likeTargetId && l.action === 'like' && l.status === 'active'), '喜欢没有写入 active like');
+
+  await helper(miniProgram, envId, 'clearMyLike', { toProfileId: HEART.mutualTargetId });
+  page = await relaunch(miniProgram, '/pages/heart/heart');
+  snap = await snapshot(miniProgram, envId);
+  const mutual = snap.heartProfiles.find((p) => p._id === HEART.mutualTargetId);
+  assert(mutual, '缺少互相心动候选资料');
+  await page.setData({
+    current: Object.assign({}, mutual, { id: mutual._id, photo: mutual.photos[0] }),
+    next: null,
+    empty: false,
+    loading: false,
+  });
+  await tap(page, '[data-testid="heart-like-button"]');
+  await sleep(1200);
+  let data = await dataOf(page);
+  assert.strictEqual(data.hasMatch, true, '互相心动后页面没有显示匹配提示');
+
+  page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
+  await tap(page, '[data-testid="heart-results-tab"]');
+  await sleep(1000);
+  data = await dataOf(page);
+  assert.strictEqual(data.stats.matchCount, 1, '我的心动结果没有显示互相心动数量');
+  assert((data.matches || []).some((m) => m.profileId === HEART.mutualTargetId), '互相心动列表没有对方资料');
+
+  page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.mutualTargetId}&matched=1`);
+  await tap(page, '[data-testid="candidate-undo-button"]');
+  await sleep(1200);
+  page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
+  await tap(page, '[data-testid="heart-results-tab"]');
+  await sleep(1000);
+  data = await dataOf(page);
+  assert.strictEqual(data.stats.matchCount, 0, '撤回后互相心动数量没有回到 0');
+}
+
+main().catch((e) => {
+  console.error(e && e.stack ? e.stack : e);
+  process.exit(1);
+});

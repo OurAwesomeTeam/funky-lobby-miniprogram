@@ -14,20 +14,20 @@
   <scroll-view class="screen-scroll" scroll-y>
     <!-- Cover -->
     <view class="fl-detail-cover">
-      <image class="fl-detail-cover__img" src="{{ev.cover}}" mode="aspectFill"></image>
+      <image class="fl-detail-cover__img" src="{{ev.cover}}" mode="aspectFill" lazy-load="true"></image>
       <view class="fl-detail-cover__chip">
         <view class="fl-room-tag"><small>{{ev.weekday}}</small>{{dateChip}}</view>
       </view>
-      <view class="fl-fav-btn fl-fav-btn--lg {{isFav ? 'fl-fav-btn--on' : ''}}" bindtap="toggleFavorite">
+      <view class="fl-fav-btn fl-fav-btn--lg {{isFav ? 'fl-fav-btn--on' : ''}}" data-testid="detail-favorite-button" bindtap="toggleFavorite">
         <fl-icon name="{{isFav ? 'bookmark-filled' : 'bookmark'}}" size="18" color="{{isFav ? '#F2C12E' : '#F1EDE2'}}"></fl-icon>
       </view>
-      <view wx:if="{{ev.registered}}" class="fl-stamp fl-stamp--lg">已报名{{'\n'}}✻</view>
+      <view wx:if="{{ev.registered}}" class="fl-stamp fl-stamp--lg" data-testid="detail-registered-stamp">已报名{{'\n'}}✻</view>
     </view>
 
     <!-- Title -->
     <view style="padding:20px var(--fl-pad-x) 16px;">
       <view class="fl-hero__eyebrow"><view class="dot"></view><text>{{ev.shortDate}} · {{ev.weekday}} · {{ev.startTime}}</text></view>
-      <view class="fl-detail-title">{{ev.title}}</view>
+      <view class="fl-detail-title" data-testid="detail-title">{{ev.title}}</view>
       <view class="fl-detail-sub">{{ev.subtitle}}</view>
     </view>
 
@@ -97,11 +97,11 @@
 
   <view class="fl-cta-bar">
     <view class="fl-cta-bar__price">{{ev.price}}<small>{{priceSub}}</small></view>
-    <view wx:if="{{ev.registered}}" class="fl-cta-bar__registered">
+    <view wx:if="{{ev.registered}}" class="fl-cta-bar__registered" data-testid="detail-registered-bar">
       <view class="fl-cbr-icon"><fl-icon name="sparkle" size="14" color="#F2C12E"></fl-icon></view>
       已报名<small>See you there</small>
     </view>
-    <view wx:else class="fl-cta" style="width:auto;padding:0 22px;height:44px;" bindtap="goRegister">
+    <view wx:else class="fl-cta" style="width:auto;padding:0 22px;height:44px;" data-testid="detail-register-button" bindtap="goRegister">
       立即报名 <fl-icon name="arrow-right" size="14" color="#000000" stroke-width="1.8"></fl-icon>
     </view>
   </view>

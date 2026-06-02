@@ -1,0 +1,37 @@
+const PROD_ENV = 'cloud1-d5gbek9nyfa557917';
+
+const EVENT_ID = 'e2e-main-event';
+const EVENT_TITLE = 'E2E Open Night';
+const UPDATED_EVENT_TITLE = 'E2E Open Night Updated';
+
+const HEART = {
+  currentName: 'E2E Daisy',
+  editedName: 'E2E Daisy Updated',
+  passTargetId: 'e2e-heart-pass',
+  likeTargetId: 'e2e-heart-like',
+  mutualTargetId: 'e2e-heart-mutual',
+};
+
+const CURRENT_PROFILE = {
+  displayName: HEART.currentName,
+  gender: 'female',
+  seekingGenders: ['male'],
+  ageRange: '26-28',
+  city: '上海',
+  occupation: '测试编辑',
+  incomeRange: '15-25k',
+  tagline: '自动化测试资料',
+  bio: '这是一份端到端测试创建的心动资料。',
+  photos: ['/images/heart_portrait_1.jpg'],
+  photoTint: 'none',
+  roomNo: 'E2E',
+};
+
+module.exports = {
+  PROD_ENV,
+  EVENT_ID,
+  EVENT_TITLE,
+  UPDATED_EVENT_TITLE,
+  HEART,
+  CURRENT_PROFILE,
+};

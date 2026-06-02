@@ -1,0 +1,11 @@
+{
+  "name": "funky-lobby-miniprogram",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test:e2e": "node tests/e2e/run.js"
+  },
+  "devDependencies": {
+    "miniprogram-automator": "0.12.1"
+  }
+}

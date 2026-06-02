@@ -15,7 +15,7 @@
       <view class="fl-section__head"><fl-icon name="flower" size="12" color="#F2C12E"></fl-icon><view class="fl-section__head-col"><text class="fl-section__label">Cover · 活动封面</text></view></view>
     </view>
     <view class="fl-cover-picker" bindtap="chooseCover">
-      <image wx:if="{{form.cover}}" class="fl-cover-picker__img" src="{{form.cover}}" mode="aspectFill"></image>
+      <image wx:if="{{form.cover}}" class="fl-cover-picker__img" src="{{form.cover}}" mode="aspectFill" lazy-load="true"></image>
       <view class="fl-cover-picker__inner">
         <fl-icon name="camera" size="22" color="#F2C12E"></fl-icon>
         <view class="fl-cover-picker__title">{{form.cover ? '更换封面' : '上传封面'}}</view>
@@ -29,14 +29,14 @@
     </view>
     <view style="padding:0 var(--fl-pad-x);">
       <view class="fl-field"><text class="fl-field__label">Title · 活动名称</text>
-        <input class="fl-input" value="{{form.title}}" data-field="title" bindinput="onField" placeholder="活动名称" placeholder-class="fl-input__ph" /></view>
+        <input class="fl-input" value="{{form.title}}" data-testid="admin-event-title-input" data-field="title" bindinput="onField" placeholder="活动名称" placeholder-class="fl-input__ph" /></view>
       <view class="fl-field"><text class="fl-field__label">Subtitle · 副标题</text>
         <input class="fl-input" value="{{form.subtitle}}" data-field="subtitle" bindinput="onField" placeholder="一句话副标题" placeholder-class="fl-input__ph" /></view>
 
       <view style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px;">
         <view class="fl-field"><text class="fl-field__label">Date · 日期</text>
           <picker mode="date" value="{{form.date}}" bindchange="onDate">
-            <view class="fl-input {{form.date ? '' : 'fl-input--ph'}}">{{form.date || '选择日期'}}</view>
+          <view class="fl-input {{form.date ? '' : 'fl-input--ph'}}" data-testid="admin-event-date-picker">{{form.date || '选择日期'}}</view>
           </picker></view>
         <view class="fl-field"><text class="fl-field__label">Room · 房号</text>
           <input class="fl-input" value="{{form.room}}" data-field="room" bindinput="onField" placeholder="如 1680" placeholder-class="fl-input__ph" /></view>
@@ -62,12 +62,12 @@
       <view class="fl-field">
         <text class="fl-field__label">Capacity · 最大人数</text>
         <view class="fl-capacity-stepper">
-          <view class="fl-capacity-stepper__btn" bindtap="capDec">−</view>
+          <view class="fl-capacity-stepper__btn" data-testid="admin-event-capacity-dec" bindtap="capDec">−</view>
           <view class="fl-capacity-stepper__value">
             <text class="fl-capacity-stepper__num">{{capacity}}</text>
             <text class="fl-capacity-stepper__unit">人</text>
           </view>
-          <view class="fl-capacity-stepper__btn" bindtap="capInc">+</view>
+          <view class="fl-capacity-stepper__btn" data-testid="admin-event-capacity-inc" bindtap="capInc">+</view>
           <text class="fl-capacity-stepper__current">当前 {{ev.going || 0}} 人已报名</text>
         </view>
         <view wx:if="{{!isNew}}" class="fl-roster-link" bindtap="viewRoster">查看报名名单 ›</view>
@@ -77,13 +77,13 @@
         <text class="fl-field__label">Price · 价格</text>
         <view class="fl-price-field">
           <view class="fl-price-field__seg">
-            <view class="fl-price-field__seg-btn {{priceMode === 'free' ? 'fl-price-field__seg-btn--active' : ''}}" data-mode="free" bindtap="setMode"><text class="fl-price-field__seg-en">Free</text><text class="fl-price-field__seg-zh">免费</text></view>
-            <view class="fl-price-field__seg-btn {{priceMode === 'paid' ? 'fl-price-field__seg-btn--active' : ''}}" data-mode="paid" bindtap="setMode"><text class="fl-price-field__seg-en">Paid</text><text class="fl-price-field__seg-zh">付费</text></view>
-            <view class="fl-price-field__seg-btn {{priceMode === 'pwyc' ? 'fl-price-field__seg-btn--active' : ''}}" data-mode="pwyc" bindtap="setMode"><text class="fl-price-field__seg-en">PWYC</text><text class="fl-price-field__seg-zh">随心付</text></view>
+            <view class="fl-price-field__seg-btn {{priceMode === 'free' ? 'fl-price-field__seg-btn--active' : ''}}" data-testid="admin-event-price-free" data-mode="free" bindtap="setMode"><text class="fl-price-field__seg-en">Free</text><text class="fl-price-field__seg-zh">免费</text></view>
+            <view class="fl-price-field__seg-btn {{priceMode === 'paid' ? 'fl-price-field__seg-btn--active' : ''}}" data-testid="admin-event-price-paid" data-mode="paid" bindtap="setMode"><text class="fl-price-field__seg-en">Paid</text><text class="fl-price-field__seg-zh">付费</text></view>
+            <view class="fl-price-field__seg-btn {{priceMode === 'pwyc' ? 'fl-price-field__seg-btn--active' : ''}}" data-testid="admin-event-price-pwyc" data-mode="pwyc" bindtap="setMode"><text class="fl-price-field__seg-en">PWYC</text><text class="fl-price-field__seg-zh">随心付</text></view>
           </view>
           <view wx:if="{{priceMode === 'paid'}}" class="fl-price-field__amount">
             <text class="fl-price-field__currency">¥</text>
-            <input class="fl-price-field__input" type="digit" value="{{amount}}" bindinput="onAmount" />
+            <input class="fl-price-field__input" data-testid="admin-event-price-amount" type="digit" value="{{amount}}" bindinput="onAmount" />
             <text class="fl-price-field__per">/ 人</text>
           </view>
           <view wx:if="{{priceMode === 'pwyc'}}" class="fl-price-field__hint">现场随心付（Pay What You Can）。常用于葡萄酒夜摊等开放价格活动。</view>
@@ -103,10 +103,10 @@
 
   <view class="fl-admin-actions">
     <view class="fl-admin-actions__row">
-      <view class="fl-cta fl-cta--outline" style="height:44px;font-size:12px;" bindtap="saveDraft">{{isNew ? '存为草稿' : '保存'}}</view>
-      <view class="fl-cta" style="height:44px;font-size:12px;" bindtap="savePublish">{{ev.status === 'published' ? '保存并更新' : '发布'}}</view>
+      <view class="fl-cta fl-cta--outline" style="height:44px;font-size:12px;" data-testid="admin-event-save-draft" bindtap="saveDraft">{{isNew ? '存为草稿' : '保存'}}</view>
+      <view class="fl-cta" style="height:44px;font-size:12px;" data-testid="admin-event-publish" bindtap="savePublish">{{ev.status === 'published' ? '保存并更新' : '发布'}}</view>
     </view>
-    <view wx:if="{{!isNew}}" class="fl-admin-actions__danger" bindtap="remove">Delete Event · 删除活动</view>
+    <view wx:if="{{!isNew}}" class="fl-admin-actions__danger" data-testid="admin-event-delete" bindtap="remove">Delete Event · 删除活动</view>
   </view>
 
   <fl-tabbar active="admin" admin="{{true}}"></fl-tabbar>
