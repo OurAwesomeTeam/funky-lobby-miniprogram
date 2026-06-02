@@ -173,6 +173,12 @@ async function addDoc(collection, data) {
   await db.collection(collection).add({ data });
 }
 
+async function setDoc(collection, id, data) {
+  const payload = Object.assign({}, data);
+  delete payload._id;
+  await db.collection(collection).doc(id).set({ data: payload });
+}
+
 async function reset(event) {
   const { OPENID } = cloud.getWXContext();
   if (!OPENID) return fail(401, 'no_openid');
@@ -181,7 +187,7 @@ async function reset(event) {
 
   await addDoc('settings', venue());
   await addDoc('events', eventDoc());
-  await addDoc('users', {
+  await setDoc('users', OPENID, {
     _id: OPENID,
     role: event.userRole || 'admin',
     onboarded: true,
