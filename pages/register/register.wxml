@@ -1,4 +1,12 @@
-<view class="screen" wx:if="{{ev}}">
+<view class="screen" wx:if="{{error}}">
+  <fl-topbar back="{{true}}" logo="{{true}}" caption="Sign Up" title="活动报名"></fl-topbar>
+  <view class="fl-empty">
+    <view class="fl-empty__title">加载失败</view>
+    <view class="fl-empty__text">{{error}}</view>
+  </view>
+</view>
+
+<view class="screen" wx:elif="{{ev && venue}}">
   <fl-topbar back="{{true}}" logo="{{true}}" caption="Sign Up" title="活动报名"></fl-topbar>
 
   <scroll-view class="screen-scroll" scroll-y>
@@ -15,7 +23,7 @@
         <view style="flex:1;min-width:0;">
           <view class="fl-reg-date">{{ev.shortDate}} · {{ev.weekday}}</view>
           <view class="fl-reg-title">{{ev.title}}</view>
-          <view class="fl-reg-loc">{{ev.startTime}} · 淮海中路 1680</view>
+          <view class="fl-reg-loc">{{ev.startTime}} · {{venue.addressLine}}</view>
         </view>
       </view>
 
@@ -30,8 +38,8 @@
           <view class="fl-reg-grid__name">{{user.nickName}}</view>
         </view>
         <view>
-          <view class="fl-reg-grid__cap">序号</view>
-          <view class="fl-reg-grid__no">#14</view>
+          <view class="fl-reg-grid__cap">活动</view>
+          <view class="fl-reg-grid__no">{{ev.room || venue.room}}</view>
         </view>
       </view>
     </view>

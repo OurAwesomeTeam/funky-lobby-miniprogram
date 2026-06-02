@@ -15,10 +15,17 @@ function pick(obj) {
   return o;
 }
 
+function markSeeking(values) {
+  const selected = values || [];
+  return data.HEART_SEEKING.map((item) => Object.assign({}, item, {
+    checked: selected.indexOf(item.value) > -1,
+  }));
+}
+
 Page({
   data: {
     isNew: true, saving: false, form: null,
-    genders: data.HEART_GENDERS, seeking: data.HEART_SEEKING,
+    genders: data.HEART_GENDERS, seeking: markSeeking([]),
     ageRanges: data.HEART_AGE_RANGES, incomes: data.HEART_INCOMES,
     genderIndex: 1, ageIndex: 0, incomeIndex: 0,
   },
@@ -43,6 +50,7 @@ Page({
       const gVals = this.data.genders.map((g) => g.value);
       this.setData({
         isNew: !doc, form,
+        seeking: markSeeking(form.seekingGenders),
         genderIndex: Math.max(0, gVals.indexOf(form.gender)),
         ageIndex: Math.max(0, this.data.ageRanges.indexOf(form.ageRange)),
         incomeIndex: Math.max(0, this.data.incomes.indexOf(form.incomeRange)),
@@ -60,10 +68,11 @@ Page({
 
   toggleSeek(e) {
     const v = e.currentTarget.dataset.v;
+    if (!v || !this.data.form) return;
     const arr = (this.data.form.seekingGenders || []).slice();
     const i = arr.indexOf(v);
     if (i === -1) arr.push(v); else arr.splice(i, 1);
-    this.setData({ 'form.seekingGenders': arr });
+    this.setData({ 'form.seekingGenders': arr, seeking: markSeeking(arr) });
   },
 
   addPhoto() {

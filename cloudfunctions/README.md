@@ -8,14 +8,14 @@
 1. `project.config.json` 的 `appid` 已设为 `wxa4421a8af0d815d2`（真实小程序号，云开发必需）。
 2. 开发者工具左侧点 **云开发** → 开通 → 记下**环境 ID**（形如 `funky-lobby-prod-1a2b3c`）。
 3. 把环境 ID 填到项目根目录 `config.js` 的 `CLOUD_ENV`。
-   - 填好后小程序进入「云端模式」；留空则继续用 `utils/data.js` 的本地种子数据。
+   - 小程序用户可见数据依赖云端；不要留空。
 
 ## 2. 创建数据库集合（已自动化）
 
-**无需手动创建**：`seed` 云函数运行时会通过 `db.createCollection` 自动建好这 5 个集合：
+**无需手动创建**：`seed` 云函数运行时会通过 `db.createCollection` 自动建好这 6 个集合：
 
 ```
-users  events  registrations  heartProfiles  likes
+users  events  registrations  heartProfiles  likes  settings
 ```
 
 （如需手动，也可在 云开发控制台 → 数据库 新建，名字必须一致。）
@@ -38,9 +38,9 @@ users  events  registrations  heartProfiles  likes
 { "read": "doc.visible == true || doc._openid == auth.openid", "write": "doc._openid == auth.openid" }
 ```
 
-**users / registrations / likes**（仅本人相关可读；写仅云函数）
+**users / registrations / likes / settings**（客户端不直读；统一走云函数）
 ```json
-{ "read": "doc._openid == auth.openid", "write": false }
+{ "read": false, "write": false }
 ```
 
 ## 4. 部署云函数
@@ -50,6 +50,11 @@ users  events  registrations  heartProfiles  likes
 CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 "$CLI" cloud functions deploy --e <环境ID> --n login --r --project <项目路径>
 "$CLI" cloud functions deploy --e <环境ID> --n seed  --r --project <项目路径>
+"$CLI" cloud functions deploy --e <环境ID> --n event --r --project <项目路径>
+"$CLI" cloud functions deploy --e <环境ID> --n registration --r --project <项目路径>
+"$CLI" cloud functions deploy --e <环境ID> --n heartProfile --r --project <项目路径>
+"$CLI" cloud functions deploy --e <环境ID> --n like --r --project <项目路径>
+"$CLI" cloud functions deploy --e <环境ID> --n migrateImages --r --project <项目路径>
 ```
 （`--r` = 云端安装依赖。）
 
@@ -64,7 +69,7 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
    ```js
    wx.cloud.callFunction({ name: 'seed' })
    ```
-3. `seed` 会把**当前调用者提升为管理员**，写入种子活动与示例心动资料。
+3. `seed` 会把**当前调用者提升为管理员**，写入种子活动、示例心动资料和 `settings/venue`。
    - 想换管理员：用目标微信在真机/工具上调用一次 `seed`。
 
 ## 6. 验证
@@ -80,7 +85,9 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 | 函数 | 说明 | 鉴权 |
 |---|---|---|
 | `login` | 取 openid，upsert `users`，返回 role/onboarded | 任意登录用户 |
-| `seed` | 提升调用者为管理员 + 写入种子数据（幂等，可重复跑） | 一次性 |
-
-> 后续 Phase 1~3 将新增 `event` / `registration` / `heartProfile` / `like` 云函数，
-> 详见 `docs/FEATURE_DESIGN.md` 第 6 节。
+| `seed` | 提升调用者为管理员 + 写入种子数据与 settings（幂等，可重复跑） | 一次性 |
+| `event` | 活动 CRUD、收藏、门店 settings、后台 dashboard | 读公开 / 写管理员 |
+| `registration` | 报名、取消、我的活动、名单 | 登录 / 管理员 |
+| `heartProfile` | 心动资料 CRUD、浏览、管理员复核 | 登录 / 管理员 |
+| `like` | 喜欢、不喜欢、互相心动统计 | 登录 / 管理员 |
+| `migrateImages` | 把 seed 图片路径迁到云存储 fileID | 管理员 |

@@ -1,18 +1,26 @@
 const store = require('../../utils/store.js');
-const config = require('../../config.js');
+const api = require('../../utils/api.js');
 
 Page({
   data: {
+    venue: null,
+    error: '',
     bookSheet: false,
     bookQr: '',
     bookCaption: '',
+  },
+
+  onLoad() {
+    api.getVenueSettings()
+      .then((venue) => this.setData({ venue, error: '' }))
+      .catch((e) => this.setData({ error: (e && e.msg) || '加载失败' }));
   },
 
   // Booking/menu entry. Preferred: show the venue's Meituan mini-program QR for
   // long-press recognition (reliable, no path guessing). Fallback: navigate to
   // the mini program by AppID when no QR image is configured.
   bookTable() {
-    const t = (config && config.BOOK_MINIPROGRAM) || {};
+    const t = (this.data.venue && this.data.venue.booking) || {};
     if (t.qrImage) {
       this.setData({ bookSheet: true, bookQr: t.qrImage, bookCaption: t.qrCaption || '长按识别打开' });
       return;

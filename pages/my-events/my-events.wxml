@@ -19,7 +19,7 @@
     </block>
     <block wx:else>
       <view wx:for="{{events}}" wx:key="id" class="fl-my-event">
-        <fl-event-card event="{{item}}" show-checked-in="{{true}}"></fl-event-card>
+        <fl-event-card event="{{item}}" venue="{{venue}}" show-checked-in="{{true}}"></fl-event-card>
         <view class="fl-my-event__cancel" data-id="{{item.id}}" data-title="{{item.title}}" catchtap="cancel">取消报名</view>
       </view>
     </block>

@@ -2,7 +2,7 @@ const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
 
 Page({
-  data: { events: [], loading: true },
+  data: { events: [], venue: null, loading: true },
 
   onShow() { this.load(); },
 
@@ -11,8 +11,8 @@ Page({
       this.setData({ events: [], loading: false });
       return;
     }
-    api.listMyEvents()
-      .then((events) => this.setData({ events: events || [], loading: false }))
+    Promise.all([api.listMyEvents(), api.getVenueSettings()])
+      .then(([events, venue]) => this.setData({ events: events || [], venue, loading: false }))
       .catch(() => this.setData({ loading: false }));
   },
 

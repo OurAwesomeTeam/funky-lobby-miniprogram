@@ -25,7 +25,7 @@
         </view>
         <view class="fl-admin-row__main">
           <view class="fl-admin-row__title">{{item.ev.title}}</view>
-          <text class="fl-admin-row__meta">{{item.ev.weekday}} · {{item.ev.startTime}} · 1680</text>
+          <text class="fl-admin-row__meta">{{item.ev.weekday}} · {{item.ev.startTime}} · {{venue.room}}</text>
           <view class="fl-admin-row__sub">{{item.ev.going || 0}}/{{item.ev.capacity || '∞'}} 已报名 · {{item.ev.category}} · {{item.ev.price}}</view>
         </view>
         <view class="fl-admin-row__side">

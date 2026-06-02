@@ -1,4 +1,12 @@
-<view class="screen" wx:if="{{ev}}">
+<view class="screen" wx:if="{{error}}">
+  <fl-topbar back="{{true}}" logo="{{true}}"></fl-topbar>
+  <view class="fl-empty">
+    <view class="fl-empty__title">加载失败</view>
+    <view class="fl-empty__text">{{error}}</view>
+  </view>
+</view>
+
+<view class="screen" wx:elif="{{ev && venue}}">
   <fl-topbar back="{{true}}" logo="{{true}}">
     <text slot="action" class="fl-mutecaps">{{ev.shortDate}}</text>
   </fl-topbar>
@@ -10,7 +18,7 @@
       <view class="fl-detail-cover__chip">
         <view class="fl-room-tag"><small>{{ev.weekday}}</small>{{dateChip}}</view>
       </view>
-      <view class="fl-fav-btn fl-fav-btn--lg {{isFav ? 'fl-fav-btn--on' : ''}}" bindtap="toggleFav">
+      <view class="fl-fav-btn fl-fav-btn--lg {{isFav ? 'fl-fav-btn--on' : ''}}" bindtap="toggleFavorite">
         <fl-icon name="{{isFav ? 'bookmark-filled' : 'bookmark'}}" size="18" color="{{isFav ? '#F2C12E' : '#F1EDE2'}}"></fl-icon>
       </view>
       <view wx:if="{{ev.registered}}" class="fl-stamp fl-stamp--lg">已报名{{'\n'}}✻</view>
@@ -74,13 +82,13 @@
       </view>
     </view>
     <view class="fl-map">
-      <text class="fl-map__label">HUAIHAI MIDDLE RD</text>
+      <text class="fl-map__label">{{venue.mapLabel}}</text>
       <view class="fl-map__pin">
         <fl-icon name="pin" size="26" color="#F2C12E"></fl-icon>
       </view>
       <view class="fl-map__addr">
-        <small>1680 Huaihai Middle Rd</small>
-        上海市徐汇区淮海中路 1680 号 · Funky Lobby
+        <small>{{venue.addressEn}}</small>
+        {{venue.addressFull}}
       </view>
     </view>
 

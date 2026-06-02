@@ -1,10 +1,7 @@
-// Front-end data-access layer. Calls cloud functions when cloud is configured,
-// otherwise falls back to the local seed data in data.js so the prototype still
-// runs offline. Cloud docs use `_id`; we mirror it to `id` so existing WXML that
-// binds `item.id` / `ev.id` keeps working unchanged.
+// Front-end data-access layer. User-visible data is read from cloud functions.
+// Cloud docs use `_id`; we mirror it to `id` so existing WXML that binds
+// `item.id` / `ev.id` keeps working unchanged.
 const cloud = require('./cloud.js');
-const data = require('./data.js');
-const store = require('./store.js');
 
 function statusOf(e) { return e.status || (e.draft ? 'draft' : 'published'); }
 
@@ -23,38 +20,20 @@ function normalizeHeartProfile(p) {
 // ── Events ──
 function listEvents(opts) {
   opts = opts || {};
-  if (cloud.available()) {
-    return cloud.callFn('event', { action: 'list', status: opts.status })
-      .then((list) => (list || []).map((e) => {
-        const ev = normalize(Object.assign({}, e));
-        ev.registered = false;
-        return ev;
-      }));
-  }
-  let arr = data.EVENTS.slice();
-  arr = opts.status
-    ? arr.filter((e) => statusOf(e) === opts.status)
-    : arr.filter((e) => statusOf(e) === 'published');
-  arr.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-  return Promise.resolve(arr.map((e) => {
-    const ev = normalize(Object.assign({}, e));
-    ev.registered = store.isRegistered(ev.id);
-    return ev;
-  }));
-}
-
-function getEvent(id) {
-  if (cloud.available()) {
-    return cloud.callFn('event', { action: 'get', id }).then((e) => {
+  return cloud.callFn('event', { action: 'list', status: opts.status })
+    .then((list) => (list || []).map((e) => {
       const ev = normalize(Object.assign({}, e));
       ev.registered = false;
       return ev;
-    });
-  }
-  const e = data.EVENTS.find((x) => (x._id || x.id) === id) || data.EVENTS[0];
-  const ev = normalize(Object.assign({}, e));
-  ev.registered = store.isRegistered(ev.id);
-  return Promise.resolve(ev);
+    }));
+}
+
+function getEvent(id) {
+  return cloud.callFn('event', { action: 'get', id }).then((e) => {
+    const ev = normalize(Object.assign({}, e));
+    ev.registered = false;
+    return ev;
+  });
 }
 
 function createEvent(d) { return cloud.callFn('event', { action: 'create', data: d }); }
@@ -62,6 +41,10 @@ function updateEvent(id, d) { return cloud.callFn('event', { action: 'update', i
 function deleteEvent(id) { return cloud.callFn('event', { action: 'delete', id }); }
 // statusAction: 'publish' | 'unpublish' | 'complete'
 function setEventStatus(id, statusAction) { return cloud.callFn('event', { action: statusAction, id }); }
+function listFavorites() { return cloud.callFn('event', { action: 'favoriteList' }); }
+function toggleFavorite(eventId) { return cloud.callFn('event', { action: 'favoriteToggle', eventId }); }
+function getVenueSettings() { return cloud.callFn('event', { action: 'settingsGet' }); }
+function adminDashboard() { return cloud.callFn('event', { action: 'adminDashboard' }); }
 
 // ── Registrations ──
 function registerEvent(eventId, userSnapshot) {
@@ -71,26 +54,14 @@ function cancelRegistration(eventId) {
   return cloud.callFn('registration', { action: 'cancel', eventId });
 }
 function listMyEvents() {
-  if (cloud.available()) {
-    return cloud.callFn('registration', { action: 'listMine' }).then((l) => (l || []).map((e) => {
-      const ev = normalize(Object.assign({}, e));
-      ev.registered = true;
-      return ev;
-    }));
-  }
-  return Promise.resolve(data.EVENTS
-    .filter((e) => store.isRegistered(e.id))
-    .map((e) => {
-      const ev = normalize(Object.assign({}, e));
-      ev.registered = true;
-      return ev;
-    }));
+  return cloud.callFn('registration', { action: 'listMine' }).then((l) => (l || []).map((e) => {
+    const ev = normalize(Object.assign({}, e));
+    ev.registered = true;
+    return ev;
+  }));
 }
 function isRegistered(eventId) {
-  if (cloud.available()) {
-    return cloud.callFn('registration', { action: 'isRegistered', eventId }).then((d) => !!(d && d.registered));
-  }
-  return Promise.resolve(store.isRegistered(eventId));
+  return cloud.callFn('registration', { action: 'isRegistered', eventId }).then((d) => !!(d && d.registered));
 }
 function listRegistrations(eventId) {
   return cloud.callFn('registration', { action: 'listByEvent', eventId });
@@ -119,6 +90,7 @@ function adminUpdateHeartProfile(id, patch) {
 module.exports = {
   statusOf,
   listEvents, getEvent, createEvent, updateEvent, deleteEvent, setEventStatus,
+  listFavorites, toggleFavorite, getVenueSettings, adminDashboard,
   registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,
   myHeartProfile, upsertHeartProfile, deleteHeartProfile, setHeartVisibility,
   browseHeartProfiles, getHeartProfile, adminListHeartProfiles, adminUpdateHeartProfile,

@@ -1,6 +1,6 @@
 # Funky Lobby · 开发进度文档
 
-> 更新时间：2026-05-30
+> 更新时间：2026-06-01
 > 配套文档：功能设计见 [`FEATURE_DESIGN.md`](./FEATURE_DESIGN.md)；云端部署见 [`../cloudfunctions/README.md`](../cloudfunctions/README.md)
 
 ## 一、总览
@@ -11,17 +11,17 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 同时支持**匿名浏览**，仅在涉及身份的动作（报名 / 建资料 / 喜欢）前要求微信登录。
 
 - **AppID**：`wxa4421a8af0d815d2`
-- **云环境**：`cloud1-d5gbek9nyfa557917`（写在 `config.js`；留空则回退本地数据）
-- **架构**：读写都走云函数（集合保持"仅云函数可访问"，无需手工配安全规则）；前端统一经 `utils/api.js`（带本地兜底），云端文档 `_id` 归一为 `id` 兼容旧 WXML。
+- **云环境**：`cloud1-d5gbek9nyfa557917`（写在 `config.js`；用户可见数据依赖云端）
+- **架构**：读写都走云函数（集合保持"仅云函数可访问"，无需手工配安全规则）；前端统一经 `utils/api.js`，云端文档 `_id` 归一为 `id` 兼容旧 WXML。
 
 ## 二、技术架构
 
 ```
 小程序前端 (pages/*)
-  → utils/api.js（数据层，云端 + 本地兜底）
+  → utils/api.js（数据层，云端）
   → utils/cloud.js（wx.cloud 封装：callFn / db / available）
   → 云函数 cloudfunctions/*（鉴权、事务、CRUD）
-  → 云数据库（5 集合）+ 云存储（图片 fileID）
+  → 云数据库（6 集合）+ 云存储（图片 fileID）
 ```
 
 ### 云函数（7 个，均已部署）
@@ -29,14 +29,14 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 |---|---|---|
 | `login` | 取 openid、upsert 用户、返回角色；带 `profile` 时标记 `onboarded=true` | 登录用户 |
 | `seed` | 一次性：建集合 + 种子数据 + 设管理员（幂等） | 一次性 |
-| `event` | 活动 list/get/create/update/delete/publish… | 读公开 / 写管理员 |
+| `event` | 活动 list/get/create/update/delete/publish、收藏、settings、dashboard | 读公开 / 写管理员 |
 | `registration` | 报名 create/cancel/listMine/isRegistered/listByEvent（容量事务） | 登录 / 名单限管理员 |
 | `heartProfile` | 心动资料 mine/upsert/delete/setVisibility/browse/get/adminList/adminUpdate | 本人 / 管理员 |
 | `like` | 喜欢 like/pass/cancel + 基于双向 like 推导互相心动、receivedCount/myMatches/adminRecent/adminSeedLike | 登录 / 管理员 |
 | `migrateImages` | 维护工具：把图片引用批量改为云存储 fileID | 管理员 |
 
-### 云数据库集合（5 个）
-`users` · `events` · `registrations` · `heartProfiles` · `likes`
+### 云数据库集合（6 个）
+`users` · `events` · `registrations` · `heartProfiles` · `likes` · `settings`
 （由 `seed` 自动创建）
 
 旧版 `matches` 集合已废弃；历史匹配记录可以丢弃。
@@ -45,7 +45,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 
 ### Phase 0 — 云环境地基 ✅
 - `config.js`（CLOUD_ENV）、`utils/cloud.js`、`app.js` 启动调 `login`
-- `login` / `seed` 云函数；5 集合 + 种子数据；当前微信号设为管理员
+- `login` / `seed` 云函数；6 集合 + 种子数据 + `settings/venue`；当前微信号设为管理员
 
 ### Phase 1 — 活动 + 报名 ✅
 | 功能 | 状态 |
@@ -58,6 +58,8 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 | `my-events` 我的报名、`detail` 已报名状态 | ✅ |
 | 管理员报名名单页 `admin-registrations` | ✅ |
 | 工作台 `admin` 真实聚合指标 | ✅ |
+| 收藏云端保存（不再使用本地收藏） | ✅ |
+| 门店地址 / 订座入口走 `settings/venue` | ✅ |
 
 ### Phase 2 — 心动 Lobby ✅
 | 功能 | 状态 |
@@ -108,7 +110,6 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 
 ### A. 功能收尾（设计文档内、非核心）
 - [ ] **管理员代取消报名**（`registration` 加 `adminCancel`，名单页加按钮）
-- [ ] **消息中心**：`pages/admin` 的 `ADMIN_MESSAGES` 目前仍是静态假数据，可做成真实聚合（新报名/满员/草稿提醒）
 - [ ] **付费活动**：`price` 含 `¥xx`，目前仅展示，未接微信支付
 - [ ] **匹配后续**：当前匹配后无聊天/联系方式（设计上引导线下见面），可考虑订阅消息通知"有新匹配"
 
@@ -117,7 +118,6 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
       建议改为占位或 seed 后自动跑 `migrateImages`（fileID 是环境相关的，不能硬编码）
 - [ ] 给关键集合配**数据库索引**（如 `registrations._openid+eventId`、`likes._openid+toProfileId`、`likes.toOpenid+action+status`）以提升查询性能
 - [ ] 错误与边界：弱网/超时统一提示、列表分页（活动/资料目前 limit 100/200，量大时要分页）
-- [ ] 把 `cloudfunctions/README.md` 的部署步骤补上新函数（event/registration/heartProfile/like/migrateImages）
 
 ### C. 体验打磨
 - [ ] 各列表/详情的 loading 骨架屏与空态统一

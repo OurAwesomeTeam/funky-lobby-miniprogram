@@ -2,7 +2,7 @@ const api = require('../../utils/api.js');
 const store = require('../../utils/store.js');
 
 const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他', private: '暂不公开' };
-const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元/其他', any: '不限' };
+const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元/其他' };
 function mark(g) { return g === 'male' ? '♂' : (g === 'female' ? '♀' : '⚥'); }
 
 Page({

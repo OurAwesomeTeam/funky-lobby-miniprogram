@@ -3,11 +3,13 @@ const data = require('../../utils/data.js');
 const auth = require('../../utils/auth.js');
 
 Page({
-  data: { ev: null, user: data.USER, submitting: false },
+  data: { ev: null, venue: null, user: data.USER, submitting: false, error: '' },
 
   onLoad(q) {
     this.eventId = q.id;
-    api.getEvent(q.id).then((ev) => { if (ev) this.setData({ ev }); });
+    Promise.all([api.getEvent(q.id), api.getVenueSettings()])
+      .then(([ev, venue]) => { if (ev) this.setData({ ev, venue, error: '' }); })
+      .catch((e) => this.setData({ error: (e && e.msg) || '加载失败' }));
     if (auth.isLoggedIn()) this.fillUser();
   },
 
@@ -23,7 +25,7 @@ Page({
 
   fillUser() {
     const g = getApp().globalData.user;
-    if (g && g.nickName) this.setData({ user: Object.assign({}, data.USER, { nickName: g.nickName, avatar: g.avatar }) });
+    if (g && g.nickName) this.setData({ user: Object.assign({}, data.USER, { nickName: g.nickName, avatar: g.avatar, initial: g.initial || g.nickName.slice(0, 1).toUpperCase() }) });
   },
 
   confirm() {

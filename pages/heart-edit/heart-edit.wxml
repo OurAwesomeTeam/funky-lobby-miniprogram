@@ -40,7 +40,7 @@
       <view class="fl-field"><text class="fl-field__label">想认识 · Seeking（可多选）</text>
         <view class="fl-he-chips">
           <view wx:for="{{seeking}}" wx:key="value"
-            class="fl-he-chip {{form.seekingGenders.indexOf(item.value) > -1 ? 'fl-he-chip--on' : ''}}"
+            class="fl-he-chip {{item.checked ? 'fl-he-chip--on' : ''}}"
             data-v="{{item.value}}" bindtap="toggleSeek">{{item.label}}</view>
         </view>
       </view>

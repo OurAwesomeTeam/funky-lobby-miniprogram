@@ -1,9 +1,10 @@
-const store = require('../../utils/store.js');
+const api = require('../../utils/api.js');
 
 Component({
   options: { styleIsolation: 'apply-shared' },
   properties: {
     event: { type: Object, value: {} },
+    venue: { type: Object, value: null },
     showCheckedIn: { type: Boolean, value: false },
   },
   data: { dateLabel: '', timeLabel: '', isFav: false, registered: false },
@@ -20,20 +21,26 @@ Component({
       this.setData({
         dateLabel,
         timeLabel: ev.startTime + '–' + ev.endTime,
-        isFav: store.isFav(ev.id),
+        isFav: !!ev.isFav,
         registered: !!ev.registered,
       });
     },
-    refreshFav() { this.setData({ isFav: store.isFav(this.data.event.id) }); },
     onOpen() {
       wx.navigateTo({ url: '/pages/detail/detail?id=' + this.data.event.id });
     },
     onRegister(e) {
       wx.navigateTo({ url: '/pages/register/register?id=' + this.data.event.id });
     },
-    onToggleFav(e) {
-      const on = store.toggleFav(this.data.event.id);
-      this.setData({ isFav: on });
+    onToggleFavorite(e) {
+      const id = this.data.event && this.data.event.id;
+      if (!id) return;
+      api.toggleFavorite(id)
+        .then((r) => {
+          const isFav = !!(r && r.isFav);
+          this.setData({ isFav });
+          this.triggerEvent('favoritechange', { id, isFav, favorites: (r && r.favorites) || [] });
+        })
+        .catch(() => wx.showToast({ title: '收藏失败', icon: 'none' }));
     },
   },
 });

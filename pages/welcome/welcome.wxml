@@ -12,7 +12,7 @@
     </view>
     <image class="fl-welcome__logo" src="/images/funky_lobby_logo_card.jpg" mode="aspectFit"></image>
     <text class="fl-welcome__tag">Check in to the funky side.</text>
-    <text class="fl-welcome__sub">上海 · 淮海中路 1680</text>
+    <text class="fl-welcome__sub">{{venue ? venue.addressShort : error}}</text>
   </view>
 
   <view class="fl-welcome__cta">
