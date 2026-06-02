@@ -4,14 +4,18 @@
   width: 100%;
   box-sizing: border-box;
   margin-top: 4px;
-  padding: 9px 11px;
+  padding: 0 11px;
+  height: 44px;
+  min-height: 44px;
+  line-height: 44px;
+  display: flex;
+  align-items: center;
   font-family: var(--fl-font-zh-body);
   font-size: 13px;
   color: var(--fl-screen-fg);
   background: rgba(255, 255, 255, 0.04);
   border: 1rpx solid rgba(242, 193, 46, 0.22);
   border-radius: 8px;
-  min-height: 20px;
 }
 .fl-input--ph, .fl-input__ph { color: var(--fl-screen-mute); }
 
