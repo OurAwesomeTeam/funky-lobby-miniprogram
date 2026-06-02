@@ -27,9 +27,5 @@
   "componentFramework": "glass-easel",
   "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json",
-  "navigateToMiniProgramAppIdList": [
-    "wx2c348cf579062e56",
-    "wxde8ac0a21135c07d"
-  ],
   "style": "v2"
 }
