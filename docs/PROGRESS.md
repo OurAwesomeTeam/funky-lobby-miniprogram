@@ -25,15 +25,18 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
   → 云数据库（6 集合）+ 云存储（图片 fileID）
 ```
 
-### 云函数（7 个，均已部署）
-| 函数 | 作用 | 鉴权 |
+### 云函数（3 个：`api` 网关 + `seed` + `migrateImages`）
+业务逻辑收敛在 `api` 网关，按 `{domain, action}` 分发，统一鉴权 / try-catch / 返回信封；
+客户端按旧函数名调用，`utils/cloud.js` 经 `DOMAIN_OF` 自动路由到 `api`（契约见 `utils/contract.js`）。
+
+| 函数 / domain | 作用 | 鉴权 |
 |---|---|---|
-| `login` | 取 openid、upsert 用户、返回角色；带 `profile` 时标记 `onboarded=true` | 登录用户 |
+| `api ↳ login` | 取 openid、upsert 用户、返回角色；带 `profile` 时标记 `onboarded=true` | 登录用户 |
+| `api ↳ event` | 活动 list/get/create/update/delete/publish、收藏、settings、dashboard | 读公开 / 写管理员 |
+| `api ↳ registration` | 报名 create/cancel/listMine/isRegistered/listByEvent（容量事务） | 登录 / 名单限管理员 |
+| `api ↳ heart` | 心动资料 mine/upsert/delete/setVisibility/browse/get/adminList/adminUpdate | 本人 / 管理员 |
+| `api ↳ like` | 喜欢 like/pass/cancel + 基于双向 like 推导互相心动、receivedCount/myMatches/adminRecent/adminSeedLike | 登录 / 管理员 |
 | `seed` | 一次性：建集合 + 种子数据 + 设管理员（幂等） | 一次性 |
-| `event` | 活动 list/get/create/update/delete/publish、收藏、settings、dashboard | 读公开 / 写管理员 |
-| `registration` | 报名 create/cancel/listMine/isRegistered/listByEvent（容量事务） | 登录 / 名单限管理员 |
-| `heartProfile` | 心动资料 mine/upsert/delete/setVisibility/browse/get/adminList/adminUpdate | 本人 / 管理员 |
-| `like` | 喜欢 like/pass/cancel + 基于双向 like 推导互相心动、receivedCount/myMatches/adminRecent/adminSeedLike | 登录 / 管理员 |
 | `migrateImages` | 维护工具：把图片引用批量改为云存储 fileID | 管理员 |
 
 ### 云数据库集合（6 个）
@@ -117,7 +120,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 ### B. 工程健壮性
 - [ ] `seedData.js` 里图片仍是 `/images/...` 本地路径；换云环境重新 seed 会显示空白。
       建议改为占位或 seed 后自动跑 `migrateImages`（fileID 是环境相关的，不能硬编码）
-- [ ] 给关键集合配**数据库索引**（如 `registrations._openid+eventId`、`likes._openid+toProfileId`、`likes.toOpenid+action+status`）以提升查询性能
+- [ ] 给关键集合配**数据库索引**：清单与控制台步骤已记入 [`../cloudfunctions/README.md`](../cloudfunctions/README.md) 的「数据库索引」节，待在各环境控制台落地
 - [ ] 错误与边界：弱网/超时统一提示、列表分页（活动/资料目前 limit 100/200，量大时要分页）
 
 ### C. 体验打磨
@@ -131,6 +134,13 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 - [ ] 体验版 → 提交审核 → 发布
 
 ## 七、关键决策记录（避免重复踩坑）
+- **业务云函数收敛为单一 `api` 网关**：微信云函数按文件夹独立部署、跨目录 `require` 在云端会
+  `Cannot find module`，所以共享代码只能与调用方同处一个部署单位。把 5 个业务函数合并进 `api`
+  后用原生 `require('./lib-..')` 共享（getRole/信封/鉴权/ensureUser/性别校验等不再重复抄写；
+  函数内保持**扁平单层**文件，因为本机版微信 CLI `--r` 部署不递归子目录）。
+  客户端按旧名调用、`utils/cloud.js` 经 `DOMAIN_OF` 路由；把 `DOMAIN_OF` 清空即可回退到旧函数。
+- **契约镜像两份**：`cloudfunctions/api/constants.js` 与 `utils/contract.js` 内容相同、各放一份
+  （客户端与云函数打包隔离无法共享 require），改 domain/action 必须同步两处。
 - **读写都走云函数**：省去手工配安全规则，且能 CLI 全程部署 + 自动化验证。
 - **云函数部署**：CLI `cloud functions deploy --r`（`--r` = 云端装依赖，否则运行时报 `Cannot find module 'wx-server-sdk'`）；
   首次需在开发者工具里打开过一次云开发控制台初始化凭证，否则 CLI 签名报 `41002`。

@@ -87,16 +87,6 @@ function adminUpdateHeartProfile(id, patch) {
   return cloud.callFn('heartProfile', Object.assign({ action: 'adminUpdate', id }, patch));
 }
 
-module.exports = {
-  statusOf,
-  listEvents, getEvent, createEvent, updateEvent, deleteEvent, setEventStatus,
-  listFavorites, toggleFavorite, getVenueSettings, adminDashboard,
-  registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,
-  myHeartProfile, upsertHeartProfile, deleteHeartProfile, setHeartVisibility,
-  browseHeartProfiles, getHeartProfile, adminListHeartProfiles, adminUpdateHeartProfile,
-  likeProfile, passProfile, cancelLike, heartReceivedCount, myMatches, adminHeartRecent,
-};
-
 // ── Likes / mutuals ──
 function likeProfile(toProfileId) { return cloud.callFn('like', { action: 'like', toProfileId }); }
 function passProfile(toProfileId) { return cloud.callFn('like', { action: 'pass', toProfileId }); }
@@ -113,3 +103,13 @@ function adminHeartRecent() {
   if (cloud.available()) return cloud.callFn('like', { action: 'adminRecent' });
   return Promise.resolve({ todayLikes: 0, totalMatches: 0, matchPairs: [] });
 }
+
+module.exports = {
+  statusOf,
+  listEvents, getEvent, createEvent, updateEvent, deleteEvent, setEventStatus,
+  listFavorites, toggleFavorite, getVenueSettings, adminDashboard,
+  registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,
+  myHeartProfile, upsertHeartProfile, deleteHeartProfile, setHeartVisibility,
+  browseHeartProfiles, getHeartProfile, adminListHeartProfiles, adminUpdateHeartProfile,
+  likeProfile, passProfile, cancelLike, heartReceivedCount, myMatches, adminHeartRecent,
+};

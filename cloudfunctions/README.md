@@ -45,22 +45,25 @@ users  events  registrations  heartProfiles  likes  settings
 
 ## 4. 部署云函数
 
+业务逻辑（login/event/registration/heartProfile/like）统一收敛在 **`api` 网关函数**里，按
+`{ domain, action }` 分发；`seed` / `migrateImages` 仍是独立函数。客户端按旧函数名调用，
+`utils/cloud.js` 通过 `DOMAIN_OF` 自动改走 `api`（见 `utils/contract.js`）。
+
 **方式 A — 命令行（需先在 设置 → 安全设置 → 开启「服务端口」）：**
 ```
 CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
-"$CLI" cloud functions deploy --e <环境ID> --n login --r --project <项目路径>
+"$CLI" cloud functions deploy --e <环境ID> --n api   --r --project <项目路径>
 "$CLI" cloud functions deploy --e <环境ID> --n seed  --r --project <项目路径>
-"$CLI" cloud functions deploy --e <环境ID> --n event --r --project <项目路径>
-"$CLI" cloud functions deploy --e <环境ID> --n registration --r --project <项目路径>
-"$CLI" cloud functions deploy --e <环境ID> --n heartProfile --r --project <项目路径>
-"$CLI" cloud functions deploy --e <环境ID> --n like --r --project <项目路径>
 "$CLI" cloud functions deploy --e <环境ID> --n migrateImages --r --project <项目路径>
 ```
 （`--r` = 云端安装依赖。）
 
 **方式 B — 开发者工具内：**
-对 `cloudfunctions/` 下每个文件夹（先做 `login` 和 `seed`）：
+对 `cloudfunctions/` 下的 `api`、`seed`、`migrateImages` 文件夹：
 右键文件夹 → **上传并部署：云端安装依赖（不上传 node_modules）**。
+
+> 改了 domain/action 契约？`cloudfunctions/api/constants.js` 与 `utils/contract.js` 是镜像，
+> 必须**同步两处**，否则会路由到 `unknown_domain`。
 
 ## 5. 初始化数据（seed）
 
@@ -84,10 +87,30 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 
 | 函数 | 说明 | 鉴权 |
 |---|---|---|
-| `login` | 取 openid，upsert `users`，返回 role/onboarded | 任意登录用户 |
+| `api` | 业务网关，按 `{domain, action}` 分发；统一鉴权、try/catch 与返回信封 | 见各 domain |
+| ↳ `domain: login` | 取 openid，upsert `users`，返回 role/onboarded | 任意登录用户 |
+| ↳ `domain: event` | 活动 CRUD、收藏、门店 settings、后台 dashboard | 读公开 / 写管理员 |
+| ↳ `domain: registration` | 报名、取消、我的活动、名单 | 登录 / 管理员 |
+| ↳ `domain: heart` | 心动资料 CRUD、按双向性别偏好浏览、管理员复核 | 登录 / 管理员 |
+| ↳ `domain: like` | 喜欢、不喜欢、互相心动统计；写入前校验双向性别偏好 | 登录 / 管理员 |
 | `seed` | 提升调用者为管理员 + 写入种子数据与 settings（幂等，可重复跑） | 一次性 |
-| `event` | 活动 CRUD、收藏、门店 settings、后台 dashboard | 读公开 / 写管理员 |
-| `registration` | 报名、取消、我的活动、名单 | 登录 / 管理员 |
-| `heartProfile` | 心动资料 CRUD、按双向性别偏好浏览、管理员复核 | 登录 / 管理员 |
-| `like` | 喜欢、不喜欢、互相心动统计；写入前校验双向性别偏好 | 登录 / 管理员 |
 | `migrateImages` | 把 seed 图片路径迁到云存储 fileID | 管理员 |
+
+> 网关内部结构（**扁平单层**，因为本机版本的微信 CLI `--r` 部署不会递归子目录）：
+> `index.js`（路由）· `lib-*.js`（db / respond / auth / users / heart / shared 共享件）·
+> `domain-*.js`（login / event / heart / like / registration 业务逻辑）· `constants.js`（domain 契约）。
+
+## 数据库索引
+
+在 云开发控制台 → 文档型数据库 → 选集合 → **索引管理** 里手动新建以下索引，支撑高频查询：
+
+| 集合 | 索引字段（顺序） | 支撑查询 |
+|---|---|---|
+| `likes` | `_openid` ↑, `toProfileId` ↑ | browse 排除已看过、like/pass 去重、cancel |
+| `likes` | `toOpenid` ↑, `action` ↑, `status` ↑ | receivedCount / myMatches（收到的） |
+| `likes` | `_openid` ↑, `action` ↑, `status` ↑ | myMatches（发出的） |
+| `registrations` | `_openid` ↑, `eventId` ↑ | 报名去重 / isRegistered / cancel / listMine |
+| `heartProfiles` | `_openid` ↑ | myProfile（每次 heart/like 都先查） |
+| `events` | `status` ↑, `date` ↑ | list 排序 |
+
+（如需脚本化，也可用 `db.collection(name).createIndex(...)`，对已存在索引 `.catch()` 吞错即可幂等。）

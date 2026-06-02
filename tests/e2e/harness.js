@@ -1,6 +1,9 @@
 const assert = require('assert');
 const automator = require('miniprogram-automator');
 const { findCliPath } = require('./project');
+// Same legacy-name → gateway-domain table the client uses, so tests that call a
+// business function by its old name (e.g. 'heartProfile') are routed to `api`.
+const { DOMAIN_OF } = require('../../utils/contract.js');
 
 patchAutomatorVersionCheck();
 
@@ -122,25 +125,35 @@ async function waitForData(page, predicate, label, timeout) {
   throw new Error(`${label || '页面数据'} 等待超时：${JSON.stringify(lastData)}`);
 }
 
-async function callCloud(miniProgram, name, data) {
+async function callCloudRaw(miniProgram, name, data) {
+  let functionName = name;
+  let payload = data || {};
+  const domain = DOMAIN_OF[name];
+  if (domain) {
+    functionName = 'api';
+    payload = Object.assign({ domain }, payload);
+  }
   const res = await miniProgram.evaluate((input) => new Promise((resolve) => {
-    const functionName = input.functionName;
-    const payload = input.payload;
     wx.cloud.callFunction({
-      name: functionName,
-      data: payload,
+      name: input.functionName,
+      data: input.payload,
       success: (r) => resolve({ ok: true, result: r.result }),
       fail: (e) => resolve({ ok: false, error: e }),
     });
-  }), { functionName: name, payload: data || {} });
+  }), { functionName, payload });
 
   if (!res || !res.ok) {
     throw new Error(`云函数 ${name} 调用失败：${JSON.stringify(res && res.error)}`);
   }
-  if (!res.result || res.result.code !== 0) {
-    throw new Error(`云函数 ${name} 返回失败：${JSON.stringify(res.result)}`);
+  return res.result;
+}
+
+async function callCloud(miniProgram, name, data) {
+  const result = await callCloudRaw(miniProgram, name, data);
+  if (!result || result.code !== 0) {
+    throw new Error(`云函数 ${name} 返回失败：${JSON.stringify(result)}`);
   }
-  return res.result.data;
+  return result.data;
 }
 
 async function resetData(miniProgram, envId, options) {
@@ -200,6 +213,7 @@ module.exports = {
   classOf,
   dataOf,
   waitForData,
+  callCloudRaw,
   resetData,
   snapshot,
   helper,
