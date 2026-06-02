@@ -213,6 +213,17 @@ async function readHeartDeckIds(miniProgram) {
   });
 }
 
+async function getHeartProfileRaw(miniProgram, id) {
+  return miniProgram.evaluate((profileId) => new Promise((resolve) => {
+    wx.cloud.callFunction({
+      name: 'heartProfile',
+      data: { action: 'get', id: profileId },
+      success: (r) => resolve(r.result),
+      fail: (e) => resolve({ code: -1, msg: e && e.errMsg }),
+    });
+  }), id);
+}
+
 async function testHeartCandidateVisibility(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
 
@@ -229,15 +240,8 @@ async function testHeartCandidateVisibility(miniProgram, envId) {
   assert(!ids.includes(HEART.hiddenTargetId), '隐藏资料不应出现在心动 deck');
   assert(!ids.includes(HEART.draftTargetId), '草稿资料不应出现在心动 deck');
 
-  const opened = await miniProgram.evaluate((url) => new Promise((resolve) => {
-    wx.redirectTo({
-      url,
-      success: () => resolve(true),
-      fail: () => resolve(false),
-    });
-  }), `/pages/candidate/candidate?id=${HEART.seekingMismatchTargetId}`);
-  assert(opened, '无法打开候选详情页做可见性校验');
-  await waitForRoute(miniProgram, '/pages/heart/heart', 10000);
+  const blocked = await getHeartProfileRaw(miniProgram, HEART.seekingMismatchTargetId);
+  assert.strictEqual(blocked && blocked.code, 403, '普通用户不应能读取不符合双向性别偏好的候选详情');
 }
 
 async function testHeartActions(miniProgram, envId) {
