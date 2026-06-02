@@ -17,8 +17,8 @@ matching flow and a back-of-house admin mode.
 
 - `app.js / app.json / app.wxss` — globals, font loading, design tokens, shared component styles
 - `styles/screens.wxss` — heart-lobby + admin screen styles (imported by `app.wxss`)
-- `utils/data.js` — seed events and heart profiles (ported from the design's `data.js`)
-- `utils/store.js` — favorites, registration, admin/onboarded flags, heart visibility (persisted to storage)
+- `utils/data.js` — static form enums used by profile editors
+- `utils/store.js` — lightweight session flags only; user-visible data is cloud-backed
 - `components/`
   - `icon` — renders the design's SVG icon set + flower/heart-stamp as colored data-URI images
   - `topbar` — in-screen sticky bar (status-bar spacer, centered logo, back pill, action slot)
@@ -34,7 +34,7 @@ matching flow and a back-of-house admin mode.
 ## Flows
 
 - **Welcome** → Check In → **Sign In** → Discover (user). "Staff Entrance" → admin mode.
-- Discover sorts events Registered → Favorited → others, each by date. Tap a card → Detail → Sign Up → Success (marks registered; favorites persist).
+- Discover sorts events Registered → Favorited → others, each by date. Tap a card → Detail → Sign Up → Success.
 - **Heart**: swipe deck (like/pass cycles), tap card → candidate profile; match banner → matched profile with yellow mutual stamp. "我的心动" has Profile + 互相心动 tabs.
 - **Admin**: workbench metrics drill into filtered event lists; events open the editor. Heart admin manages per-profile visibility (toggle inside the detail page; the deck/list reflect it).
 - Sign Out (Profile) clears the session and returns to Welcome.

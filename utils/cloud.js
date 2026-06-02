@@ -3,7 +3,7 @@
 // Centralizes wx.cloud.init and gives a uniform calling convention:
 //  - callFn(name, data)  → resolves with res.data, rejects with {code,msg} on error
 //  - db()                → the cloud database handle (for public direct reads)
-//  - available()         → whether cloud is configured & usable (else LOCAL mode)
+//  - available()         → whether cloud is configured & usable
 //
 // Cloud functions return { code: 0, data } on success or { code: <non-zero>, msg }
 // on failure. callFn unwraps that so callers get plain data or a thrown error.

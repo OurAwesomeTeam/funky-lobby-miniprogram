@@ -10,7 +10,7 @@
 
     <view wx:if="{{showCheckedIn || registered}}" class="fl-stamp">已报名{{'\n'}}✻</view>
 
-    <view wx:if="{{!registered}}" class="fl-fav-btn {{isFav ? 'fl-fav-btn--on' : ''}}" catchtap="onToggleFav">
+    <view wx:if="{{!registered}}" class="fl-fav-btn {{isFav ? 'fl-fav-btn--on' : ''}}" catchtap="onToggleFavorite">
       <fl-icon name="{{isFav ? 'bookmark-filled' : 'bookmark'}}" size="14" color="{{isFav ? '#F2C12E' : '#F1EDE2'}}"></fl-icon>
     </view>
   </view>
@@ -25,7 +25,7 @@
       </view>
       <view class="fl-event-meta__item">
         <fl-icon name="pin" size="12" color="rgba(242,193,46,0.85)"></fl-icon>
-        淮海中路 1680
+        {{venue.addressLine}}
       </view>
     </view>
     <view class="fl-event-row">

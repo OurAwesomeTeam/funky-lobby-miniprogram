@@ -11,6 +11,7 @@
 //   get           { id }                → one profile by _id
 //   adminList     {}                    → admin: all profiles
 //   adminUpdate   { id, visible, flag } → admin: set visibility / review flag
+//   adminRemoveAnySeeking {}            → admin: remove legacy "any" seeking value
 const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -35,6 +36,30 @@ async function getRole(openid) {
 async function myProfile(openid) {
   const r = await db.collection('heartProfiles').where({ _openid: openid }).limit(1).get();
   return r.data[0] || null;
+}
+
+async function removeAnySeeking(col) {
+  let scanned = 0;
+  let updated = 0;
+  const updatedIds = [];
+
+  while (true) {
+    const r = await col.skip(scanned).limit(100).get();
+    const docs = r.data || [];
+    if (!docs.length) break;
+    scanned += docs.length;
+
+    for (const doc of docs) {
+      const values = doc.seekingGenders;
+      if (!Array.isArray(values) || values.indexOf('any') === -1) continue;
+      const next = values.filter((v) => v !== 'any');
+      await col.doc(doc._id).update({ data: { seekingGenders: next, updatedAt: db.serverDate() } });
+      updated += 1;
+      updatedIds.push(doc._id);
+    }
+  }
+
+  return { scanned, updated, updatedIds };
 }
 
 exports.main = async (event) => {
@@ -109,6 +134,11 @@ exports.main = async (event) => {
       if (event.flag !== undefined) patch.flag = event.flag;
       await col.doc(event.id).update({ data: patch });
       return { code: 0, data: { _id: event.id } };
+    }
+
+    if (action === 'adminRemoveAnySeeking') {
+      if ((await getRole(OPENID)) !== 'admin') return { code: 403, msg: 'forbidden' };
+      return { code: 0, data: await removeAnySeeking(col) };
     }
 
     return { code: 400, msg: 'unknown_action' };

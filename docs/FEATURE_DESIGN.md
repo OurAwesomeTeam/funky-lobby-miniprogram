@@ -8,10 +8,10 @@
 
 ## 1. 背景与现状
 
-当前小程序是一个**纯静态原型**：
+项目起点是一个**纯静态原型**：
 
-- 所有数据来自 `utils/data.js` 里的内存单例（`EVENTS` / `HEART_CANDIDATES` / `HEART_ME` / `HEART_PROFILES` / `ADMIN_MESSAGES` 等）。
-- `utils/store.js` 只把**少量标志位**持久化到本地 `wx.setStorageSync`：收藏 (`fl:favorited-events`)、报名 (`fl:registered-events`)、管理员/引导标志、心动资料可见性 (`fl:heart-visibility`)、匿名喜欢已读数 (`fl:anon-likes-seen`)。
+- 旧版数据来自 `utils/data.js` 里的内存单例。
+- 旧版 `utils/store.js` 把收藏、报名、管理员/引导标志、心动资料可见性、匿名喜欢已读数持久化到本地 `wx.setStorageSync`。
 - **没有任何云端**：无 `cloudfunctions/` 目录，`app.js` 没有 `wx.cloud.init`，`project.config.json` 里没有 `cloudfunctionRoot`。
 - 数据**重启即丢/仅本机可见**：报名只在本地标记 `registered=true`；管理员"编辑活动"页（`admin-edit`）的容量加减、价格模式改动**完全不保存**；心动资料、喜欢/匹配全是写死的假数据，无法新增或修改。
 
@@ -43,7 +43,7 @@
 ### 2.3 暂不在本期范围
 - 实时聊天 / IM（匹配后聊天）。
 - 支付（付费活动目前只展示价格文案）。
-- 消息推送 / 订阅消息（`ADMIN_MESSAGES` 暂留静态或只读聚合）。
+- 消息推送 / 订阅消息（当前后台消息为云端聚合，不做推送）。
 - 复杂的内容审核机器流程（保留管理员手动 `flag` 字段）。
 
 ---
@@ -98,7 +98,7 @@ docs/FEATURE_DESIGN.md（本文件）
 |---|---|---|
 | `_id` | string | 用 openid 作为 `_id`，天然唯一 |
 | `_openid` | string | 微信 openid（写入时自动） |
-| `nickName` | string | 昵称（`data.USER.nickName`） |
+| `nickName` | string | 昵称 |
 | `avatar` | string | 头像 fileID 或 null |
 | `initial` | string | 名字首字母（展示用） |
 | `role` | string | `'user'` \| `'admin'` |
@@ -108,7 +108,7 @@ docs/FEATURE_DESIGN.md（本文件）
 > 替代当前 `store.getAdmin()` 的本地标志：管理员身份改由 `users.role` 决定（更安全）。本地仍可缓存一份做 UI 快速渲染。
 
 ### 4.2 `events` — 活动
-对应 `data.EVENTS`。
+由 `seed` 初始化，之后以云数据库为准。
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `_id` | string | 沿用现有 `id`（如 `funky-open-night`），或云端自动 |
@@ -199,8 +199,8 @@ docs/FEATURE_DESIGN.md（本文件）
 #### F-E1 查询活动列表 / 详情 **[云][UI]**
 - **云**：`events` 集合直读。普通用户只读 `status='published'`（安全规则限制）；管理员可读全部。详情按 `_id` 读单条。
 - **UI**：
-  - `pages/discover/discover.js`：把 `data.EVENTS` 换成 `db.collection('events').where({status:'published'}).get()`；排序逻辑（报名→收藏→其他）保留，但"是否报名"改为查当前用户的 `registrations`。
-  - `pages/detail/detail.js`：按 `id` 云端读单条；`isFav` 仍可走本地或迁 `users.favorites`。
+  - `pages/discover/discover.js`：通过云函数读取 `status:'published'` 活动；排序逻辑（报名→收藏→其他）保留，但"是否报名"改为查当前用户的 `registrations`。
+  - `pages/detail/detail.js`：按 `id` 云端读单条；`isFav` 走 `users.favorites`。
   - `pages/admin-events/admin-events.js`：按 `status` 过滤改为云端 `where`。
   - 增加 loading / 空态 / 失败重试。
 
@@ -229,7 +229,7 @@ docs/FEATURE_DESIGN.md（本文件）
 
 #### F-R2 查看我的报名 **[云][UI]**
 - **云**：查 `registrations.where({_openid, status:'active'})`，联表取活动信息。
-- **UI**：`pages/my-events/my-events.js` 当前用 `data.EVENTS.filter(registered)`——改为云端查询当前用户报名记录对应的活动。
+- **UI**：`pages/my-events/my-events.js` 云端查询当前用户报名记录对应的活动。
 
 #### F-R3 取消报名 **[云][UI]**
 - **云**：`registration` 云函数 `action:'cancel'`，事务内把记录置 `cancelled`、`events.going` 原子 `-1`。
@@ -326,14 +326,14 @@ function callFn(name, payload) {
 |---|---|---|
 | `app.js` | 无云 | `wx.cloud.init`；启动调 `login` 取 role/onboarded |
 | `utils/store.js` | 本地标志位 | admin/onboarded 改由 `users` 决定（本地仅缓存）；收藏可保留本地或迁云 |
-| `utils/data.js` | 数据源 | 降级为**种子数据 + 枚举常量**（枚举如 `HEART_GENDERS` 仍前端用） |
-| `discover` | `data.EVENTS` | 云端读已发布活动 + 报名态 |
+| `utils/data.js` | 数据源 | 降级为**枚举常量**（枚举如 `HEART_GENDERS` 仍前端用） |
+| `discover` | 静态活动 | 云端读已发布活动 + 报名态 |
 | `detail` | 内存读 | 云端读单条；报名/收藏接云 |
 | `register` | 假跳转 | F-R1 调云函数报名 |
 | `success` | 静态 | 展示真实报名 |
 | `my-events` | `filter(registered)` | F-R2 云端查报名 + F-R3 取消 |
 | `admin` | 写死指标 | F-R5/F-L5 真实聚合 |
-| `admin-events` | `data.EVENTS` | 云端按 status 查 + 新建入口 + 删除/发布 |
+| `admin-events` | 静态活动 | 云端按 status 查 + 新建入口 + 删除/发布 |
 | `admin-edit` | **不保存** | F-E2/E3/E4 完整表单 + 保存/删除 + 封面上传 |
 | **`admin-registrations`** (新) | — | F-R4 报名名单 |
 | `heart` | 假滑卡 | F-H5 云端候选 + F-L1 真实 like/pass |
@@ -374,7 +374,7 @@ function callFn(name, payload) {
 ## 10. 分阶段实施计划
 
 **Phase 0 — 云环境搭建**
-- 开通云开发环境；`project.config.json` 加 `cloudfunctionRoot`；`app.js` 加 `wx.cloud.init`；建 5 个集合 + 安全规则；写 `login` 云函数与 `utils/cloud.js`；`seed` 导入种子数据。
+- 开通云开发环境；`project.config.json` 加 `cloudfunctionRoot`；`app.js` 加 `wx.cloud.init`；建 6 个集合 + 安全规则；写 `login` 云函数与 `utils/cloud.js`；`seed` 导入种子数据和 settings。
 
 **Phase 1 — 活动 + 报名（F-E*, F-R*）**
 - 活动直读改造（discover/detail/admin-events）→ `event` 云函数与 `admin-edit` 完整表单 → `registration` 云函数与 register/my-events → 管理员报名名单。

@@ -11,7 +11,6 @@
         </view>
         <view wx:if="{{loggedIn}}">
           <view class="fl-profile-name">{{user.nickName}}</view>
-          <view class="fl-mutecaps">会员 No. 0247</view>
           <view class="fl-profile-status">已登录 · 可直接报名</view>
         </view>
         <view wx:else>

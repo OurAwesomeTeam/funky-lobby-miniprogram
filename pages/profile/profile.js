@@ -26,12 +26,12 @@ Page({
   },
 
   refreshEventStats(loggedIn) {
-    const favs = store.getFavorites();
     const eventsReq = api.listEvents({ status: 'published' }).catch(() => []);
     const regsReq = loggedIn ? api.listMyEvents().catch(() => []) : Promise.resolve([]);
-    Promise.all([eventsReq, regsReq]).then(([events, regs]) => {
+    const favsReq = api.listFavorites().catch(() => []);
+    Promise.all([eventsReq, regsReq, favsReq]).then(([events, regs, favs]) => {
       const visibleIds = (events || []).map((e) => e.id);
-      const favoriteCount = favs.filter((id) => visibleIds.indexOf(id) !== -1).length;
+      const favoriteCount = (favs || []).filter((id) => visibleIds.indexOf(id) !== -1).length;
       this.setData({
         'user.registered': (regs || []).length,
         'user.favorites': favoriteCount,

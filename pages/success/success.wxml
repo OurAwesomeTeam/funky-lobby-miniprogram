@@ -1,13 +1,20 @@
-<view class="fl-confirm" wx:if="{{ev}}">
+<view class="fl-confirm" wx:if="{{error}}">
+  <view class="fl-empty">
+    <view class="fl-empty__title">加载失败</view>
+    <view class="fl-empty__text">{{error}}</view>
+  </view>
+</view>
+
+<view class="fl-confirm" wx:elif="{{ev && venue}}">
   <view class="fl-confirm__art">
     <fl-icon name="flower" size="104" color="#F2C12E"></fl-icon>
     <view class="fl-confirm__stamp">报名成功{{'\n'}}SIGNED UP</view>
   </view>
 
   <view class="fl-confirm__copy">
-    <view class="fl-welcome__eyebrow"><view class="dot"></view>Room 1680 · Confirmed</view>
+    <view class="fl-welcome__eyebrow"><view class="dot"></view>{{ev.room || venue.room}} · Confirmed</view>
     <text class="fl-display-font fl-confirm__title">FUNKY TIME{{'\n'}}AWAITS</text>
-    <text class="fl-confirm__sub">{{ev.shortDate}} · {{ev.weekday}} · {{ev.startTime}}{{'\n'}}淮海中路 1680 · Funky Lobby</text>
+    <text class="fl-confirm__sub">{{ev.title}}{{'\n'}}{{ev.shortDate}} · {{ev.weekday}} · {{ev.startTime}}{{'\n'}}{{venue.addressFull}}</text>
   </view>
 
   <view class="fl-confirm__cta">

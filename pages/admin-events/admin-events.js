@@ -9,7 +9,7 @@ const TAG_LABEL = { published: 'Published', draft: 'Draft', completed: 'Complete
 function statusOf(e) { return e.status || (e.draft ? 'draft' : 'published'); }
 
 Page({
-  data: { meta: FILTER_META.published, rows: [], totalReg: 0, filter: 'published', loading: true },
+  data: { meta: FILTER_META.published, rows: [], totalReg: 0, filter: 'published', venue: null, loading: true },
 
   onLoad(q) {
     const filter = FILTER_META[q.filter] ? q.filter : 'published';
@@ -18,8 +18,8 @@ Page({
   onShow() { this.load(); },
 
   load() {
-    api.listEvents({ status: this.data.filter })
-      .then((events) => {
+    Promise.all([api.listEvents({ status: this.data.filter }), api.getVenueSettings()])
+      .then(([events, venue]) => {
         events = (events || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
         const rows = events.map((e) => {
           const parts = (e.shortDate || '').split('月');
@@ -28,7 +28,7 @@ Page({
             month: parts[0] + '月', day: (parts[1] || '').replace('日', ''),
           };
         });
-        this.setData({ rows, totalReg: events.reduce((s, e) => s + (e.going || 0), 0), loading: false });
+        this.setData({ rows, venue, totalReg: events.reduce((s, e) => s + (e.going || 0), 0), loading: false });
       })
       .catch(() => this.setData({ loading: false }));
   },

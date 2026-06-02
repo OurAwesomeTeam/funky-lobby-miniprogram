@@ -1,5 +1,5 @@
 // seed — one-time bootstrap. Promotes the caller to admin and populates the
-// `events` and `heartProfiles` collections from the inlined seed set.
+// `events`, `heartProfiles`, and required app settings from the inlined seed set.
 //
 // Idempotent: skips inserting docs whose _id / _openid already exist, so it is
 // safe to re-run. Pass { force: true } to also re-promote the caller to admin
@@ -9,9 +9,9 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const seed = require('./seedData.js');
 
-const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'likes'];
+const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'likes', 'settings'];
 
-// Create the 5 collections if they don't exist yet. createCollection throws
+// Create the collections if they don't exist yet. createCollection throws
 // when the collection already exists (error -501007 / ResourceUnavailable);
 // that's expected on re-runs, so it's swallowed.
 async function ensureCollections() {
@@ -66,6 +66,14 @@ async function seedProfiles() {
   return inserted;
 }
 
+async function seedSettings() {
+  const col = db.collection('settings');
+  const exists = await col.doc('venue').get().catch(() => null);
+  if (exists && exists.data) return false;
+  await col.add({ data: Object.assign({}, seed.VENUE_SETTINGS, { updatedAt: db.serverDate() }) });
+  return true;
+}
+
 exports.main = async () => {
   const { OPENID } = cloud.getWXContext();
   if (!OPENID) return { code: 401, msg: 'no_openid' };
@@ -74,6 +82,7 @@ exports.main = async () => {
     await ensureUserAdmin(OPENID);
     const events = await seedEvents();
     const profiles = await seedProfiles();
+    const settings = await seedSettings();
     return {
       code: 0,
       data: {
@@ -81,6 +90,7 @@ exports.main = async () => {
         collectionsCreated: collections,
         eventsInserted: events,
         profilesInserted: profiles,
+        settingsInserted: settings,
       },
     };
   } catch (e) {

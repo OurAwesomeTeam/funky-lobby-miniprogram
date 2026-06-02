@@ -12,7 +12,12 @@
       <text class="fl-hero__sub">精彩活动，在 Funky Lobby 等你</text>
     </view>
 
-    <view class="fl-pills">
+    <view wx:if="{{error}}" class="fl-empty">
+      <view class="fl-empty__title">加载失败</view>
+      <view class="fl-empty__text">{{error}}</view>
+    </view>
+
+    <view wx:elif="{{venue}}" class="fl-pills">
       <view
         wx:for="{{filters}}"
         wx:key="*this"
@@ -21,9 +26,9 @@
         bindtap="setFilter">{{item}}</view>
     </view>
 
-    <fl-event-card wx:for="{{visible}}" wx:key="id" event="{{item}}"></fl-event-card>
+    <fl-event-card wx:if="{{venue}}" wx:for="{{visible}}" wx:key="id" event="{{item}}" venue="{{venue}}" bindfavoritechange="onFavoriteChange"></fl-event-card>
 
-    <view class="fl-foot-caps">✻ 没有更多活动了 ✻</view>
+    <view wx:if="{{venue && !error}}" class="fl-foot-caps">✻ 没有更多活动了 ✻</view>
   </scroll-view>
 
   <fl-tabbar active="discover"></fl-tabbar>

@@ -2,9 +2,8 @@
 // deployed as standalone packages and cannot require the miniprogram source,
 // so the seed set is inlined here. Keep in rough sync with utils/data.js.
 //
-// Cover/photo paths stay as local /images/ references; the client resolves
-// local paths directly and only swaps to cloud fileIDs once images are
-// uploaded through the admin editor.
+// Cover/photo paths stay as local /images/ references until migrated to cloud
+// fileIDs with the migrateImages helper.
 
 const EVENTS = [
   {
@@ -133,7 +132,7 @@ const HEART_PROFILES = [
   },
   {
     _openid: 'seed-h-mu', displayName: 'Mu 木子', gender: 'non_binary_or_other',
-    seekingGenders: ['any'], ageRange: '24–26',
+    seekingGenders: [], ageRange: '24–26',
     city: '上海', occupation: '独立音乐人', incomeRange: '<10k',
     tagline: '在写一张关于电梯和走廊的专辑。',
     bio: '做电子音乐，偶尔在小场子演出。养了一只叫"Lobby"的橘猫。喜欢慢慢认识人，不喜欢一上来就问星座、月薪、是不是 P 还是 J。',
@@ -151,4 +150,23 @@ const HEART_PROFILES = [
   },
 ];
 
-module.exports = { EVENTS, HEART_PROFILES };
+const VENUE_SETTINGS = {
+  _id: 'venue',
+  name: 'Funky Lobby',
+  cnName: '饭趣酒堂',
+  room: '1680',
+  addressShort: '上海 · 淮海中路 1680',
+  addressLine: '淮海中路 1680',
+  addressFull: '上海市徐汇区淮海中路 1680 号 · Funky Lobby',
+  addressEn: '1680 Huaihai Middle Rd',
+  mapLabel: 'HUAIHAI MIDDLE RD',
+  booking: {
+    qrImage: 'cloud://cloud1-d5gbek9nyfa557917.636c-cloud1-d5gbek9nyfa557917-1438454485/book/book_poster.jpg',
+    qrCaption: '长按图中小程序码 · 打开订座 / 菜单',
+    appId: 'wx2c348cf579062e56',
+    path: '/pages/restaurant/restaurant?act_page_code=&poi_id=1938004088',
+    envVersion: 'release',
+  },
+};
+
+module.exports = { EVENTS, HEART_PROFILES, VENUE_SETTINGS };

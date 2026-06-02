@@ -1,8 +1,8 @@
 // Bottom-sheet WeChat login. open() shows the sheet and returns a Promise that
 // resolves true once the user logs in, or false if they cancel.
 // Login = user supplies their WeChat avatar + nickName; we persist it via the
-// `login` cloud function (cloud mode) or in memory (local mode) and mark the
-// session onboarded so gated actions are unlocked.
+// `login` cloud function and mark the session onboarded so gated actions are
+// unlocked.
 const cloud = require('../../utils/cloud.js');
 const store = require('../../utils/store.js');
 
@@ -40,20 +40,14 @@ Component({
       this.setData({ submitting: true });
 
       const localAvatar = this.data.avatarUrl || '';
-      const initial = nickName.slice(0, 1).toUpperCase();
 
       if (!cloud.available()) {
-        // LOCAL mode — keep profile in memory only.
-        const app = getApp();
-        app.globalData.user = { nickName, avatar: localAvatar || null, initial };
-        store.setOnboarded(true);
-        wx.showToast({ title: '已登录', icon: 'success' });
         this.setData({ submitting: false });
-        this._finish(true);
+        wx.showToast({ title: '云服务不可用', icon: 'none' });
         return;
       }
 
-      // CLOUD mode — upload avatar (if any) then upsert via login function.
+      // Upload avatar (if any) then upsert via login function.
       this._uploadAvatar(localAvatar)
         .then((avatar) => cloud.callFn('login', { profile: { nickName, avatar } }))
         .then((res) => {

@@ -20,13 +20,12 @@ App({
       this.globalData.statusBarHeight = win.statusBarHeight || 20;
     } catch (e) {}
 
-    // Restore persisted session flags (used as fallback / fast first paint).
+    // Restore persisted session flags for fast first paint.
     this.globalData.isAdmin = store.getAdmin();
     this.globalData.onboarded = store.getOnboarded();
     store.hydrate();
 
-    // Establish the cloud session. In LOCAL mode (env not set) this is a no-op
-    // and the app keeps using seed data + local flags.
+    // Establish the cloud session. User-visible data requires cloud.
     this.bootstrap();
 
     // Display + body webfonts (Monoton is core to the look; falls back gracefully).
@@ -54,7 +53,8 @@ App({
         return res;
       })
       .catch(() => {
-        // Cloud configured but login failed — degrade to local flags.
+        // Cloud configured but login failed — pages that need cloud data will
+        // show their own error states.
         this.globalData.cloudReady = false;
         return null;
       });
