@@ -22,13 +22,13 @@
     </view>
 
     <view class="fl-metric-grid fl-metric-grid--three">
-      <view class="fl-metric">
-        <text class="fl-metric__num">{{user.registered}}</text>
+      <view class="fl-metric" bindtap="goMyEvents">
+        <text class="fl-metric__num">{{statsLoading && !user.registered ? '…' : user.registered}}</text>
         <text class="fl-metric__label">Registered</text>
         <text class="fl-metric__sub">已报名</text>
       </view>
-      <view class="fl-metric">
-        <text class="fl-metric__num">{{user.favorites}}</text>
+      <view class="fl-metric" bindtap="goFavoriteEvents">
+        <text class="fl-metric__num">{{statsLoading && !user.favorites ? '…' : user.favorites}}</text>
         <text class="fl-metric__label">Favorites</text>
         <text class="fl-metric__sub">关注活动</text>
       </view>

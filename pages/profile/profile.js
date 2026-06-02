@@ -4,7 +4,7 @@ const auth = require('../../utils/auth.js');
 const api = require('../../utils/api.js');
 
 Page({
-  data: { user: data.USER, matchCount: 0, loggedIn: false },
+  data: { user: data.USER, matchCount: 0, loggedIn: false, statsLoading: false },
 
   onShow() { this.refresh(); },
 
@@ -14,9 +14,10 @@ Page({
     const user = (loggedIn && g && g.nickName)
       ? Object.assign({}, data.USER, { nickName: g.nickName, avatar: g.avatar, initial: g.initial || (g.nickName || 'U').slice(0, 1).toUpperCase() })
       : Object.assign({}, data.USER);
-    user.registered = 0;
-    user.favorites = 0;
-    this.setData({ loggedIn, user, matchCount: 0 });
+    const prevUser = this.data.user || data.USER;
+    user.registered = loggedIn ? (prevUser.registered || 0) : 0;
+    user.favorites = loggedIn ? (prevUser.favorites || 0) : 0;
+    this.setData({ loggedIn, user, matchCount: 0, statsLoading: loggedIn });
     this.refreshEventStats(loggedIn);
     if (loggedIn) {
       api.heartReceivedCount()
@@ -35,8 +36,9 @@ Page({
       this.setData({
         'user.registered': (regs || []).length,
         'user.favorites': favoriteCount,
+        statsLoading: false,
       });
-    });
+    }).catch(() => this.setData({ statsLoading: false }));
   },
 
   login() {
@@ -45,6 +47,7 @@ Page({
 
   goHeart() { wx.navigateTo({ url: '/pages/my-heart/my-heart?tab=results' }); },
   goMyEvents() { wx.navigateTo({ url: '/pages/my-events/my-events' }); },
+  goFavoriteEvents() { wx.navigateTo({ url: '/pages/my-events/my-events?type=favorites' }); },
   signOut() {
     store.setAdmin(false);
     store.setOnboarded(false);

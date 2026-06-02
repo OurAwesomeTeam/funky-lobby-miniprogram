@@ -1,17 +1,24 @@
 <view class="screen">
-  <fl-topbar back="{{true}}" logo="{{true}}" caption="My Events" title="我的活动"></fl-topbar>
+  <fl-topbar back="{{true}}" logo="{{true}}" caption="{{copy.caption}}" title="{{copy.title}}"></fl-topbar>
 
   <scroll-view class="screen-scroll" scroll-y>
     <view class="fl-hero">
-      <view class="fl-hero__eyebrow"><view class="dot"></view><text>My Events · 已报名</text></view>
-      <text class="fl-hero__display fl-display-font" style="font-size:40px;">MY EVENTS</text>
-      <text class="fl-hero__zh">{{events.length}} 个活动等你</text>
+      <view class="fl-hero__eyebrow"><view class="dot"></view><text>{{copy.eyebrow}}</text></view>
+      <text class="fl-hero__display fl-display-font" style="font-size:40px;">{{copy.display}}</text>
+      <text wx:if="{{loading}}" class="fl-hero__zh">正在加载</text>
+      <text wx:else class="fl-hero__zh">{{events.length}} {{copy.countSuffix}}</text>
     </view>
 
-    <block wx:if="{{events.length === 0}}">
+    <block wx:if="{{loading}}">
       <view class="fl-empty">
-        <view class="fl-empty__title">还没报名</view>
-        <view class="fl-empty__text">去发现页挑一个感兴趣的活动。</view>
+        <view class="fl-empty__title">正在加载</view>
+        <view class="fl-empty__text">稍等一下，正在读取活动。</view>
+      </view>
+    </block>
+    <block wx:elif="{{events.length === 0}}">
+      <view class="fl-empty">
+        <view class="fl-empty__title">{{copy.emptyTitle}}</view>
+        <view class="fl-empty__text">{{copy.emptyText}}</view>
         <view class="fl-cta" style="width:auto;display:inline-flex;padding:0 24px;height:44px;" bindtap="goDiscover">
           去发现 <fl-icon name="arrow-right" size="13" color="#000000" stroke-width="1.8"></fl-icon>
         </view>
@@ -19,8 +26,8 @@
     </block>
     <block wx:else>
       <view wx:for="{{events}}" wx:key="id" class="fl-my-event">
-        <fl-event-card event="{{item}}" venue="{{venue}}" show-checked-in="{{true}}"></fl-event-card>
-        <view class="fl-my-event__cancel" data-id="{{item.id}}" data-title="{{item.title}}" catchtap="cancel">取消报名</view>
+        <fl-event-card event="{{item}}" venue="{{venue}}" show-checked-in="{{isRegisteredMode}}" bindfavoritechange="onFavoriteChange"></fl-event-card>
+        <view wx:if="{{isRegisteredMode}}" class="fl-my-event__cancel" data-id="{{item.id}}" data-title="{{item.title}}" catchtap="cancel">取消报名</view>
       </view>
     </block>
 
