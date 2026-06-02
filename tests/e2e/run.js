@@ -9,6 +9,7 @@ const {
   classOf,
   dataOf,
   waitForData,
+  callCloudRaw,
   resetData,
   snapshot,
   autoConfirmModals,
@@ -213,17 +214,6 @@ async function readHeartDeckIds(miniProgram) {
   });
 }
 
-async function getHeartProfileRaw(miniProgram, id) {
-  return miniProgram.evaluate((profileId) => new Promise((resolve) => {
-    wx.cloud.callFunction({
-      name: 'heartProfile',
-      data: { action: 'get', id: profileId },
-      success: (r) => resolve(r.result),
-      fail: (e) => resolve({ code: -1, msg: e && e.errMsg }),
-    });
-  }), id);
-}
-
 async function testHeartCandidateVisibility(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
 
@@ -240,7 +230,10 @@ async function testHeartCandidateVisibility(miniProgram, envId) {
   assert(!ids.includes(HEART.hiddenTargetId), '隐藏资料不应出现在心动 deck');
   assert(!ids.includes(HEART.draftTargetId), '草稿资料不应出现在心动 deck');
 
-  const blocked = await getHeartProfileRaw(miniProgram, HEART.seekingMismatchTargetId);
+  const blocked = await callCloudRaw(miniProgram, 'heartProfile', {
+    action: 'get',
+    id: HEART.seekingMismatchTargetId,
+  });
   assert.strictEqual(blocked && blocked.code, 403, '普通用户不应能读取不符合双向性别偏好的候选详情');
 }
 

@@ -1,0 +1,38 @@
+// api — gateway cloud function. Routes { domain, action } to the matching domain
+// handler, and centralizes the two things every old function used to duplicate:
+// the outer try/catch (→ 500) and the { code, data } / { code, msg } envelope.
+//
+// The client keeps calling by the legacy function name; utils/cloud.js rewrites
+// those to this function with a `domain` field (see utils/contract.js).
+//
+// Files are kept flat (lib-*, domain-*) because the WeChat CLI's `--r` cloud
+// deploy does not recurse into subdirectories.
+const { cloud } = require('./lib-db');
+const { fail } = require('./lib-respond');
+const { DOMAINS } = require('./constants');
+
+const registry = {
+  [DOMAINS.LOGIN]: require('./domain-login'),
+  [DOMAINS.EVENT]: require('./domain-event'),
+  [DOMAINS.HEART]: require('./domain-heart'),
+  [DOMAINS.LIKE]: require('./domain-like'),
+  [DOMAINS.REGISTRATION]: require('./domain-registration'),
+};
+
+exports.main = async (event) => {
+  const { OPENID } = cloud.getWXContext();
+  const domain = event.domain;
+  // login is a single-action domain; allow callers to omit `action`.
+  const action = event.action || (domain === DOMAINS.LOGIN ? 'login' : undefined);
+
+  const mod = registry[domain];
+  if (!mod) return fail(400, 'unknown_domain');
+  const handler = mod.actions[action];
+  if (!handler) return fail(400, 'unknown_action');
+
+  try {
+    return await handler(event, { OPENID });
+  } catch (e) {
+    return fail(500, (e && e.message) || (domain + '_failed'));
+  }
+};

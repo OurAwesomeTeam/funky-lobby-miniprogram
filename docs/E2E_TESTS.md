@@ -6,8 +6,8 @@
 
 - 使用 `cloud1-d5gbek9nyfa557917` 作为自动化测试环境。
 - 不要使用发布环境 `funky-lobby-release-env-d3a9637e` 跑 e2e；测试脚本和 helper 都会拦截这个环境。
-- 在测试环境部署业务云函数：`login`、`event`、`registration`、`heartProfile`、`like`。
-- 在测试环境额外部署 `cloudfunctions/e2eTestHelper`。这个函数会清空测试集合，只能放在测试环境。
+- 在测试环境部署业务网关 `api`（内含 login/event/registration/heart/like 全部 domain）。测试按旧函数名调用，`utils/contract.js` 的 `DOMAIN_OF` 会自动路由到 `api`。
+- 在测试环境额外部署 `cloudfunctions/e2eTestHelper`。这个函数会清空测试集合，只能放在测试环境（它不走网关，仍按原名直连）。
 - 微信开发者工具需要开启自动化端口。常见做法是在工具里打开安全设置里的 CLI/HTTP 服务。
 
 ## 环境变量
@@ -44,4 +44,5 @@ npm run test:e2e
 - `找不到微信开发者工具 CLI`：设置 `WECHAT_DEVTOOLS_CLI`。
 - `云函数 e2eTestHelper 调用失败`：确认 helper 已部署到测试环境，且临时项目里的 `config.js` 指向同一个环境。
 - 页面元素找不到：先确认开发者工具打开的是 `.e2e-tmp/project`，再看失败日志里打印的当前页面和 page data。
-- 发现页加载失败：检查测试环境是否部署了 `event` 云函数，`settings` 里是否存在 `_id: "venue"`。
+- 发现页加载失败：检查测试环境是否部署了 `api` 网关函数，`settings` 里是否存在 `_id: "venue"`。
+- 报错 `unknown_domain` / `unknown_action`：确认 `api` 已部署，且 `cloudfunctions/api/constants.js` 与 `utils/contract.js` 的 `DOMAIN_OF` 一致。
