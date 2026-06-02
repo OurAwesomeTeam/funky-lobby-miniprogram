@@ -1,2 +1,2 @@
 .fl-confirm__title, .fl-confirm__stamp { white-space: pre-line; }
-.fl-confirm__title { font-family: 'Monoton', 'Manrope', sans-serif; }
+.fl-confirm__title { font-family: var(--fl-font-display); }

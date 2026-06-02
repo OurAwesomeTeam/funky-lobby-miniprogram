@@ -1,4 +1,4 @@
-.fl-welcome__title { font-family: 'Monoton', 'Manrope', sans-serif; }
+.fl-welcome__title { font-family: var(--fl-font-display); }
 
 .fl-welcome__logo {
   display: block;

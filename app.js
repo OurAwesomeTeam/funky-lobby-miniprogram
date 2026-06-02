@@ -1,5 +1,5 @@
 // Funky Lobby Event App — WeChat mini program
-// Recreates the "Funky Lobby Event App" design (black + yellow, Monoton display).
+// Recreates the "Funky Lobby Event App" design (black + yellow, Enzia display).
 const store = require('./utils/store.js');
 const cloud = require('./utils/cloud.js');
 
@@ -28,7 +28,8 @@ App({
     // Establish the cloud session. User-visible data requires cloud.
     this.bootstrap();
 
-    // Display + body webfonts (Monoton is core to the look; falls back gracefully).
+    // Display + body font. The packaged file is converted to a data URL so it
+    // works in places where direct local font URLs do not.
     this.loadFonts();
   },
 
@@ -61,23 +62,32 @@ App({
   },
 
   loadFonts() {
-    const fonts = [
-      { family: 'Monoton', source: 'url("https://fonts.gstatic.com/s/monoton/v22/5h1aiZUrOngCibe4fkY.ttf")' },
-      { family: 'Manrope', source: 'url("https://fonts.gstatic.com/s/manrope/v20/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk79FO_F.ttf")', desc: { weight: 700 } },
-      { family: 'Manrope', source: 'url("https://fonts.gstatic.com/s/manrope/v20/xn7_YHE41ni1AdIRqAuZuw1Bx9mbZk4jE-_F.ttf")', desc: { weight: 400 } },
-    ];
-    fonts.forEach((f) => {
+    const source = this.getPackagedFontSource(['fonts/enzia-light.otf', '/fonts/enzia-light.otf']);
+    if (!source) return;
+    ['300', '400', '500', '600', '700', '800'].forEach((weight) => {
       try {
         wx.loadFontFace({
           global: true,
-          family: f.family,
-          source: f.source,
-          desc: f.desc,
+          family: 'Enzia',
+          source,
+          desc: { style: 'normal', weight },
           scopes: ['webview', 'native'],
           success: () => {},
           fail: () => {},
         });
       } catch (e) {}
     });
+  },
+
+  getPackagedFontSource(paths) {
+    if (!wx.getFileSystemManager) return '';
+    const fs = wx.getFileSystemManager();
+    for (let i = 0; i < paths.length; i += 1) {
+      try {
+        const data = fs.readFileSync(paths[i], 'base64');
+        if (data) return `url("data:font/otf;charset=utf-8;base64,${data}")`;
+      } catch (e) {}
+    }
+    return '';
   },
 });

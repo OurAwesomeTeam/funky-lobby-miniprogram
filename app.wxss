@@ -1,6 +1,6 @@
 /* ===========================================================
    Funky Lobby × Event App — global styles (ported from styles.css)
-   Default theme: Black + Yellow · Monoton display · fullbleed overlay cards
+   Default theme: Black + Yellow · Enzia display · fullbleed overlay cards
    =========================================================== */
 @import "/styles/screens.wxss";
 
@@ -28,7 +28,8 @@ page {
   --fl-screen-cta-bg: #F2C12E;
   --fl-screen-cta-fg: #000;
 
-  --fl-font-body: 'Manrope', -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --fl-font-body: 'Enzia', -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --fl-font-display: 'Enzia', -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif;
   --fl-font-zh: 'PingFang SC', 'Noto Serif SC', serif;
   --fl-font-zh-body: 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
 
@@ -43,7 +44,7 @@ page {
 view, text, scroll-view, button, input, image { box-sizing: border-box; }
 
 .fl-display-font {
-  font-family: 'Monoton', 'Manrope', sans-serif;
+  font-family: var(--fl-font-display);
   font-weight: 400;
 }
 
@@ -118,7 +119,7 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
 }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--fl-screen-fg); display: inline-block; }
 .fl-hero__display {
-  font-family: 'Monoton', 'Manrope', sans-serif;
+  font-family: var(--fl-font-display);
   font-size: 44px; line-height: 0.95; color: var(--fl-screen-fg);
   margin: 0 0 2px; letter-spacing: 0.01em; word-break: break-word;
 }
