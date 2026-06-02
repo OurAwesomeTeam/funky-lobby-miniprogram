@@ -5,8 +5,8 @@
     <view class="fl-hero">
       <view class="fl-hero__eyebrow"><view class="dot"></view><text>{{copy.eyebrow}}</text></view>
       <text class="fl-hero__display fl-display-font" style="font-size:40px;">{{copy.display}}</text>
-      <text wx:if="{{loading}}" class="fl-hero__zh">正在加载</text>
-      <text wx:else class="fl-hero__zh">{{events.length}} {{copy.countSuffix}}</text>
+      <text wx:if="{{loading}}" class="fl-hero__zh fl-my-events__count">正在加载</text>
+      <text wx:else class="fl-hero__zh fl-my-events__count">{{events.length}} {{copy.countSuffix}}</text>
     </view>
 
     <block wx:if="{{loading}}">

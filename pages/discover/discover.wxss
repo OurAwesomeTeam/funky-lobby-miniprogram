@@ -1,1 +1,3 @@
 /* uses global styles */
+
+.fl-discover__hero-sub { display: block; margin-top: 8px; }

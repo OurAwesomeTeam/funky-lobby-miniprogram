@@ -1,5 +1,7 @@
 /* uses global styles */
 
+.fl-my-events__count { display: block; margin-top: 6px; }
+
 .fl-my-event { position: relative; }
 .fl-my-event__cancel {
   text-align: center;

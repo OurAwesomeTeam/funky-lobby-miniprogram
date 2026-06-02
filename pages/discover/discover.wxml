@@ -9,7 +9,7 @@
     <view class="fl-hero">
       <view class="fl-hero__eyebrow"><view class="dot"></view><text>Events · 活动</text></view>
       <text class="fl-hero__display fl-display-font">EVENTS</text>
-      <text class="fl-hero__sub">精彩活动，在 Funky Lobby 等你</text>
+      <text class="fl-hero__sub fl-discover__hero-sub">精彩活动，在 Funky Lobby 等你</text>
     </view>
 
     <view wx:if="{{error}}" class="fl-empty">
