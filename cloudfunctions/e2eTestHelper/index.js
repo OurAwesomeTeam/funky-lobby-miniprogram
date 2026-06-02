@@ -10,7 +10,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const _ = db.command;
 
-const PROD_ENV = 'cloud1-d5gbek9nyfa557917';
+const PROD_ENV = 'funky-lobby-release-env-d3a9637e';
 const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'likes', 'settings'];
 const EVENT_ID = 'e2e-main-event';
 const PASS_TARGET = 'e2e-heart-pass';

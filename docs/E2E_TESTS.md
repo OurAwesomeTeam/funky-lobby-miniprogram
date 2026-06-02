@@ -4,7 +4,8 @@
 
 ## 前置条件
 
-- 使用独立 CloudBase 测试环境。不要使用 `cloud1-d5gbek9nyfa557917`。
+- 使用 `cloud1-d5gbek9nyfa557917` 作为自动化测试环境。
+- 不要使用发布环境 `funky-lobby-release-env-d3a9637e` 跑 e2e；测试脚本和 helper 都会拦截这个环境。
 - 在测试环境部署业务云函数：`login`、`event`、`registration`、`heartProfile`、`like`。
 - 在测试环境额外部署 `cloudfunctions/e2eTestHelper`。这个函数会清空测试集合，只能放在测试环境。
 - 微信开发者工具需要开启自动化端口。常见做法是在工具里打开安全设置里的 CLI/HTTP 服务。
@@ -12,7 +13,7 @@
 ## 环境变量
 
 ```sh
-export E2E_CLOUD_ENV="你的测试环境 ID"
+export E2E_CLOUD_ENV="cloud1-d5gbek9nyfa557917"
 export WECHAT_DEVTOOLS_CLI="/Applications/wechatwebdevtools.app/Contents/MacOS/cli"
 export WECHAT_DEVTOOLS_PORT="9420"
 ```
@@ -37,7 +38,7 @@ npm run test:e2e
 - 把当前开发者工具用户设成 admin 且 onboarded。
 - 写入三张心动候选资料，用于喜欢、不喜欢和互相心动。
 
-如果 `E2E_CLOUD_ENV` 等于当前正式/演示环境，测试脚本和 helper 都会拒绝执行。
+如果 `E2E_CLOUD_ENV` 等于发布环境 `funky-lobby-release-env-d3a9637e`，测试脚本和 helper 都会拒绝执行。
 
 ## 失败排查
 

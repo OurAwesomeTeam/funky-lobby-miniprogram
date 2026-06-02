@@ -7,5 +7,5 @@
 // CLOUD_ENV is required for user-visible data. Pages show cloud errors when it
 // is not available.
 module.exports = {
-  CLOUD_ENV: 'cloud1-d5gbek9nyfa557917',
+  CLOUD_ENV: 'funky-lobby-release-env-d3a9637e',
 };

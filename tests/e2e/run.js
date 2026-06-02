@@ -3,9 +3,12 @@ const { assertEnv, copyProject } = require('./project');
 const {
   launch,
   relaunch,
+  waitForRoute,
   tap,
+  triggerTap,
   classOf,
   dataOf,
+  waitForData,
   resetData,
   snapshot,
   autoConfirmModals,
@@ -67,6 +70,7 @@ async function testEventCrud(miniProgram, envId) {
     amount: '66',
   });
   await tap(page, '[data-testid="admin-event-publish"]');
+  await sleep(1500);
 
   let snap = await snapshot(miniProgram, envId);
   const created = snap.events.find((ev) => ev.title === 'E2E CRUD Draft');
@@ -74,7 +78,7 @@ async function testEventCrud(miniProgram, envId) {
   assert.strictEqual(created.status, 'published');
 
   page = await relaunch(miniProgram, '/pages/discover/discover');
-  let data = await dataOf(page);
+  let data = await waitForData(page, (d) => (d.visible || []).some((ev) => ev.title === 'E2E CRUD Draft'), '发现页新建活动');
   assert((data.visible || []).some((ev) => ev.title === 'E2E CRUD Draft'), '发现页没有显示新建活动');
 
   page = await relaunch(miniProgram, `/pages/admin-edit/admin-edit?id=${created._id}`);
@@ -85,9 +89,10 @@ async function testEventCrud(miniProgram, envId) {
     amount: '77',
   });
   await tap(page, '[data-testid="admin-event-publish"]');
+  await sleep(1500);
 
   page = await relaunch(miniProgram, `/pages/detail/detail?id=${created._id}`);
-  data = await dataOf(page);
+  data = await waitForData(page, (d) => d.ev && d.ev.title === UPDATED_EVENT_TITLE, '详情页更新后的活动');
   assert.strictEqual(data.ev.title, UPDATED_EVENT_TITLE);
   assert.strictEqual(data.ev.capacity, 11);
   assert.strictEqual(data.ev.price, '¥ 77');
@@ -104,8 +109,9 @@ async function testFavoriteAndRegistration(miniProgram, envId) {
   await resetData(miniProgram, envId);
 
   let page = await relaunch(miniProgram, `/pages/detail/detail?id=${EVENT_ID}`);
+  await waitForData(page, (d) => d.ev && d.ev.id === EVENT_ID, '详情页测试活动');
   await tap(page, '[data-testid="detail-favorite-button"]');
-  let data = await dataOf(page);
+  let data = await waitForData(page, (d) => d.isFav === true, '详情页收藏状态');
   assert.strictEqual(data.isFav, true, '详情页收藏状态没有点亮');
   let cls = await classOf(page, '[data-testid="detail-favorite-button"]');
   assert(cls.indexOf('fl-fav-btn--on') >= 0, '收藏按钮样式没有变为已收藏');
@@ -113,12 +119,13 @@ async function testFavoriteAndRegistration(miniProgram, envId) {
   assert(snap.currentUser.favorites.includes(EVENT_ID), 'favoriteList 没有包含测试活动');
 
   page = await relaunch(miniProgram, '/pages/my-events/my-events?type=favorites');
-  data = await dataOf(page);
+  data = await waitForData(page, (d) => (d.events || []).some((ev) => ev.id === EVENT_ID), '关注活动页');
   assert((data.events || []).some((ev) => ev.id === EVENT_ID), '关注活动页没有显示收藏活动');
 
   page = await relaunch(miniProgram, `/pages/detail/detail?id=${EVENT_ID}`);
+  await waitForData(page, (d) => d.ev && d.ev.id === EVENT_ID && d.isFav === true, '详情页已收藏活动');
   await tap(page, '[data-testid="detail-favorite-button"]');
-  data = await dataOf(page);
+  data = await waitForData(page, (d) => d.isFav === false, '详情页取消收藏状态');
   assert.strictEqual(data.isFav, false, '取消收藏后详情页仍显示已收藏');
   snap = await snapshot(miniProgram, envId);
   assert(!snap.currentUser.favorites.includes(EVENT_ID), '取消收藏后 favoriteList 仍包含测试活动');
@@ -126,25 +133,26 @@ async function testFavoriteAndRegistration(miniProgram, envId) {
   await tap(page, '[data-testid="detail-register-button"]');
   await sleep(800);
   let current = await miniProgram.currentPage();
+  await waitForData(current, (d) => d.ev && d.venue, '报名确认页');
+  assert(await current.$('[data-testid="register-confirm-button"]'), '报名确认按钮没有渲染');
   await tap(current, '[data-testid="register-confirm-button"]');
-  await sleep(1200);
-  current = await miniProgram.currentPage();
-  data = await dataOf(current);
+  current = await waitForRoute(miniProgram, '/pages/success/success', 15000);
+  data = await waitForData(current, (d) => d.ev && d.ev.id === EVENT_ID, '报名成功页');
   assert(data.ev && data.ev.id === EVENT_ID, '报名成功页没有显示测试活动');
 
   page = await relaunch(miniProgram, `/pages/detail/detail?id=${EVENT_ID}`);
-  data = await dataOf(page);
+  data = await waitForData(page, (d) => d.ev && d.ev.registered === true, '详情页已报名状态');
   assert.strictEqual(data.ev.registered, true, '详情页没有显示已报名');
   snap = await snapshot(miniProgram, envId);
   assert(snap.registrations.some((r) => r.eventId === EVENT_ID && r.status === 'active'), '数据库没有 active 报名记录');
 
   page = await relaunch(miniProgram, '/pages/my-events/my-events');
-  data = await dataOf(page);
+  data = await waitForData(page, (d) => (d.events || []).some((ev) => ev.id === EVENT_ID), '我的活动页');
   assert((data.events || []).some((ev) => ev.id === EVENT_ID), '我的活动页没有测试活动');
   await autoConfirmModals(miniProgram);
   await tap(page, '[data-testid="my-event-cancel"]');
   await sleep(1200);
-  data = await dataOf(page);
+  data = await waitForData(page, (d) => !(d.events || []).some((ev) => ev.id === EVENT_ID), '取消报名后的我的活动页');
   assert(!(data.events || []).some((ev) => ev.id === EVENT_ID), '取消报名后我的活动页仍有测试活动');
   snap = await snapshot(miniProgram, envId);
   const event = snap.events.find((ev) => ev._id === EVENT_ID);
@@ -154,7 +162,7 @@ async function testFavoriteAndRegistration(miniProgram, envId) {
 async function testHeartProfileCrud(miniProgram, envId) {
   await resetData(miniProgram, envId);
   let page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
-  let data = await dataOf(page);
+  let data = await waitForData(page, (d) => d.hasProfile === false, '无心动资料状态');
   assert.strictEqual(data.hasProfile, false, '重置后不应存在当前用户心动资料');
   await tap(page, '[data-testid="heart-profile-create"]');
   await sleep(800);
@@ -165,7 +173,7 @@ async function testHeartProfileCrud(miniProgram, envId) {
   await sleep(1000);
 
   page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
-  data = await dataOf(page);
+  data = await waitForData(page, (d) => d.hasProfile === true && d.me, '创建后的心动资料');
   assert.strictEqual(data.hasProfile, true, '创建资料后我的心动页没有资料');
   assert.strictEqual(data.me.displayName, HEART.currentName);
 
@@ -181,7 +189,7 @@ async function testHeartProfileCrud(miniProgram, envId) {
   await sleep(1000);
 
   page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
-  data = await dataOf(page);
+  data = await waitForData(page, (d) => d.me && d.me.displayName === HEART.editedName, '编辑后的心动资料');
   assert.strictEqual(data.me.displayName, HEART.editedName);
   assert.strictEqual(data.me.city, '杭州');
   assert.strictEqual(data.me.occupation, '测试导演');
@@ -189,7 +197,7 @@ async function testHeartProfileCrud(miniProgram, envId) {
   await autoConfirmModals(miniProgram);
   await tap(page, '[data-testid="heart-profile-delete"]');
   await sleep(1200);
-  data = await dataOf(page);
+  data = await waitForData(page, (d) => d.hasProfile === false, '删除后的无心动资料状态');
   assert.strictEqual(data.hasProfile, false, '删除资料后仍显示个人资料');
 }
 

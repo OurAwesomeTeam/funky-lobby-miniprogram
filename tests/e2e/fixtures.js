@@ -1,4 +1,4 @@
-const PROD_ENV = 'cloud1-d5gbek9nyfa557917';
+const PROD_ENV = 'funky-lobby-release-env-d3a9637e';
 
 const EVENT_ID = 'e2e-main-event';
 const EVENT_TITLE = 'E2E Open Night';

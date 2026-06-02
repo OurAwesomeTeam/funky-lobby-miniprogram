@@ -2,6 +2,8 @@ const assert = require('assert');
 const automator = require('miniprogram-automator');
 const { findCliPath } = require('./project');
 
+patchAutomatorVersionCheck();
+
 async function launch(projectPath) {
   const options = {
     cliPath: findCliPath(),
@@ -13,10 +15,61 @@ async function launch(projectPath) {
   return automator.launch(options);
 }
 
+function patchAutomatorVersionCheck() {
+  try {
+    const MiniProgram = require('miniprogram-automator/out/MiniProgram').default;
+    const cmpVersion = require('licia/cmpVersion');
+    MiniProgram.prototype.checkVersion = async function checkVersion() {
+      const info = await this.send('Tool.getInfo');
+      const sdkVersion = info && info.SDKVersion;
+      if (!sdkVersion || sdkVersion === 'dev') return;
+      if (cmpVersion(sdkVersion, '2.7.3') < 0) {
+        throw new Error(`基础库版本需不小于 2.7.3，当前版本 ${sdkVersion}`);
+      }
+    };
+  } catch (e) {
+    // Keep tests runnable if automator changes its internal file layout.
+  }
+}
+
 async function relaunch(miniProgram, pagePath) {
-  const page = await miniProgram.reLaunch(pagePath);
+  const result = await miniProgram.evaluate(function relaunchInApp(url) {
+    function nav(method) {
+      return new Promise(function resolveLaunch(resolve) {
+        wx[method]({
+          url: url,
+          success: function success() { resolve({ ok: true, method: method }); },
+          fail: function fail(error) { resolve({ ok: false, method: method, error: error }); },
+        });
+      });
+    }
+    return nav('redirectTo').then(function afterRedirect(res) {
+      if (res.ok) return res;
+      return nav('reLaunch');
+    });
+  }, pagePath);
+  if (!result || !result.ok) {
+    throw new Error(`页面跳转失败：${pagePath} ${JSON.stringify(result && result.error)}`);
+  }
+  const page = await waitForRoute(miniProgram, pagePath);
   await waitForPage(page);
   return page;
+}
+
+async function waitForRoute(miniProgram, pagePath, timeout) {
+  const expected = normalizeRoute(pagePath);
+  const deadline = Date.now() + (timeout || 10000);
+  let current = null;
+  while (Date.now() < deadline) {
+    current = await miniProgram.currentPage();
+    if (normalizeRoute(current.path) === expected) return current;
+    await sleep(300);
+  }
+  throw new Error(`页面跳转等待超时：期望 ${expected}，实际 ${current && current.path}`);
+}
+
+function normalizeRoute(pagePath) {
+  return String(pagePath || '').replace(/^\//, '').split('?')[0];
 }
 
 async function waitForPage(page) {
@@ -32,6 +85,13 @@ async function tap(page, selector) {
   const el = await page.$(selector);
   assert(el, `找不到元素：${selector}`);
   await el.tap();
+  await waitForPage(page);
+}
+
+async function triggerTap(page, selector) {
+  const el = await page.$(selector);
+  assert(el, `找不到元素：${selector}`);
+  await el.trigger('tap');
   await waitForPage(page);
 }
 
@@ -51,8 +111,21 @@ async function dataOf(page) {
   return page.data();
 }
 
+async function waitForData(page, predicate, label, timeout) {
+  const deadline = Date.now() + (timeout || 8000);
+  let lastData = null;
+  while (Date.now() < deadline) {
+    lastData = await page.data();
+    if (predicate(lastData)) return lastData;
+    await sleep(300);
+  }
+  throw new Error(`${label || '页面数据'} 等待超时：${JSON.stringify(lastData)}`);
+}
+
 async function callCloud(miniProgram, name, data) {
-  const res = await miniProgram.evaluate(({ functionName, payload }) => new Promise((resolve) => {
+  const res = await miniProgram.evaluate((input) => new Promise((resolve) => {
+    const functionName = input.functionName;
+    const payload = input.payload;
     wx.cloud.callFunction({
       name: functionName,
       data: payload,
@@ -119,11 +192,14 @@ async function dumpState(miniProgram) {
 module.exports = {
   launch,
   relaunch,
+  waitForRoute,
   waitForPage,
   tap,
+  triggerTap,
   textOf,
   classOf,
   dataOf,
+  waitForData,
   resetData,
   snapshot,
   helper,
