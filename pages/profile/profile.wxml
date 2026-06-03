@@ -38,7 +38,7 @@
         </view>
       </view>
 
-      <view class="fl-profile-metric-group fl-profile-metric-group--heart">
+      <view wx:if="{{hasHeartProfile}}" class="fl-profile-metric-group fl-profile-metric-group--heart" data-testid="profile-heart-metric-group">
         <view class="fl-profile-metric-group__title">心动的 Lobby</view>
         <view class="fl-profile-metric-group__body">
           <view class="fl-metric fl-metric--heart" bindtap="goHeart">
@@ -59,7 +59,7 @@
     </view>
 
     <view style="padding-bottom:12px;">
-      <view class="fl-list-row fl-list-row--accent" bindtap="goHeart">
+      <view wx:if="{{hasHeartProfile}}" class="fl-list-row fl-list-row--accent" data-testid="profile-heart-list-row" bindtap="goHeart">
         <view class="fl-list-row__left">
           <fl-icon name="heart-filled" size="18" color="#F2C12E"></fl-icon>
           <view>

@@ -6,7 +6,14 @@ const myEvents = require('../../utils/myEvents.js');
 const tabbar = require('../../utils/tabbar.js');
 
 Page({
-  data: { user: data.USER, matchCount: 0, loggedIn: false, statsLoading: false },
+  data: {
+    user: data.USER,
+    matchCount: 0,
+    loggedIn: false,
+    statsLoading: false,
+    hasHeartProfile: false,
+    heartProfileChecked: false,
+  },
 
   onShow() { tabbar.sync(this); this.refresh(); },
 
@@ -19,12 +26,37 @@ Page({
     const prevUser = this.data.user || data.USER;
     user.upcoming = loggedIn ? (prevUser.upcoming || 0) : 0;
     user.past = loggedIn ? (prevUser.past || 0) : 0;
-    this.setData({ loggedIn, user, matchCount: 0, statsLoading: loggedIn });
+    const refreshSeq = (this._refreshSeq || 0) + 1;
+    this._refreshSeq = refreshSeq;
+    this.setData({
+      loggedIn,
+      user,
+      matchCount: 0,
+      statsLoading: loggedIn,
+      hasHeartProfile: false,
+      heartProfileChecked: !loggedIn,
+    });
     this.refreshEventStats(loggedIn);
     if (loggedIn) {
-      api.heartReceivedCount()
-        .then((s) => this.setData({ matchCount: (s && s.matchCount) || 0 }))
-        .catch(() => {});
+      api.myHeartProfile()
+        .then((profile) => {
+          if (this._refreshSeq !== refreshSeq) return null;
+          if (!profile) {
+            this.setData({ hasHeartProfile: false, heartProfileChecked: true, matchCount: 0 });
+            return null;
+          }
+          this.setData({ hasHeartProfile: true, heartProfileChecked: true });
+          return api.heartReceivedCount().catch(() => null);
+        })
+        .then((s) => {
+          if (!s || this._refreshSeq !== refreshSeq || !this.data.hasHeartProfile) return;
+          this.setData({ matchCount: s.matchCount || 0 });
+        })
+        .catch(() => {
+          if (this._refreshSeq === refreshSeq) {
+            this.setData({ hasHeartProfile: false, heartProfileChecked: true, matchCount: 0 });
+          }
+        });
     }
   },
 

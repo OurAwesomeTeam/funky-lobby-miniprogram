@@ -67,7 +67,7 @@ App({
     if (!cloud.available()) {
       this.globalData.cloudReady = false;
       this.ready = Promise.resolve(null);
-      return;
+      return this.ready;
     }
     this.ready = cloud
       .callFn('login', {})
@@ -87,6 +87,7 @@ App({
         this.globalData.cloudReady = false;
         return null;
       });
+    return this.ready;
   },
 
   loadFonts() {

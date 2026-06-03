@@ -34,6 +34,7 @@ async function main() {
     await runCase('收藏、报名与撤销', () => testFavoriteAndRegistration(miniProgram, envId));
     await runCase('详情页取消报名', () => testCancelRegistrationOnDetail(miniProgram, envId));
     await runCase('心动资料 CRUD', () => testHeartProfileCrud(miniProgram, envId));
+    await runCase('个人中心心动入口显隐', () => testProfileHeartLobbyVisibility(miniProgram, envId));
     await runCase('心动候选可见性', () => testHeartCandidateVisibility(miniProgram, envId));
     await runCase('喜欢、不喜欢与互相心动', () => testHeartActions(miniProgram, envId));
     await runCase('上滑打开我的心动', () => testHeartSwipeToMine(miniProgram, envId));
@@ -285,6 +286,32 @@ async function testHeartProfileCrud(miniProgram, envId) {
   await sleep(1200);
   data = await waitForMine(page, (d) => d.loading === false && d.hasProfile === false, '删除后的无心动资料状态');
   assert.strictEqual(data.hasProfile, false, '删除资料后仍显示个人资料');
+}
+
+async function testProfileHeartLobbyVisibility(miniProgram, envId) {
+  await resetData(miniProgram, envId);
+
+  let page = await relaunch(miniProgram, '/pages/profile/profile');
+  let data = await waitForData(
+    page,
+    (d) => d.loggedIn === true && d.heartProfileChecked === true && d.hasHeartProfile === false,
+    '个人中心无心动资料状态',
+  );
+  assert.strictEqual(data.hasHeartProfile, false, '重置后当前用户不应有心动资料');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-metric-group"]'), null, '无心动资料时不应显示顶部心动统计卡');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-list-row"]'), null, '无心动资料时账户列表不应显示心动入口');
+
+  await resetData(miniProgram, envId, { currentProfile: true, incomingLike: true });
+
+  page = await relaunch(miniProgram, '/pages/profile/profile');
+  data = await waitForData(
+    page,
+    (d) => d.loggedIn === true && d.heartProfileChecked === true && d.hasHeartProfile === true,
+    '个人中心有心动资料状态',
+  );
+  assert.strictEqual(data.hasHeartProfile, true, '有心动资料时页面状态没有标记出来');
+  assert(await page.$('[data-testid="profile-heart-metric-group"]'), '有心动资料时应显示顶部心动统计卡');
+  assert(await page.$('[data-testid="profile-heart-list-row"]'), '有心动资料时账户列表应显示心动入口');
 }
 
 async function readHeartDeckIds(miniProgram) {
