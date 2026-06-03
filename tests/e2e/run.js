@@ -32,6 +32,7 @@ async function main() {
   try {
     await runCase('活动 CRUD', () => testEventCrud(miniProgram, envId));
     await runCase('收藏、报名与撤销', () => testFavoriteAndRegistration(miniProgram, envId));
+    await runCase('详情页取消报名', () => testCancelRegistrationOnDetail(miniProgram, envId));
     await runCase('心动资料 CRUD', () => testHeartProfileCrud(miniProgram, envId));
     await runCase('心动候选可见性', () => testHeartCandidateVisibility(miniProgram, envId));
     await runCase('喜欢、不喜欢与互相心动', () => testHeartActions(miniProgram, envId));
@@ -194,6 +195,53 @@ async function testFavoriteAndRegistration(miniProgram, envId) {
   snap = await snapshot(miniProgram, envId);
   const event = snap.events.find((ev) => ev._id === EVENT_ID);
   assert.strictEqual(event.going, 2, '取消报名后 going 没有回退');
+}
+
+// Cancelling from the event detail page: a registered event shows a 取消报名
+// button that confirms via a modal and then lands on the 取消成功 page.
+async function testCancelRegistrationOnDetail(miniProgram, envId) {
+  await resetData(miniProgram, envId);
+
+  // Sign up for the seeded event so the detail page has something to cancel.
+  let page = await relaunch(miniProgram, `/pages/detail/detail?id=${EVENT_ID}`);
+  await waitForData(page, (d) => d.ev && d.ev.id === EVENT_ID, '详情页测试活动');
+  await tap(page, '[data-testid="detail-register-button"]');
+  await sleep(800);
+  let current = await miniProgram.currentPage();
+  await waitForData(current, (d) => d.ev && d.venue, '报名确认页');
+  assert(await current.$('[data-testid="register-confirm-button"]'), '报名确认按钮没有渲染');
+  await tap(current, '[data-testid="register-confirm-button"]');
+  current = await waitForRoute(miniProgram, '/pages/success/success', 15000);
+  await waitForData(current, (d) => d.ev && d.ev.id === EVENT_ID, '报名成功页');
+
+  // Re-open detail: it now offers 取消报名 instead of 立即报名.
+  page = await relaunch(miniProgram, `/pages/detail/detail?id=${EVENT_ID}`);
+  let data = await waitForData(page, (d) => d.ev && d.ev.registered === true, '详情页已报名状态');
+  assert.strictEqual(data.ev.registered, true, '详情页没有显示已报名');
+  assert(await page.$('[data-testid="detail-cancel-button"]'), '已报名详情页没有显示取消报名按钮');
+  let snap = await snapshot(miniProgram, envId);
+  assert(snap.registrations.some((r) => r.eventId === EVENT_ID && r.status === 'active'), '取消前数据库缺少 active 报名记录');
+
+  // 取消报名 → 确认弹窗（自动确认）→ 取消成功页。
+  await autoConfirmModals(miniProgram);
+  await tap(page, '[data-testid="detail-cancel-button"]');
+  current = await waitForRoute(miniProgram, '/pages/success/success', 15000);
+  data = await waitForData(current, (d) => d.ev && d.ev.id === EVENT_ID && d.cancelled === true, '取消成功页');
+  assert.strictEqual(data.cancelled, true, '取消报名没有进入取消成功页');
+  assert(await current.$('[data-testid="register-cancel-page"]'), '没有渲染取消成功页');
+  assert(await current.$('[data-testid="register-cancel-stamp"]'), '取消成功页缺少取消成功印章');
+
+  // 数据库：报名置为 cancelled，名额回退到种子值 going=2。
+  snap = await snapshot(miniProgram, envId);
+  assert(!snap.registrations.some((r) => r.eventId === EVENT_ID && r.status === 'active'), '取消后数据库仍有 active 报名记录');
+  const event = snap.events.find((ev) => ev._id === EVENT_ID);
+  assert.strictEqual(event.going, 2, '取消报名后 going 没有回退');
+
+  // 详情页恢复未报名态：重新显示立即报名按钮。
+  page = await relaunch(miniProgram, `/pages/detail/detail?id=${EVENT_ID}`);
+  data = await waitForData(page, (d) => d.ev && d.ev.registered === false, '取消后详情页未报名状态');
+  assert.strictEqual(data.ev.registered, false, '取消后详情页仍显示已报名');
+  assert(await page.$('[data-testid="detail-register-button"]'), '取消后详情页没有恢复立即报名按钮');
 }
 
 async function testHeartProfileCrud(miniProgram, envId) {
