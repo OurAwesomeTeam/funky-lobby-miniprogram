@@ -82,7 +82,9 @@ Page({
     if (!t) return;
     this._startY = t.clientY;
     this._baseY = this.data.sheetY;
+    this._startOpen = this.data.sheetOpen;
     this._dragged = false;
+    this._lastDy = 0;
     this.setData({ sheetDragging: true, sheetVisible: true });
   },
 
@@ -90,6 +92,7 @@ Page({
     const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
     if (!t) return;
     const dy = t.clientY - this._startY;
+    this._lastDy = dy;
     if (Math.abs(dy) > 6) this._dragged = true;
     let y = this._baseY + dy;
     if (y < 0) y = 0;
@@ -98,12 +101,21 @@ Page({
   },
 
   onSheetTouchEnd() {
-    // A tap (no real drag) toggles; a drag snaps by how far it travelled.
+    // A tap (no real drag) toggles; a drag snaps by swipe direction so a light
+    // upward flick on the handle is enough to open (no need to drag it sky-high).
     if (!this._dragged) {
       if (this.data.sheetOpen) this.closeSheet(); else this.openSheet();
       return;
     }
-    if (this.data.sheetY < this.data.sheetH * 0.6) this.openSheet(); else this.closeSheet();
+    const FLICK = 24; // px — a gentle swipe past this clearly shows intent
+    const dy = this._lastDy || 0;
+    if (this._startOpen) {
+      // Started open: keep open unless clearly dragged down.
+      if (dy > FLICK) this.closeSheet(); else this.openSheet();
+    } else {
+      // Started closed: a light upward swipe opens it.
+      if (dy < -FLICK) this.openSheet(); else this.closeSheet();
+    }
   },
 
   openSheet() {
