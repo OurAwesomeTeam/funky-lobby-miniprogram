@@ -306,6 +306,7 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
 .fl-metric-grid--three .fl-metric { padding: 12px 10px; }
 .fl-metric-grid--three .fl-metric__num { font-size: 28px; }
 .fl-metric-grid--three .fl-metric__label { font-size: 9px; letter-spacing: 0.18em; }
+.fl-metric-grid--three .fl-metric__label--long { letter-spacing: 0.08em; line-height: 1.2; }
 .fl-metric-grid--three .fl-metric__sub { font-size: 10px; }
 .fl-metric--heart { background: radial-gradient(120% 80% at 100% 0%, rgba(242,193,46,0.16), transparent 60%); border-color: var(--fl-screen-fg); }
 .fl-metric__chev { display: inline-block; color: var(--fl-screen-mute); margin-left: 1px; }

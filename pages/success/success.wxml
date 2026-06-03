@@ -18,8 +18,12 @@
   </view>
 
   <view class="fl-confirm__cta">
-    <view class="fl-cta" bindtap="goMy">
-      查看我的活动 · My Events <fl-icon name="arrow-right" size="13" color="#000000" stroke-width="1.8"></fl-icon>
+    <view class="fl-cta fl-cta--stacked" bindtap="goMy">
+      <view class="fl-cta__copy">
+        <text>报名和收藏的活动</text>
+        <text>Incoming Events</text>
+      </view>
+      <fl-icon name="arrow-right" size="13" color="#000000" stroke-width="1.8"></fl-icon>
     </view>
     <view class="fl-welcome__alt" bindtap="goDiscover">回到发现 · Back to Discover</view>
   </view>
@@ -38,8 +42,12 @@
   </view>
 
   <view class="fl-confirm__cta">
-    <view class="fl-cta" bindtap="goMy">
-      查看我的活动 · My Events <fl-icon name="arrow-right" size="13" color="#000000" stroke-width="1.8"></fl-icon>
+    <view class="fl-cta fl-cta--stacked" bindtap="goMy">
+      <view class="fl-cta__copy">
+        <text>报名和收藏的活动</text>
+        <text>Incoming Events</text>
+      </view>
+      <fl-icon name="arrow-right" size="13" color="#000000" stroke-width="1.8"></fl-icon>
     </view>
     <view class="fl-welcome__alt" bindtap="goDiscover">回到发现 · Back to Discover</view>
   </view>

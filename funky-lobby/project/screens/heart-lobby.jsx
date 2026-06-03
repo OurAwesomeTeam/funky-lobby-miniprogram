@@ -38,11 +38,13 @@ function FL_HeartLobbyScreen({ candidateIndex = 0 }) {
         } />
       
       <div className="screen-scroll fl-heart-scroll">
-        <div className="fl-heart-hero fl-heart-hero--mini">
+        <div className="fl-hero fl-heart-hero">
           <div className="fl-hero__eyebrow">
             <span className="dot" />
             <span>Heart Lobby · 心动的 Lobby</span>
           </div>
+          <h1 className="fl-heart-hero__title">心动的 Lobby</h1>
+          <p className="fl-hero__sub fl-heart-hero__sub">在Funky Lobby 遇见心动的TA</p>
         </div>
 
         {hasMatch &&

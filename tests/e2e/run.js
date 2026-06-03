@@ -156,10 +156,10 @@ async function testFavoriteAndRegistration(miniProgram, envId) {
   let snap = await snapshot(miniProgram, envId);
   assert(snap.currentUser.favorites.includes(EVENT_ID), 'favoriteList 没有包含测试活动');
 
-  // The favorited (and upcoming) event surfaces in the combined 我的活动 list.
+  // The favorited (and upcoming) event surfaces in the combined incoming events list.
   page = await relaunch(miniProgram, '/pages/my-events/my-events?view=upcoming');
-  data = await waitForData(page, (d) => (d.events || []).some((ev) => ev.id === EVENT_ID), '我的活动页（收藏）');
-  assert((data.events || []).some((ev) => ev.id === EVENT_ID), '我的活动页没有显示收藏活动');
+  data = await waitForData(page, (d) => (d.events || []).some((ev) => ev.id === EVENT_ID), '报名和收藏的活动页（收藏）');
+  assert((data.events || []).some((ev) => ev.id === EVENT_ID), '报名和收藏的活动页没有显示收藏活动');
 
   page = await relaunch(miniProgram, `/pages/detail/detail?id=${EVENT_ID}`);
   await waitForData(page, (d) => d.ev && d.ev.id === EVENT_ID && d.isFav === true, '详情页已收藏活动');
@@ -186,13 +186,13 @@ async function testFavoriteAndRegistration(miniProgram, envId) {
   assert(snap.registrations.some((r) => r.eventId === EVENT_ID && r.status === 'active'), '数据库没有 active 报名记录');
 
   page = await relaunch(miniProgram, '/pages/my-events/my-events?view=upcoming');
-  data = await waitForData(page, (d) => (d.events || []).some((ev) => ev.id === EVENT_ID), '我的活动页');
-  assert((data.events || []).some((ev) => ev.id === EVENT_ID), '我的活动页没有测试活动');
+  data = await waitForData(page, (d) => (d.events || []).some((ev) => ev.id === EVENT_ID), '报名和收藏的活动页');
+  assert((data.events || []).some((ev) => ev.id === EVENT_ID), '报名和收藏的活动页没有测试活动');
   await autoConfirmModals(miniProgram);
   await tap(page, '[data-testid="my-event-cancel"]');
   await sleep(1200);
-  data = await waitForData(page, (d) => !(d.events || []).some((ev) => ev.id === EVENT_ID), '取消报名后的我的活动页');
-  assert(!(data.events || []).some((ev) => ev.id === EVENT_ID), '取消报名后我的活动页仍有测试活动');
+  data = await waitForData(page, (d) => !(d.events || []).some((ev) => ev.id === EVENT_ID), '取消报名后的报名和收藏的活动页');
+  assert(!(data.events || []).some((ev) => ev.id === EVENT_ID), '取消报名后报名和收藏的活动页仍有测试活动');
   snap = await snapshot(miniProgram, envId);
   const event = snap.events.find((ev) => ev._id === EVENT_ID);
   assert.strictEqual(event.going, 2, '取消报名后 going 没有回退');

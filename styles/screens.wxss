@@ -26,9 +26,16 @@
 .fl-confirm__sub { font-family: var(--fl-font-zh-body); font-size: 13px; line-height: 1.6; color: var(--fl-screen-soft); margin: 0; }
 .fl-confirm__cta { width: 100%; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
 .fl-confirm__cta .fl-cta { width: 100%; height: 54px; font-size: 14px; letter-spacing: 0.22em; }
+.fl-confirm__cta .fl-cta--stacked { height: 58px; gap: 10px; letter-spacing: 0.08em; }
+.fl-cta__copy { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1.1; }
+.fl-cta__copy text:first-child { font-family: var(--fl-font-zh-body); font-size: 13px; }
+.fl-cta__copy text:last-child { font-size: 10px; text-transform: uppercase; }
 
 /* heart meter */
+.fl-heart-hero { padding-bottom: 14px; }
 .fl-heart-hero--mini { padding: 14px var(--fl-pad-x) 4px; }
+.fl-heart-hero__title { display: block; font-family: var(--fl-font-zh); font-size: 32px; line-height: 1.1; color: var(--fl-screen-fg); letter-spacing: 0.04em; margin: 0 0 6px; }
+.fl-heart-hero__sub { display: block; color: var(--fl-screen-soft); letter-spacing: 0.04em; }
 .fl-heart-meter { margin: 8px var(--fl-pad-x) 14px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; border-radius: 999px; border: 1px solid var(--fl-screen-rule); background: transparent; color: var(--fl-screen-fg); }
 .fl-heart-meter--match { background: var(--fl-yellow); border-color: var(--fl-yellow); color: #1a1614; }
 .fl-heart-meter__text { flex: 1; min-width: 0; font-family: var(--fl-font-zh-body); font-size: 12px; color: var(--fl-screen-soft); }

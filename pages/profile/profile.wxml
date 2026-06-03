@@ -24,8 +24,8 @@
     <view class="fl-metric-grid fl-metric-grid--three">
       <view class="fl-metric" data-testid="profile-my-events" bindtap="goMyEvents">
         <text class="fl-metric__num">{{statsLoading && !user.upcoming ? '…' : user.upcoming}}</text>
-        <text class="fl-metric__label">My Events</text>
-        <text class="fl-metric__sub">我的活动</text>
+        <text class="fl-metric__label fl-metric__label--long">Incoming Events</text>
+        <text class="fl-metric__sub">报名和收藏的活动</text>
       </view>
       <view class="fl-metric" data-testid="profile-past-events" bindtap="goPastEvents">
         <text class="fl-metric__num">{{statsLoading && !user.past ? '…' : user.past}}</text>
@@ -63,8 +63,8 @@
         <view class="fl-list-row__left">
           <fl-icon name="calendar" size="18" color="#F2C12E"></fl-icon>
           <view>
-            <view>我的活动</view>
-            <view class="fl-list-row__cap">My Events</view>
+            <view>报名和收藏的活动</view>
+            <view class="fl-list-row__cap">Incoming Events</view>
           </view>
         </view>
         <fl-icon name="chev" size="14" color="rgba(242,193,46,0.42)"></fl-icon>

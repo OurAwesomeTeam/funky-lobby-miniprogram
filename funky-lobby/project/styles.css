@@ -1999,10 +1999,24 @@ body {
 
 .fl-heart-scroll { padding-bottom: 8px; }
 .fl-heart-hero {
-  padding: 20px var(--fl-pad-x) 6px;
+  padding: 22px var(--fl-pad-x) 14px;
 }
 .fl-heart-hero--mini {
   padding: 14px var(--fl-pad-x) 4px;
+}
+.fl-heart-hero__title {
+  display: block;
+  font-family: var(--fl-font-zh);
+  font-size: 32px;
+  line-height: 1.1;
+  color: var(--fl-screen-fg);
+  letter-spacing: 0.04em;
+  margin: 0 0 6px;
+}
+.fl-heart-hero__sub {
+  display: block;
+  color: var(--fl-screen-soft);
+  letter-spacing: 0.04em;
 }
 .fl-heart-hero__display {
   font-family: var(--fl-font-display);
@@ -3478,6 +3492,26 @@ body {
   height: 54px;
   font-size: 14px;
   letter-spacing: 0.22em;
+}
+.fl-confirm__cta .fl-cta--stacked {
+  height: 58px;
+  gap: 10px;
+  letter-spacing: 0.08em;
+}
+.fl-cta__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.1;
+}
+.fl-cta__copy span:first-child {
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+}
+.fl-cta__copy span:last-child {
+  font-size: 10px;
+  text-transform: uppercase;
 }
 
 

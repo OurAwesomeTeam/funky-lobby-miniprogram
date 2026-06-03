@@ -162,7 +162,7 @@ function App() {
           <RegisterSuccessScreen event={window.FL_EVENTS[3]} />
         </PhoneSlot>
 
-        <PhoneSlot num="04" title="My Events" zh="我的活动" dark={dark}>
+        <PhoneSlot num="04" title="Incoming Events" zh="报名和收藏的活动" dark={dark}>
           <FL_MyEventsScreen coverDate="bar" />
         </PhoneSlot>
       </div>

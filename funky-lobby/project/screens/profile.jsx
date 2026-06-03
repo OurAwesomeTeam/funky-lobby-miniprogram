@@ -85,13 +85,13 @@ function FL_ProfileScreen() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <Icon.Calendar width="18" height="18" />
               <div>
-                <div>我的活动</div>
+                <div>报名和收藏的活动</div>
                 <div style={{
                   fontFamily: 'var(--fl-font-body)',
                   fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase',
                   color: 'var(--fl-screen-mute)',
                   marginTop: 2,
-                }}>My Events</div>
+                }}>Incoming Events</div>
               </div>
             </div>
             <span className="fl-list-row__chev"><Icon.Chev width="14" height="14" /></span>
