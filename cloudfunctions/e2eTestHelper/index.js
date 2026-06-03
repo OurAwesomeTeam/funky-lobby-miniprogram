@@ -14,6 +14,9 @@ const PROD_ENV = 'funky-lobby-release-env-d3a9637e';
 const E2E_CLOUD_ENV = 'cloud1-d5gbek9nyfa557917';
 const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'likes', 'settings'];
 const EVENT_ID = 'e2e-main-event';
+const PAST_REGISTERED_ONLY = 'e2e-past-registered';
+const PAST_FAVORITE_ONLY = 'e2e-past-favorite';
+const PAST_BOTH = 'e2e-past-both';
 const PASS_TARGET = 'e2e-heart-pass';
 const LIKE_TARGET = 'e2e-heart-like';
 const MUTUAL_TARGET = 'e2e-heart-mutual';
@@ -121,6 +124,35 @@ function eventDoc() {
   };
 }
 
+function pastEventDoc(id, title, date, room) {
+  return {
+    _id: id,
+    room,
+    title,
+    subtitle: '自动化测试过往活动',
+    blurb: '这是一场端到端测试用的已结束活动。',
+    date,
+    weekday: '周五',
+    shortDate: date.slice(5).replace('-', '月') + '日',
+    startTime: '19:00',
+    endTime: '21:00',
+    category: '测试',
+    tags: ['测试', '过往'],
+    cover: '/images/event_cover_white.png',
+    capacity: 12,
+    going: 1,
+    price: 'FREE',
+    priceMode: 'free',
+    priceAmount: '0',
+    schedule: [
+      { time: '19:00', title: '签到', place: 'Lobby' },
+    ],
+    status: 'completed',
+    createdAt: db.serverDate(),
+    updatedAt: db.serverDate(),
+  };
+}
+
 function heartProfile(id, openid, name, extra) {
   return Object.assign({
     _id: id,
@@ -187,6 +219,11 @@ async function reset(event) {
 
   await addDoc('settings', venue());
   await addDoc('events', eventDoc());
+  if (event.pastEvents) {
+    await addDoc('events', pastEventDoc(PAST_REGISTERED_ONLY, 'E2E Past Registered', '2026-05-03', 'P001'));
+    await addDoc('events', pastEventDoc(PAST_FAVORITE_ONLY, 'E2E Past Favorite', '2026-05-10', 'P002'));
+    await addDoc('events', pastEventDoc(PAST_BOTH, 'E2E Past Both', '2026-05-17', 'P003'));
+  }
   await setDoc('users', OPENID, {
     _id: OPENID,
     role: event.userRole || 'admin',
@@ -194,10 +231,14 @@ async function reset(event) {
     nickName: 'E2E Admin',
     avatar: null,
     initial: 'E',
-    favorites: [],
+    favorites: event.pastEvents ? [PAST_FAVORITE_ONLY, PAST_BOTH] : [],
     createdAt: db.serverDate(),
     updatedAt: db.serverDate(),
   });
+  if (event.pastEvents) {
+    await seedRegistration(OPENID, PAST_REGISTERED_ONLY);
+    await seedRegistration(OPENID, PAST_BOTH);
+  }
 
   const profiles = [
     heartProfile(PASS_TARGET, 'e2e-openid-pass', 'E2E Pass Target'),
@@ -225,6 +266,17 @@ async function reset(event) {
   }
 
   return ok({ admin: OPENID, created, removed, eventId: EVENT_ID });
+}
+
+async function seedRegistration(openid, eventId) {
+  await addDoc('registrations', {
+    _openid: openid,
+    eventId,
+    status: 'active',
+    userSnapshot: { nickName: 'E2E Admin', initial: 'E' },
+    formData: {},
+    createdAt: db.serverDate(),
+  });
 }
 
 async function seedIncomingLike(openid) {

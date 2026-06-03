@@ -4,6 +4,11 @@ const E2E_CLOUD_ENV = 'cloud1-d5gbek9nyfa557917';
 const EVENT_ID = 'e2e-main-event';
 const EVENT_TITLE = 'E2E Open Night';
 const UPDATED_EVENT_TITLE = 'E2E Open Night Updated';
+const PAST_EVENTS = {
+  registeredOnly: 'e2e-past-registered',
+  favoriteOnly: 'e2e-past-favorite',
+  registeredAndFavorite: 'e2e-past-both',
+};
 
 const HEART = {
   currentName: 'E2E Daisy',
@@ -38,6 +43,7 @@ module.exports = {
   EVENT_ID,
   EVENT_TITLE,
   UPDATED_EVENT_TITLE,
+  PAST_EVENTS,
   HEART,
   CURRENT_PROFILE,
 };

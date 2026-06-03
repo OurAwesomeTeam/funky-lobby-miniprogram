@@ -4,5 +4,6 @@
 .fl-avatar { overflow: hidden; }
 .fl-avatar__img { width: 100%; height: 100%; display: block; }
 .fl-profile-login-btn { display: inline-flex; align-items: center; margin-top: 8px; padding: 7px 16px; border-radius: 999px; background: var(--fl-yellow, #F2C12E); color: #000; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; }
+.fl-profile-metric-groups.fl-profile-metric-groups--events-only { grid-template-columns: 1fr; }
 .fl-profile-foot { padding: 8px var(--fl-pad-x) 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .fl-signout { margin-top: 8px; background: transparent; border: 1px solid var(--fl-screen-rule); color: var(--fl-screen-soft); font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; padding: 8px 14px; border-radius: 999px; }

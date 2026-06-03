@@ -7,12 +7,19 @@ const store = require('../../utils/store.js');
 const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他', private: '暂不公开' };
 const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元/其他' };
 function mark(g) { return g === 'male' ? '♂' : (g === 'female' ? '♀' : '⚥'); }
+function normalizeTab(tab) { return tab === 'results' ? 'results' : 'profile'; }
 
 Component({
   options: { styleIsolation: 'apply-shared' },
   properties: {
     // Initial tab to open on first render.
-    initTab: { type: String, value: 'profile' },
+    initTab: {
+      type: String,
+      value: 'profile',
+      observer(value) {
+        this.setData({ tab: normalizeTab(value) });
+      },
+    },
     // When true (the standalone page) the panel loads on attach and on every
     // page show. When false (the Lobby sheet) the host triggers reload() lazily.
     auto: { type: Boolean, value: true },
@@ -26,7 +33,7 @@ Component({
 
   lifetimes: {
     attached() {
-      this.setData({ tab: this.data.initTab === 'results' ? 'results' : 'profile' });
+      this.setData({ tab: normalizeTab(this.data.initTab) });
     },
   },
 

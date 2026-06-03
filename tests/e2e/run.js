@@ -6,6 +6,7 @@ const {
   waitForRoute,
   tap,
   triggerTap,
+  textOf,
   classOf,
   dataOf,
   waitForData,
@@ -21,6 +22,7 @@ const {
   EVENT_ID,
   EVENT_TITLE,
   UPDATED_EVENT_TITLE,
+  PAST_EVENTS,
   HEART,
   CURRENT_PROFILE,
 } = require('./fixtures');
@@ -32,6 +34,8 @@ async function main() {
   try {
     await runCase('活动 CRUD', () => testEventCrud(miniProgram, envId));
     await runCase('收藏、报名与撤销', () => testFavoriteAndRegistration(miniProgram, envId));
+    await runCase('个人中心统计区', () => testProfileMetricRenderingAndNavigation(miniProgram, envId));
+    await runCase('过往活动页', () => testPastEventsPage(miniProgram, envId));
     await runCase('详情页取消报名', () => testCancelRegistrationOnDetail(miniProgram, envId));
     await runCase('心动资料 CRUD', () => testHeartProfileCrud(miniProgram, envId));
     await runCase('个人中心心动入口显隐', () => testProfileHeartLobbyVisibility(miniProgram, envId));
@@ -45,6 +49,15 @@ async function main() {
   } finally {
     await miniProgram.close();
   }
+}
+
+async function eventIdsOnPage(page) {
+  const rows = await page.$$('[data-testid="my-event-row"]');
+  const ids = [];
+  for (const row of rows) {
+    ids.push(await row.attribute('data-event-id'));
+  }
+  return ids;
 }
 
 async function runCase(name, fn) {
@@ -199,6 +212,82 @@ async function testFavoriteAndRegistration(miniProgram, envId) {
   assert.strictEqual(event.going, 2, '取消报名后 going 没有回退');
 }
 
+async function testProfileMetricRenderingAndNavigation(miniProgram, envId) {
+  await resetData(miniProgram, envId, { currentProfile: true, pastEvents: true });
+
+  let page = await relaunch(miniProgram, '/pages/profile/profile');
+  let data = await waitForData(
+    page,
+    (d) => d.loggedIn === true && d.statsLoading === false && d.heartProfileChecked === true && d.hasHeartProfile === true,
+    '个人中心统计区加载',
+  );
+  assert.strictEqual(data.user.upcoming, 0, '个人中心即将到来数量应为 0');
+  assert.strictEqual(data.user.past, 3, '个人中心过往活动数量应为 3');
+  assert.strictEqual(typeof data.matchCount, 'number', '个人中心互相心动数量应为数字');
+
+  const incomingLabel = await textOf(page, '[data-testid="profile-my-events"] .fl-metric__label');
+  assert.strictEqual(incomingLabel.trim().toLowerCase(), 'incoming', '即将到来卡片缺少 Incoming 文案');
+  const incomingSub = await textOf(page, '[data-testid="profile-my-events"] .fl-metric__sub');
+  assert.strictEqual(incomingSub.trim(), '即将到来', '即将到来卡片缺少中文文案');
+  const pastLabel = await textOf(page, '[data-testid="profile-past-events"] .fl-metric__label');
+  assert.strictEqual(pastLabel.trim().toLowerCase(), 'past', '过往活动卡片缺少 Past 文案');
+  const pastSub = await textOf(page, '[data-testid="profile-past-events"] .fl-metric__sub');
+  assert.strictEqual(pastSub.trim(), '过往活动', '过往活动卡片缺少中文文案');
+  const heartTitle = await textOf(page, '[data-testid="profile-heart-metric-group"] .fl-profile-metric-group__title');
+  assert.strictEqual(heartTitle.trim().toLowerCase(), '心动的 lobby', '心动统计分组缺少标题');
+  const heartLabel = await textOf(page, '[data-testid="profile-heart-metric"] .fl-metric__label');
+  assert(heartLabel.toLowerCase().includes('mutual'), '互相心动卡片缺少 Mutual 文案');
+  const heartSub = await textOf(page, '[data-testid="profile-heart-metric"] .fl-metric__sub');
+  assert.strictEqual(heartSub.trim(), '互相心动', '互相心动卡片缺少中文文案');
+
+  await tap(page, '[data-testid="profile-my-events"]');
+  page = await waitForRoute(miniProgram, '/pages/my-events/my-events');
+  data = await waitForData(page, (d) => d.view === 'upcoming' && d.loading === false, '点击即将到来后进入页面');
+  assert.strictEqual(data.view, 'upcoming', '点击即将到来没有进入 upcoming 视图');
+
+  page = await relaunch(miniProgram, '/pages/profile/profile');
+  await waitForData(page, (d) => d.loggedIn === true && d.statsLoading === false && d.heartProfileChecked === true, '个人中心重新加载');
+  await tap(page, '[data-testid="profile-past-events"]');
+  page = await waitForRoute(miniProgram, '/pages/my-events/my-events');
+  data = await waitForData(page, (d) => d.view === 'past' && d.loading === false, '点击过往活动后进入页面');
+  assert.strictEqual(data.view, 'past', '点击过往活动没有进入 past 视图');
+
+  page = await relaunch(miniProgram, '/pages/profile/profile');
+  await waitForData(page, (d) => d.loggedIn === true && d.hasHeartProfile === true && d.heartProfileChecked === true, '个人中心心动入口加载');
+  await tap(page, '[data-testid="profile-heart-metric"]');
+  page = await waitForRoute(miniProgram, '/pages/my-heart/my-heart');
+  data = await waitForMine(page, (d) => d.loading === false && d.tab === 'results', '点击互相心动后进入结果页');
+  assert.strictEqual(data.tab, 'results', '点击互相心动没有进入 results tab');
+}
+
+async function testPastEventsPage(miniProgram, envId) {
+  await resetData(miniProgram, envId, { pastEvents: true });
+
+  const page = await relaunch(miniProgram, '/pages/my-events/my-events?view=past');
+  const data = await waitForData(page, (d) => d.view === 'past' && d.loading === false && (d.events || []).length === 3, '过往活动页加载');
+  const ids = (data.events || []).map((ev) => ev.id);
+  assert(ids.includes(PAST_EVENTS.registeredOnly), '过往活动页缺少已报名的 completed 活动');
+  assert(ids.includes(PAST_EVENTS.favoriteOnly), '过往活动页缺少已收藏未报名的 completed 活动');
+  assert(ids.includes(PAST_EVENTS.registeredAndFavorite), '过往活动页缺少已收藏且已报名的 completed 活动');
+  assert(!ids.includes(EVENT_ID), '过往活动页不应显示未结束的主测试活动');
+
+  const registeredOnly = data.events.find((ev) => ev.id === PAST_EVENTS.registeredOnly);
+  const favoriteOnly = data.events.find((ev) => ev.id === PAST_EVENTS.favoriteOnly);
+  const both = data.events.find((ev) => ev.id === PAST_EVENTS.registeredAndFavorite);
+  assert.strictEqual(registeredOnly.registered, true, '已报名 completed 活动没有 registered 标记');
+  assert.strictEqual(registeredOnly.isFav, false, '仅已报名 completed 活动不应有 isFav 标记');
+  assert.strictEqual(favoriteOnly.registered, false, '仅收藏 completed 活动不应有 registered 标记');
+  assert.strictEqual(favoriteOnly.isFav, true, '仅收藏 completed 活动没有 isFav 标记');
+  assert.strictEqual(both.registered, true, '已收藏且已报名 completed 活动没有 registered 标记');
+  assert.strictEqual(both.isFav, true, '已收藏且已报名 completed 活动没有 isFav 标记');
+
+  const rowIds = await eventIdsOnPage(page);
+  assert(rowIds.includes(PAST_EVENTS.registeredOnly), '过往活动页未渲染已报名 completed 活动卡片');
+  assert(rowIds.includes(PAST_EVENTS.favoriteOnly), '过往活动页未渲染仅收藏 completed 活动卡片');
+  assert(rowIds.includes(PAST_EVENTS.registeredAndFavorite), '过往活动页未渲染收藏且报名 completed 活动卡片');
+  assert.strictEqual(await page.$('[data-testid="my-event-cancel"]'), null, '过往活动页不应显示取消报名按钮');
+}
+
 // Cancelling from the event detail page: a registered event shows a 取消报名
 // button that confirms via a modal and then lands on the 取消成功 page.
 async function testCancelRegistrationOnDetail(miniProgram, envId) {
@@ -311,6 +400,7 @@ async function testProfileHeartLobbyVisibility(miniProgram, envId) {
   );
   assert.strictEqual(data.hasHeartProfile, true, '有心动资料时页面状态没有标记出来');
   assert(await page.$('[data-testid="profile-heart-metric-group"]'), '有心动资料时应显示顶部心动统计卡');
+  assert(await page.$('[data-testid="profile-heart-metric"]'), '有心动资料时应显示互相心动卡片');
   assert(await page.$('[data-testid="profile-heart-list-row"]'), '有心动资料时账户列表应显示心动入口');
 }
 

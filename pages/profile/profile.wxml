@@ -21,7 +21,7 @@
       </view>
     </view>
 
-    <view class="fl-profile-metric-groups">
+    <view class="fl-profile-metric-groups {{hasHeartProfile ? '' : 'fl-profile-metric-groups--events-only'}}">
       <view class="fl-profile-metric-group fl-profile-metric-group--events">
         <view class="fl-profile-metric-group__title">EVENTS · 活动</view>
         <view class="fl-profile-metric-group__body fl-profile-metric-group__body--events">
@@ -41,7 +41,7 @@
       <view wx:if="{{hasHeartProfile}}" class="fl-profile-metric-group fl-profile-metric-group--heart" data-testid="profile-heart-metric-group">
         <view class="fl-profile-metric-group__title">心动的 Lobby</view>
         <view class="fl-profile-metric-group__body">
-          <view class="fl-metric fl-metric--heart" bindtap="goHeart">
+          <view class="fl-metric fl-metric--heart" data-testid="profile-heart-metric" bindtap="goHeart">
             <text class="fl-metric__num">{{matchCount}}</text>
             <text class="fl-metric__label">Mutual ♥</text>
             <text class="fl-metric__sub">互相心动</text>
