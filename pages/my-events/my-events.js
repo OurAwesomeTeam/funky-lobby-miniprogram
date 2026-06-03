@@ -1,24 +1,25 @@
 const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
+const myEvents = require('../../utils/myEvents.js');
 
 const COPY = {
-  registered: {
+  upcoming: {
     caption: 'My Events',
     title: '我的活动',
-    eyebrow: 'My Events · 已报名',
+    eyebrow: 'My Events · 即将到来',
     display: 'MY EVENTS',
     countSuffix: '个活动等你',
-    emptyTitle: '还没报名',
-    emptyText: '去发现页挑一个感兴趣的活动。',
+    emptyTitle: '还没有活动',
+    emptyText: '去发现页报名或收藏一个即将到来的活动。',
   },
-  favorites: {
-    caption: 'Favorites',
-    title: '关注活动',
-    eyebrow: 'Favorites · 已关注',
-    display: 'FAVORITES',
-    countSuffix: '个关注活动',
-    emptyTitle: '还没关注活动',
-    emptyText: '在发现页点亮书签后会出现在这里。',
+  past: {
+    caption: 'Past Events',
+    title: '过往活动',
+    eyebrow: 'Past Events · 已结束',
+    display: 'PAST EVENTS',
+    countSuffix: '个过往活动',
+    emptyTitle: '还没有过往活动',
+    emptyText: '报名或收藏过的活动结束后会出现在这里。',
   },
 };
 
@@ -27,14 +28,14 @@ Page({
     events: [],
     venue: null,
     loading: true,
-    mode: 'registered',
-    isRegisteredMode: true,
-    copy: COPY.registered,
+    view: 'upcoming',
+    isPastView: false,
+    copy: COPY.upcoming,
   },
 
   onLoad(options) {
-    const mode = options && options.type === 'favorites' ? 'favorites' : 'registered';
-    this.setData({ mode, isRegisteredMode: mode === 'registered', copy: COPY[mode] });
+    const view = options && options.view === 'past' ? 'past' : 'upcoming';
+    this.setData({ view, isPastView: view === 'past', copy: COPY[view] });
   },
 
   onShow() { this.load(); },
@@ -45,42 +46,24 @@ Page({
       this.setData({ events: [], loading: false });
       return Promise.resolve();
     }
-    const req = this.data.mode === 'favorites'
-      ? this.loadFavoriteEvents()
-      : Promise.all([api.listMyEvents(), api.getVenueSettings()])
-        .then(([events, venue]) => ({ events: events || [], venue }));
-
-    return req
-      .then(({ events, venue }) => this.setData({ events, venue, loading: false }))
+    return Promise.all([myEvents.loadMine(), api.getVenueSettings().catch(() => null)])
+      .then(([all, venue]) => {
+        const split = myEvents.split(all);
+        const events = this.data.view === 'past' ? split.past : split.upcoming;
+        this.setData({ events, venue, loading: false });
+      })
       .catch(() => this.setData({ loading: false }));
-  },
-
-  loadFavoriteEvents() {
-    return Promise.all([
-      api.listEvents({ status: 'published' }),
-      api.listFavorites(),
-      api.listMyEvents().catch(() => []),
-      api.getVenueSettings(),
-    ]).then(([events, favs, regs, venue]) => {
-      const favIds = favs || [];
-      const regIds = (regs || []).map((e) => e.id);
-      const favoriteEvents = (events || [])
-        .filter((e) => favIds.indexOf(e.id) !== -1)
-        .map((e) => Object.assign({}, e, {
-          isFav: true,
-          registered: regIds.indexOf(e.id) !== -1,
-        }));
-      return { events: favoriteEvents, venue };
-    });
   },
 
   goDiscover() { wx.reLaunch({ url: '/pages/discover/discover' }); },
 
+  // A row drops out of the list when it is un-favorited and not also registered.
   onFavoriteChange(e) {
-    if (this.data.mode !== 'favorites') return;
     const detail = e.detail || {};
     if (detail.isFav) return;
-    this.setData({ events: this.data.events.filter((ev) => ev.id !== detail.id) });
+    this.setData({
+      events: this.data.events.filter((ev) => ev.id !== detail.id || ev.registered),
+    });
   },
 
   cancel(e) {

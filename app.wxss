@@ -192,6 +192,10 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
   display: inline-flex; align-items: center; gap: 6px;
   font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-yellow);
 }
+.fl-event-ended {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute);
+}
 
 /* Stamp */
 .fl-stamp {

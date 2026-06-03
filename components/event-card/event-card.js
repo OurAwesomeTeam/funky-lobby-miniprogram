@@ -6,6 +6,7 @@ Component({
     event: { type: Object, value: {} },
     venue: { type: Object, value: null },
     showCheckedIn: { type: Boolean, value: false },
+    past: { type: Boolean, value: false },
   },
   data: { dateLabel: '', timeLabel: '', isFav: false, registered: false },
   observers: {

@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "test:unit": "node tests/unit/myEvents.test.js",
     "test:e2e": "node tests/e2e/run.js"
   },
   "devDependencies": {

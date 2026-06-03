@@ -4,8 +4,8 @@ const USER = {
   nickName: '',
   initial: '·',
   avatar: null,
-  registered: 0,
-  favorites: 0,
+  upcoming: 0,
+  past: 0,
 };
 
 const HEART_GENDERS = [
