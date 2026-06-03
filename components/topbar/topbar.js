@@ -7,11 +7,15 @@ Component({
     back: { type: Boolean, value: false },
     logo: { type: Boolean, value: false },
   },
-  data: { statusBarHeight: 20 },
+  data: { statusBarHeight: 20, menuRightInset: 22 },
   lifetimes: {
     attached() {
       const app = getApp();
-      this.setData({ statusBarHeight: (app && app.globalData.statusBarHeight) || 20 });
+      const globalData = (app && app.globalData) || {};
+      this.setData({
+        statusBarHeight: globalData.statusBarHeight || 20,
+        menuRightInset: globalData.menuRightInset || 22,
+      });
     },
   },
   methods: {

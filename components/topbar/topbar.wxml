@@ -1,5 +1,5 @@
 <view class="fl-statusbar" style="height:{{statusBarHeight}}px;"></view>
-<view class="fl-topbar">
+<view class="fl-topbar" style="padding-right:{{menuRightInset}}px;">
   <block wx:if="{{back}}">
     <view class="fl-back-pill" bindtap="onBack">
       <fl-icon name="back" size="11" color="#F2C12E"></fl-icon>

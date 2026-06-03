@@ -36,6 +36,7 @@ async function main() {
     await runCase('心动候选可见性', () => testHeartCandidateVisibility(miniProgram, envId));
     await runCase('喜欢、不喜欢与互相心动', () => testHeartActions(miniProgram, envId));
     await runCase('上滑打开我的心动', () => testHeartSwipeToMine(miniProgram, envId));
+    await runCase('UI 不被系统区域遮挡', () => testSystemChromeSafeDisplay(miniProgram, envId));
   } catch (e) {
     console.error(await dumpState(miniProgram));
     throw e;
@@ -346,6 +347,210 @@ async function testHeartSwipeToMine(miniProgram, envId) {
   await grab.touchend({});
   const closed = await waitForData(page, (d) => d.sheetOpen === false, '下滑后我的心动面板未收起');
   assert.strictEqual(closed.sheetOpen, false, '下滑没有收起我的心动面板');
+}
+
+async function testSystemChromeSafeDisplay(miniProgram, envId) {
+  await resetData(miniProgram, envId, { currentProfile: true, userRole: 'admin' });
+  const display = await installNotchedDisplayProfile(miniProgram);
+  const pages = [
+    {
+      name: '发现页',
+      route: '/pages/discover/discover',
+      ready: (page) => waitForData(page, (d) => d.loading === false || d.venue || d.error, '发现页加载'),
+    },
+    {
+      name: '详情页',
+      route: `/pages/detail/detail?id=${EVENT_ID}`,
+      ready: (page) => waitForData(page, (d) => d.ev && d.venue, '详情页加载'),
+    },
+    {
+      name: '报名页',
+      route: `/pages/register/register?id=${EVENT_ID}`,
+      ready: (page) => waitForData(page, (d) => d.ev && d.venue, '报名页加载'),
+    },
+    {
+      name: '心动页',
+      route: '/pages/heart/heart',
+      ready: (page) => waitForData(page, (d) => d.loading === false, '心动页加载'),
+    },
+    {
+      name: '我的心动页',
+      route: '/pages/my-heart/my-heart',
+      ready: (page) => waitForMine(page, (d) => d.loading === false, '我的心动页加载'),
+    },
+    {
+      name: '管理页',
+      route: '/pages/admin/admin',
+      ready: (page) => waitForData(page, (d) => d.venue || (d.events || []).length > 0, '管理页加载'),
+    },
+  ];
+
+  for (const spec of pages) {
+    const page = await relaunch(miniProgram, spec.route);
+    await spec.ready(page);
+    await assertPageAvoidsSystemChrome(page, display, spec.name);
+  }
+}
+
+async function installNotchedDisplayProfile(miniProgram) {
+  const system = await miniProgram.systemInfo();
+  const width = system.windowWidth || system.screenWidth || 390;
+  const height = system.windowHeight || system.screenHeight || 844;
+  const statusBarHeight = Math.max(44, system.statusBarHeight || 0);
+  const capsuleWidth = Math.min(96, Math.max(88, Math.round(width * 0.24)));
+  const menuButtonRect = {
+    left: width - capsuleWidth - 8,
+    right: width - 8,
+    top: statusBarHeight + 3,
+    bottom: statusBarHeight + 35,
+    width: capsuleWidth,
+    height: 32,
+  };
+  const safeAreaBottomInset = system.safeArea && system.screenHeight
+    ? Math.max(0, system.screenHeight - system.safeArea.bottom)
+    : 0;
+  const profile = {
+    windowWidth: width,
+    windowHeight: height,
+    statusBarHeight,
+    menuButtonRect,
+    menuRightInset: Math.max(22, width - menuButtonRect.left + 8),
+    safeAreaBottomInset,
+  };
+
+  await miniProgram.evaluate((metrics) => {
+    const app = getApp();
+    if (!app || !app.globalData) return false;
+    Object.assign(app.globalData, {
+      statusBarHeight: metrics.statusBarHeight,
+      menuButtonRect: metrics.menuButtonRect,
+      menuRightInset: metrics.menuRightInset,
+      safeAreaBottomInset: metrics.safeAreaBottomInset,
+    });
+    return true;
+  }, profile);
+
+  return profile;
+}
+
+async function assertPageAvoidsSystemChrome(page, display, pageName) {
+  const viewport = {
+    width: display.windowWidth,
+    height: display.windowHeight,
+  };
+  const topZones = [
+    {
+      name: '状态栏/灵动岛',
+      rect: { left: 0, top: 0, right: viewport.width, bottom: display.statusBarHeight },
+    },
+    {
+      name: '微信右上角胶囊',
+      rect: expandRect(display.menuButtonRect, 4),
+    },
+  ];
+  const topRects = await collectVisibleRects(page, [
+    '[data-testid]',
+    '.fl-topbar__logo',
+    '.fl-topbar__icon-btn',
+    '.fl-topbar__plaque',
+    '.fl-back-pill',
+  ], viewport, ['heart-mine-sheet']);
+
+  for (const item of topRects) {
+    for (const zone of topZones) {
+      assert(
+        !rectsOverlap(item.rect, zone.rect),
+        `${pageName} 的 ${item.label} 被${zone.name}遮挡：${JSON.stringify(item.rect)} vs ${JSON.stringify(zone.rect)}`,
+      );
+    }
+  }
+
+  if (display.safeAreaBottomInset > 0) {
+    const bottomZone = {
+      left: 0,
+      top: viewport.height - display.safeAreaBottomInset,
+      right: viewport.width,
+      bottom: viewport.height,
+    };
+    const bottomRects = await collectVisibleRects(page, [
+      '.fl-tabbar__item',
+      '.fl-cta-bar .fl-cta',
+      '.fl-cta-bar__registered',
+      '.fl-mine-handle',
+    ], viewport, []);
+    for (const item of bottomRects) {
+      assert(
+        !rectsOverlap(item.rect, bottomZone),
+        `${pageName} 的 ${item.label} 被底部安全区遮挡：${JSON.stringify(item.rect)} vs ${JSON.stringify(bottomZone)}`,
+      );
+    }
+  }
+}
+
+async function collectVisibleRects(page, selectors, viewport, ignoredTestIds) {
+  const ignored = new Set(ignoredTestIds || []);
+  const items = [];
+  const seen = new Set();
+
+  for (const selector of selectors) {
+    const elements = await page.$$(selector);
+    for (const el of elements) {
+      const testId = await safeAttribute(el, 'data-testid');
+      if (testId && ignored.has(testId)) continue;
+
+      const [offset, size, cls] = await Promise.all([
+        el.offset().catch(() => null),
+        el.size().catch(() => null),
+        safeAttribute(el, 'class'),
+      ]);
+      if (!offset || !size || size.width <= 1 || size.height <= 1) continue;
+
+      const rect = {
+        left: offset.left,
+        top: offset.top,
+        right: offset.left + size.width,
+        bottom: offset.top + size.height,
+        width: size.width,
+        height: size.height,
+      };
+      if (!isRectInViewport(rect, viewport)) continue;
+
+      const key = [selector, testId || '', cls || '', rect.left, rect.top, rect.right, rect.bottom].join('|');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      items.push({
+        label: testId ? `[data-testid="${testId}"]` : `${selector}${cls ? `.${String(cls).split(/\s+/).filter(Boolean).join('.')}` : ''}`,
+        rect,
+      });
+    }
+  }
+
+  return items;
+}
+
+async function safeAttribute(el, name) {
+  try {
+    return await el.attribute(name);
+  } catch (e) {
+    return '';
+  }
+}
+
+function expandRect(rect, gap) {
+  return {
+    left: rect.left - gap,
+    top: rect.top - gap,
+    right: rect.right + gap,
+    bottom: rect.bottom + gap,
+  };
+}
+
+function rectsOverlap(a, b) {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
+function isRectInViewport(rect, viewport) {
+  return rect.right > 0 && rect.left < viewport.width && rect.bottom > 0 && rect.top < viewport.height;
 }
 
 main().catch((e) => {

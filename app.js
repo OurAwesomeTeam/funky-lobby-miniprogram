@@ -6,6 +6,9 @@ const cloud = require('./utils/cloud.js');
 App({
   globalData: {
     statusBarHeight: 20,
+    menuButtonRect: null,
+    menuRightInset: 22,
+    safeAreaBottomInset: 0,
     isAdmin: false,
     onboarded: false,
     cloudReady: false, // true once cloud is configured AND login succeeded
@@ -16,8 +19,7 @@ App({
   onLaunch() {
     // System metrics for the custom navigation / status bar spacer.
     try {
-      const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
-      this.globalData.statusBarHeight = win.statusBarHeight || 20;
+      Object.assign(this.globalData, this.getDisplayMetrics());
     } catch (e) {}
 
     // Restore persisted session flags for fast first paint.
@@ -31,6 +33,32 @@ App({
     // Display + body font. The packaged file is converted to a data URL so it
     // works in places where direct local font URLs do not.
     this.loadFonts();
+  },
+
+  getDisplayMetrics() {
+    const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    const width = win.windowWidth || win.screenWidth || 0;
+    let menuButtonRect = null;
+    try {
+      if (wx.getMenuButtonBoundingClientRect) {
+        const rect = wx.getMenuButtonBoundingClientRect();
+        if (rect && rect.left != null && rect.right != null) menuButtonRect = rect;
+      }
+    } catch (e) {}
+
+    const menuRightInset = menuButtonRect && width
+      ? Math.max(22, width - menuButtonRect.left + 8)
+      : 22;
+    const safeAreaBottomInset = win.safeArea && win.screenHeight
+      ? Math.max(0, win.screenHeight - win.safeArea.bottom)
+      : 0;
+
+    return {
+      statusBarHeight: win.statusBarHeight || 20,
+      menuButtonRect,
+      menuRightInset,
+      safeAreaBottomInset,
+    };
   },
 
   // Resolve openid + role from the cloud `login` function. Stores a promise on
