@@ -354,6 +354,11 @@ async function testSystemChromeSafeDisplay(miniProgram, envId) {
   const display = await installNotchedDisplayProfile(miniProgram);
   const pages = [
     {
+      name: '欢迎页',
+      route: '/pages/welcome/welcome',
+      ready: (page) => waitForData(page, (d) => d.venue || d.error, '欢迎页加载'),
+    },
+    {
       name: '发现页',
       route: '/pages/discover/discover',
       ready: (page) => waitForData(page, (d) => d.loading === false || d.venue || d.error, '发现页加载'),
@@ -369,9 +374,15 @@ async function testSystemChromeSafeDisplay(miniProgram, envId) {
       ready: (page) => waitForData(page, (d) => d.ev && d.venue, '报名页加载'),
     },
     {
+      name: '报名成功页',
+      route: `/pages/success/success?id=${EVENT_ID}`,
+      ready: (page) => waitForData(page, (d) => d.ev && d.venue, '报名成功页加载'),
+    },
+    {
       name: '心动页',
       route: '/pages/heart/heart',
       ready: (page) => waitForData(page, (d) => d.loading === false, '心动页加载'),
+      afterReady: (page) => assertHeartSheetUsesNotchedProfile(page, display),
     },
     {
       name: '我的心动页',
@@ -388,6 +399,7 @@ async function testSystemChromeSafeDisplay(miniProgram, envId) {
   for (const spec of pages) {
     const page = await relaunch(miniProgram, spec.route);
     await spec.ready(page);
+    if (spec.afterReady) await spec.afterReady(page);
     await assertPageAvoidsSystemChrome(page, display, spec.name);
   }
 }
@@ -396,8 +408,20 @@ async function installNotchedDisplayProfile(miniProgram) {
   const system = await miniProgram.systemInfo();
   const width = system.windowWidth || system.screenWidth || 390;
   const height = system.windowHeight || system.screenHeight || 844;
+  const screenHeight = system.screenHeight || height;
   const statusBarHeight = Math.max(44, system.statusBarHeight || 0);
   const capsuleWidth = Math.min(96, Math.max(88, Math.round(width * 0.24)));
+  const realSafeBottom = system.safeArea && system.screenHeight
+    ? Math.max(0, system.screenHeight - system.safeArea.bottom)
+    : 0;
+  const safeArea = Object.assign({}, system.safeArea || {}, {
+    left: 0,
+    right: width,
+    top: statusBarHeight,
+    bottom: screenHeight - realSafeBottom,
+    width,
+    height: screenHeight - realSafeBottom - statusBarHeight,
+  });
   const menuButtonRect = {
     left: width - capsuleWidth - 8,
     right: width - 8,
@@ -406,17 +430,27 @@ async function installNotchedDisplayProfile(miniProgram) {
     width: capsuleWidth,
     height: 32,
   };
-  const safeAreaBottomInset = system.safeArea && system.screenHeight
-    ? Math.max(0, system.screenHeight - system.safeArea.bottom)
-    : 0;
   const profile = {
+    systemInfo: Object.assign({}, system, {
+      windowWidth: width,
+      windowHeight: height,
+      screenWidth: system.screenWidth || width,
+      screenHeight,
+      statusBarHeight,
+      safeArea,
+    }),
     windowWidth: width,
     windowHeight: height,
+    screenHeight,
     statusBarHeight,
     menuButtonRect,
     menuRightInset: Math.max(22, width - menuButtonRect.left + 8),
-    safeAreaBottomInset,
+    safeAreaBottomInset: realSafeBottom,
   };
+
+  await miniProgram.mockWxMethod('getWindowInfo', profile.systemInfo);
+  await miniProgram.mockWxMethod('getSystemInfoSync', profile.systemInfo);
+  await miniProgram.mockWxMethod('getMenuButtonBoundingClientRect', profile.menuButtonRect);
 
   await miniProgram.evaluate((metrics) => {
     const app = getApp();
@@ -431,6 +465,20 @@ async function installNotchedDisplayProfile(miniProgram) {
   }, profile);
 
   return profile;
+}
+
+async function assertHeartSheetUsesNotchedProfile(page, display) {
+  const data = await dataOf(page);
+  const bottomOffset = 60 + display.safeAreaBottomInset;
+  const topReserve = display.statusBarHeight + 12;
+  const maxHeight = display.windowHeight - bottomOffset - topReserve;
+  assert(
+    data.sheetH <= maxHeight,
+    `心动页 sheetH 没有使用模拟刘海设备尺寸：sheetH=${data.sheetH}, max=${maxHeight}`,
+  );
+
+  await page.callMethod('openSheet');
+  await waitForData(page, (d) => d.sheetOpen === true && d.sheetY === 0, '打开我的心动 sheet');
 }
 
 async function assertPageAvoidsSystemChrome(page, display, pageName) {
@@ -448,13 +496,7 @@ async function assertPageAvoidsSystemChrome(page, display, pageName) {
       rect: expandRect(display.menuButtonRect, 4),
     },
   ];
-  const topRects = await collectVisibleRects(page, [
-    '[data-testid]',
-    '.fl-topbar__logo',
-    '.fl-topbar__icon-btn',
-    '.fl-topbar__plaque',
-    '.fl-back-pill',
-  ], viewport, ['heart-mine-sheet']);
+  const topRects = await collectVisibleRects(page, SYSTEM_CHROME_SAFE_SELECTORS, viewport);
 
   for (const item of topRects) {
     for (const zone of topZones) {
@@ -487,6 +529,39 @@ async function assertPageAvoidsSystemChrome(page, display, pageName) {
   }
 }
 
+const SYSTEM_CHROME_SAFE_SELECTORS = [
+  '[data-testid]',
+  'text',
+  'image',
+  'input',
+  'textarea',
+  'button',
+  'fl-icon',
+  '.fl-topbar__logo',
+  '.fl-topbar__icon-btn',
+  '.fl-topbar__plaque',
+  '.fl-back-pill',
+  '.fl-cta',
+  '.fl-pill-btn',
+  '.fl-fav-btn',
+  '.fl-event-card',
+  '.fl-tabbar__item',
+  '.fl-mine-handle',
+  '.fl-mine-sheet__grab',
+  '.fl-mine-sheet__title',
+  '.fl-mine-sheet__close',
+  '.fl-welcome__art',
+  '.fl-welcome__copy',
+  '.fl-welcome__cta',
+  '.fl-welcome__primary',
+  '.fl-welcome__secondary',
+  '.fl-welcome__alt',
+  '.fl-confirm__art',
+  '.fl-confirm__copy',
+  '.fl-confirm__cta',
+  '.fl-confirm__stamp',
+];
+
 async function collectVisibleRects(page, selectors, viewport, ignoredTestIds) {
   const ignored = new Set(ignoredTestIds || []);
   const items = [];
@@ -514,6 +589,7 @@ async function collectVisibleRects(page, selectors, viewport, ignoredTestIds) {
         height: size.height,
       };
       if (!isRectInViewport(rect, viewport)) continue;
+      if (isFullViewportContainer(rect, viewport)) continue;
 
       const key = [selector, testId || '', cls || '', rect.left, rect.top, rect.right, rect.bottom].join('|');
       if (seen.has(key)) continue;
@@ -551,6 +627,13 @@ function rectsOverlap(a, b) {
 
 function isRectInViewport(rect, viewport) {
   return rect.right > 0 && rect.left < viewport.width && rect.bottom > 0 && rect.top < viewport.height;
+}
+
+function isFullViewportContainer(rect, viewport) {
+  return rect.left <= 1
+    && rect.top <= 1
+    && rect.right >= viewport.width - 1
+    && rect.bottom >= viewport.height - 1;
 }
 
 main().catch((e) => {
