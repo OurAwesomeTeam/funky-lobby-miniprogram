@@ -326,10 +326,10 @@ async function testHeartSwipeToMine(miniProgram, envId) {
   const handle = await page.$('[data-testid="heart-mine-handle"]');
   assert(handle, '心动 Lobby 缺少“我的心动”上滑手柄');
 
-  // Drive the swipe-up gesture: finger down low, drag well up, release.
-  await page.callMethod('onSheetTouchStart', { touches: [{ clientY: 760 }] });
-  await page.callMethod('onSheetTouchMove', { touches: [{ clientY: 120 }] });
-  await page.callMethod('onSheetTouchEnd', {});
+  // Drive the swipe-up gesture on the actual handle element.
+  await handle.touchstart({ touches: [{ clientY: 760 }] });
+  await handle.touchmove({ touches: [{ clientY: 120 }] });
+  await handle.touchend({});
 
   const data = await waitForData(page, (d) => d.sheetOpen === true, '上滑后我的心动面板未打开');
   assert.strictEqual(data.sheetOpen, true, '上滑没有打开我的心动面板');
@@ -339,9 +339,11 @@ async function testHeartSwipeToMine(miniProgram, envId) {
   assert.strictEqual(mine.hasProfile, true, '我的心动面板没有显示资料');
 
   // Swiping back down closes it.
-  await page.callMethod('onSheetTouchStart', { touches: [{ clientY: 120 }] });
-  await page.callMethod('onSheetTouchMove', { touches: [{ clientY: 820 }] });
-  await page.callMethod('onSheetTouchEnd', {});
+  const grab = await page.$('.fl-mine-sheet__grab');
+  assert(grab, '我的心动面板缺少下滑抓手');
+  await grab.touchstart({ touches: [{ clientY: 120 }] });
+  await grab.touchmove({ touches: [{ clientY: 820 }] });
+  await grab.touchend({});
   const closed = await waitForData(page, (d) => d.sheetOpen === false, '下滑后我的心动面板未收起');
   assert.strictEqual(closed.sheetOpen, false, '下滑没有收起我的心动面板');
 }

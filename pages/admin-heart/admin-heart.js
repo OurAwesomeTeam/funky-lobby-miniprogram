@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js');
+const tabbar = require('../../utils/tabbar.js');
 
 function mark(g) { return g === 'male' ? '♂' : (g === 'female' ? '♀' : '⚥'); }
 
@@ -8,7 +9,7 @@ Page({
     todayLikes: 0, totalMatches: 0, matchPairs: [],
   },
 
-  onShow() { this.load(); },
+  onShow() { tabbar.sync(this); this.load(); },
 
   load() {
     Promise.all([

@@ -24,6 +24,19 @@
     "backgroundTextStyle": "light",
     "navigationBarTextStyle": "white"
   },
+  "tabBar": {
+    "custom": true,
+    "color": "rgba(242,193,46,0.42)",
+    "selectedColor": "#F2C12E",
+    "backgroundColor": "#000000",
+    "list": [
+      { "pagePath": "pages/discover/discover", "text": "发现" },
+      { "pagePath": "pages/heart/heart", "text": "心动" },
+      { "pagePath": "pages/profile/profile", "text": "我的" },
+      { "pagePath": "pages/admin/admin", "text": "管理" },
+      { "pagePath": "pages/admin-heart/admin-heart", "text": "心动管理" }
+    ]
+  },
   "componentFramework": "glass-easel",
   "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json",

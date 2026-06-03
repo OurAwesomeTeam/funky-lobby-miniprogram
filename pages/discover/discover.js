@@ -1,5 +1,6 @@
 const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
+const tabbar = require('../../utils/tabbar.js');
 
 function errorText(e) {
   return (e && (e.msg || e.errMsg || e.message)) || '加载失败';
@@ -8,7 +9,7 @@ function errorText(e) {
 Page({
   data: { filters: ['全部'], filter: '全部', visible: [], venue: null, error: '' },
 
-  onShow() { this.load(); },
+  onShow() { tabbar.sync(this); this.load(); },
 
   load() {
     this.setData({ error: '', visible: [] });

@@ -30,6 +30,4 @@
 
     <view wx:if="{{venue && !error}}" class="fl-foot-caps">✻ 没有更多活动了 ✻</view>
   </scroll-view>
-
-  <fl-tabbar active="discover"></fl-tabbar>
 </view>

@@ -27,7 +27,7 @@ Component({
       const path = e.currentTarget.dataset.path;
       const id = e.currentTarget.dataset.id;
       if (id === this.data.active) return;
-      wx.reLaunch({ url: path });
+      wx.switchTab({ url: path });
     },
   },
 });

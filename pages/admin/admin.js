@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js');
+const tabbar = require('../../utils/tabbar.js');
 
 const KIND_GLYPH = { signup: '✓', full: '!', draft: '✎', cancel: '×', system: '✻' };
 const TAG_LABEL = { published: 'Published', draft: 'Draft', completed: 'Completed' };
@@ -10,7 +11,7 @@ Page({
     venue: null, events: [], messages: [], unread: 0,
   },
 
-  onShow() { this.load(); },
+  onShow() { tabbar.sync(this); this.load(); },
 
   load() {
     api.adminDashboard().then((d) => {

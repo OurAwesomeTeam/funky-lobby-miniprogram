@@ -1,5 +1,6 @@
 const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
+const tabbar = require('../../utils/tabbar.js');
 
 const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元' };
 
@@ -18,7 +19,7 @@ Page({
     this.setData({ sheetH: h, sheetY: h });
   },
 
-  onShow() { this.load(); },
+  onShow() { tabbar.sync(this); this.load(); },
 
   load() {
     this.setData({ loading: true });

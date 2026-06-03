@@ -99,8 +99,5 @@
       <view wx:if="{{loggedIn}}" class="fl-signout" bindtap="signOut">Sign Out · 退出登录</view>
     </view>
   </scroll-view>
-
-  <fl-tabbar active="profile"></fl-tabbar>
-
   <login-sheet id="login"></login-sheet>
 </view>

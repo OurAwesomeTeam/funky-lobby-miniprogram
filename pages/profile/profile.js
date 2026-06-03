@@ -2,11 +2,12 @@ const data = require('../../utils/data.js');
 const store = require('../../utils/store.js');
 const auth = require('../../utils/auth.js');
 const api = require('../../utils/api.js');
+const tabbar = require('../../utils/tabbar.js');
 
 Page({
   data: { user: data.USER, matchCount: 0, loggedIn: false, statsLoading: false },
 
-  onShow() { this.refresh(); },
+  onShow() { tabbar.sync(this); this.refresh(); },
 
   refresh() {
     const loggedIn = auth.isLoggedIn();

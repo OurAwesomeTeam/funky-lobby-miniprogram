@@ -42,8 +42,14 @@ function callFn(name, data) {
     fnName = GATEWAY;
     payload = Object.assign({ domain }, payload);
   }
-  return wx.cloud
-    .callFunction({ name: fnName, data: payload })
+  return new Promise((resolve, reject) => {
+    wx.cloud.callFunction({
+      name: fnName,
+      data: payload,
+      success: resolve,
+      fail: reject,
+    });
+  })
     .then((r) => r.result)
     .then((res) => {
       if (!res || res.code !== 0) throw (res || { code: -1, msg: 'empty_result' });

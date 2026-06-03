@@ -21,8 +21,9 @@ matching flow and a back-of-house admin mode.
 - `components/`
   - `icon` — renders the design's SVG icon set + flower/heart-stamp as colored data-URI images
   - `topbar` — in-screen sticky bar (status-bar spacer, centered logo, back pill, action slot)
-  - `tabbar` — custom bottom tab bar (user: Discover/Heart/Profile · admin: Events/Heart/Profile)
+  - `tabbar` — secondary-page bottom tab shortcut; main tabs use the framework-level `custom-tab-bar/`
   - `event-card` — fullbleed overlay event card (favorite toggle, registered stamp, CTA)
+- `custom-tab-bar/` — fixed bottom tab bar for primary user/admin tabs
 - `pages/` — 16 screens:
   - Entry: `welcome`, `signin`
   - Events: `discover`, `detail`, `register`, `success`, `my-events`

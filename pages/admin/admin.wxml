@@ -90,6 +90,4 @@
 
     <view style="height:12px;"></view>
   </scroll-view>
-
-  <fl-tabbar active="admin" admin="{{true}}"></fl-tabbar>
 </view>
