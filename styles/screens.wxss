@@ -27,9 +27,7 @@
 .fl-confirm__cta { width: 100%; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
 .fl-confirm__cta .fl-cta { width: 100%; height: 54px; font-size: 14px; letter-spacing: 0.22em; }
 
-/* heart edit btn / meter */
-.fl-heart-edit-btn { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px 6px 9px; border-radius: 999px; border: 1px solid var(--fl-screen-fg); background: transparent; color: var(--fl-screen-fg); font-family: var(--fl-font-zh-body); font-weight: 500; font-size: 11px; letter-spacing: 0.04em; }
-.fl-heart-edit-btn::after { border: none; }
+/* heart meter */
 .fl-heart-hero--mini { padding: 14px var(--fl-pad-x) 4px; }
 .fl-heart-meter { margin: 8px var(--fl-pad-x) 14px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; border-radius: 999px; border: 1px solid var(--fl-screen-rule); background: transparent; color: var(--fl-screen-fg); }
 .fl-heart-meter--match { background: var(--fl-yellow); border-color: var(--fl-yellow); color: #1a1614; }

@@ -1,10 +1,5 @@
 <view class="screen">
-  <fl-topbar logo="{{true}}">
-    <view slot="action" class="fl-heart-edit-btn" data-testid="heart-edit-shortcut" bindtap="goEdit">
-      <fl-icon name="edit" size="13" color="#F2C12E"></fl-icon>
-      编辑资料
-    </view>
-  </fl-topbar>
+  <fl-topbar logo="{{true}}"></fl-topbar>
 
   <scroll-view class="screen-scroll" scroll-y>
     <view class="fl-heart-hero--mini">
