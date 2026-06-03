@@ -15,7 +15,20 @@ Page({
 
   onLoad() {
     const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
-    const h = Math.round((win.windowHeight || 640) * 0.9);
+    const winH = win.windowHeight || 640;
+    const screenH = win.screenHeight || winH;
+    const safe = win.safeArea || {};
+    // With navigationStyle:custom, winH includes the status-bar region, so the
+    // sheet must leave room at the top or its title slides under the status bar
+    // / Dynamic Island. Mirror the CSS bottom offset (60 + home indicator) and
+    // reserve the status bar + a small gap up top.
+    const safeBottom = safe.bottom ? Math.max(0, screenH - safe.bottom) : 0;
+    const bottomOffset = 60 + safeBottom;
+    const topReserve = (win.statusBarHeight || 20) + 12;
+    const h = Math.max(
+      240,
+      Math.round(Math.min(winH * 0.9, winH - bottomOffset - topReserve))
+    );
     this.setData({ sheetH: h, sheetY: h });
   },
 

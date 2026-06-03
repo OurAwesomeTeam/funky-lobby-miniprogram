@@ -1,6 +1,6 @@
 # E2E 自动化测试
 
-这套测试用 `miniprogram-automator` 驱动微信开发者工具模拟器，覆盖活动、收藏、报名、心动资料和喜欢/不喜欢/互相心动。
+这套测试用 `miniprogram-automator` 驱动微信开发者工具模拟器，覆盖活动、收藏、报名、心动资料、喜欢/不喜欢/互相心动，以及主要页面是否避开状态栏、灵动岛、微信右上角胶囊和底部安全区。
 
 ## 前置条件
 
@@ -44,5 +44,6 @@ npm run test:e2e
 - `找不到微信开发者工具 CLI`：设置 `WECHAT_DEVTOOLS_CLI`。
 - `云函数 e2eTestHelper 调用失败`：确认 helper 已部署到测试环境，且临时项目里的 `config.js` 指向同一个环境。
 - 页面元素找不到：先确认开发者工具打开的是 `.e2e-tmp/project`，再看失败日志里打印的当前页面和 page data。
+- `UI 不被系统区域遮挡` 失败：错误里会打印被遮挡元素的 `data-testid` 或 class、元素坐标和系统区域坐标。这个用例会 mock `getWindowInfo` / `getSystemInfoSync` / `getMenuButtonBoundingClientRect`，并检查主要页面里的文本、图片、按钮、CTA、自定义导航栏、固定底栏和 sheet。
 - 发现页加载失败：检查测试环境是否部署了 `api` 网关函数，`settings` 里是否存在 `_id: "venue"`。
 - 报错 `unknown_domain` / `unknown_action`：确认 `api` 已部署，且 `cloudfunctions/api/constants.js` 与 `utils/contract.js` 的 `DOMAIN_OF` 一致。
