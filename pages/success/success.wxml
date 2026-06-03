@@ -5,6 +5,26 @@
   </view>
 </view>
 
+<view class="fl-confirm" wx:elif="{{ev && venue && cancelled}}" data-testid="register-cancel-page">
+  <view class="fl-confirm__art">
+    <fl-icon name="flower" size="104" color="#F2C12E"></fl-icon>
+    <view class="fl-confirm__stamp" data-testid="register-cancel-stamp">取消成功{{'\n'}}CANCELLED</view>
+  </view>
+
+  <view class="fl-confirm__copy">
+    <view class="fl-welcome__eyebrow"><view class="dot"></view>{{ev.room || venue.room}} · Cancelled</view>
+    <text class="fl-display-font fl-confirm__title">SEE YOU{{'\n'}}NEXT TIME</text>
+    <text class="fl-confirm__sub">已取消报名 · {{ev.title}}{{'\n'}}{{ev.shortDate}} · {{ev.weekday}} · {{ev.startTime}}{{'\n'}}名额已释放，随时可以再报名</text>
+  </view>
+
+  <view class="fl-confirm__cta">
+    <view class="fl-cta" bindtap="goMy">
+      查看我的活动 · My Events <fl-icon name="arrow-right" size="13" color="#000000" stroke-width="1.8"></fl-icon>
+    </view>
+    <view class="fl-welcome__alt" bindtap="goDiscover">回到发现 · Back to Discover</view>
+  </view>
+</view>
+
 <view class="fl-confirm" wx:elif="{{ev && venue}}" data-testid="register-success-page">
   <view class="fl-confirm__art">
     <fl-icon name="flower" size="104" color="#F2C12E"></fl-icon>

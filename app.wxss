@@ -255,13 +255,10 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
 }
 .fl-cta-bar__price { font-weight: 700; font-size: 18px; color: var(--fl-screen-fg); letter-spacing: 0.02em; white-space: nowrap; margin-right: auto; }
 .fl-cta-bar__price small { display: block; font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); }
-.fl-cta-bar__registered {
-  display: inline-flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 1px;
-  padding: 8px 18px 8px 36px; border: 1px solid var(--fl-yellow); border-radius: 999px; color: var(--fl-yellow);
-  font-family: var(--fl-font-zh-body); font-weight: 700; font-size: 13px; letter-spacing: 0.04em; position: relative;
+.fl-cta-bar__regtag {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  color: var(--fl-yellow); font-family: var(--fl-font-zh-body); font-weight: 700; font-size: 13px; letter-spacing: 0.04em;
 }
-.fl-cta-bar__registered .fl-cbr-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); }
-.fl-cta-bar__registered small { display: block; font-size: 8px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(242,193,46,0.65); font-weight: 700; }
 
 /* ---------- Schedule ---------- */
 .fl-schedule { display: flex; flex-direction: column; }

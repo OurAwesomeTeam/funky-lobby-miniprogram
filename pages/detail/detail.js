@@ -33,4 +33,23 @@ Page({
   goRegister() {
     wx.navigateTo({ url: '/pages/register/register?id=' + this.data.ev.id });
   },
+  cancelRegister() {
+    const ev = this.data.ev;
+    if (!ev) return;
+    wx.showModal({
+      title: '取消报名',
+      content: '确定要取消「' + ev.title + '」的报名吗？',
+      confirmText: '取消报名', confirmColor: '#d9534f', cancelText: '再想想',
+      success: (r) => {
+        if (!r.confirm) return;
+        wx.showLoading({ title: '处理中', mask: true });
+        api.cancelRegistration(ev.id)
+          .then(() => {
+            wx.hideLoading();
+            wx.redirectTo({ url: '/pages/success/success?id=' + ev.id + '&mode=cancel' });
+          })
+          .catch((e) => { wx.hideLoading(); wx.showToast({ title: (e && e.msg) || '取消失败', icon: 'none' }); });
+      },
+    });
+  },
 });
