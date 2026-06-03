@@ -126,6 +126,7 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
 }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--fl-screen-fg); display: inline-block; }
 .fl-hero__display {
+  display: block;
   font-family: var(--fl-font-display);
   font-size: 44px; line-height: 0.95; color: var(--fl-screen-fg);
   margin: 0 0 2px; letter-spacing: 0.01em; word-break: break-word;
