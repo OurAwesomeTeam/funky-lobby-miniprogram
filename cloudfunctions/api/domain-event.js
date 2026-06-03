@@ -1,7 +1,7 @@
 // event domain — CRUD for the events collection plus venue settings, favorites,
 // and the admin dashboard. Reads go through here too so the collection can stay
 // locked to cloud-only access.
-const { db } = require('./lib-db');
+const { db, _ } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
 const { getRole, requireAdmin } = require('./lib-auth');
 const { ensureUser } = require('./lib-users');
@@ -55,6 +55,19 @@ async function favoriteList(event, ctx) {
   if (!ctx.OPENID) return fail(401, 'no_openid');
   const user = await ensureUser(ctx.OPENID);
   return ok(user.favorites || []);
+}
+
+// Full event docs for the current user's favorites, regardless of status. The
+// `list` action hides non-published events from users, but a user must still be
+// able to see their own favorited events once they end (status 'completed'), so
+// this reads the docs by id directly.
+async function favoriteEvents(event, ctx) {
+  if (!ctx.OPENID) return fail(401, 'no_openid');
+  const user = await ensureUser(ctx.OPENID);
+  const ids = user.favorites || [];
+  if (!ids.length) return ok([]);
+  const res = await events.where({ _id: _.in(ids) }).get();
+  return ok(res.data || []);
 }
 
 async function favoriteToggle(event, ctx) {
@@ -175,6 +188,7 @@ module.exports = {
     settingsGet,
     list,
     favoriteList,
+    favoriteEvents,
     favoriteToggle,
     get,
     adminDashboard,

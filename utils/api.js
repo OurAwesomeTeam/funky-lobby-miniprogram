@@ -42,6 +42,13 @@ function deleteEvent(id) { return cloud.callFn('event', { action: 'delete', id }
 // statusAction: 'publish' | 'unpublish' | 'complete'
 function setEventStatus(id, statusAction) { return cloud.callFn('event', { action: statusAction, id }); }
 function listFavorites() { return cloud.callFn('event', { action: 'favoriteList' }); }
+function listFavoriteEvents() {
+  return cloud.callFn('event', { action: 'favoriteEvents' }).then((l) => (l || []).map((e) => {
+    const ev = normalize(Object.assign({}, e));
+    ev.isFav = true;
+    return ev;
+  }));
+}
 function toggleFavorite(eventId) { return cloud.callFn('event', { action: 'favoriteToggle', eventId }); }
 function getVenueSettings() { return cloud.callFn('event', { action: 'settingsGet' }); }
 function adminDashboard() { return cloud.callFn('event', { action: 'adminDashboard' }); }
@@ -107,7 +114,7 @@ function adminHeartRecent() {
 module.exports = {
   statusOf,
   listEvents, getEvent, createEvent, updateEvent, deleteEvent, setEventStatus,
-  listFavorites, toggleFavorite, getVenueSettings, adminDashboard,
+  listFavorites, listFavoriteEvents, toggleFavorite, getVenueSettings, adminDashboard,
   registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,
   myHeartProfile, upsertHeartProfile, deleteHeartProfile, setHeartVisibility,
   browseHeartProfiles, getHeartProfile, adminListHeartProfiles, adminUpdateHeartProfile,
