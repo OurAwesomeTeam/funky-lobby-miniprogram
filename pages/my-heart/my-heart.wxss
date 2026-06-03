@@ -1,8 +1,2 @@
-/* uses global styles */
-
-.fl-heart-empty {
-  display: flex; flex-direction: column; align-items: center;
-  text-align: center; padding: 60px var(--fl-pad-x) 40px;
-}
-.fl-heart-empty__title { font-family: var(--fl-font-zh-body); font-size: 16px; font-weight: 700; color: var(--fl-screen-fg); }
-.fl-heart-empty__text { font-family: var(--fl-font-zh-body); font-size: 13px; color: var(--fl-screen-mute); line-height: 1.6; margin: 10px 0 22px; max-width: 240px; }
+/* This page is a thin host around <heart-mine>; all visuals live in the
+   component and the global styles. */

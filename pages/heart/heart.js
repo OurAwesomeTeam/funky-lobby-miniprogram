@@ -7,6 +7,15 @@ Page({
   data: {
     current: null, next: null, seekLabel: '',
     hasMatch: false, loading: true, empty: false,
+    // 我的心动 sheet: sheetY is the sheet's translateY in px (0 = open,
+    // sheetH = fully closed below the fold).
+    sheetH: 0, sheetY: 0, sheetOpen: false, sheetVisible: false, sheetDragging: false,
+  },
+
+  onLoad() {
+    const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    const h = Math.round((win.windowHeight || 640) * 0.9);
+    this.setData({ sheetH: h, sheetY: h });
   },
 
   onShow() { this.load(); },
@@ -64,6 +73,48 @@ Page({
       title: '先创建资料', content: '创建心动资料后才能开始心动。', confirmText: '去创建',
       success: (m) => { if (m.confirm) wx.navigateTo({ url: '/pages/heart-edit/heart-edit' }); },
     });
+  },
+
+  // ---- 我的心动 sheet: swipe up on the handle to slide it out ----
+  onSheetTouchStart(e) {
+    const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    if (!t) return;
+    this._startY = t.clientY;
+    this._baseY = this.data.sheetY;
+    this._dragged = false;
+    this.setData({ sheetDragging: true, sheetVisible: true });
+  },
+
+  onSheetTouchMove(e) {
+    const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    if (!t) return;
+    const dy = t.clientY - this._startY;
+    if (Math.abs(dy) > 6) this._dragged = true;
+    let y = this._baseY + dy;
+    if (y < 0) y = 0;
+    if (y > this.data.sheetH) y = this.data.sheetH;
+    this.setData({ sheetY: y });
+  },
+
+  onSheetTouchEnd() {
+    // A tap (no real drag) toggles; a drag snaps by how far it travelled.
+    if (!this._dragged) {
+      if (this.data.sheetOpen) this.closeSheet(); else this.openSheet();
+      return;
+    }
+    if (this.data.sheetY < this.data.sheetH * 0.6) this.openSheet(); else this.closeSheet();
+  },
+
+  openSheet() {
+    this.setData({ sheetDragging: false, sheetVisible: true, sheetY: 0, sheetOpen: true });
+    const mine = this.selectComponent('#heartMine');
+    if (mine) mine.reload();
+  },
+
+  closeSheet() {
+    const h = this.data.sheetH;
+    this.setData({ sheetDragging: false, sheetY: h, sheetOpen: false });
+    setTimeout(() => { if (!this.data.sheetOpen) this.setData({ sheetVisible: false }); }, 280);
   },
 
   openCandidate() { if (this.data.current) wx.navigateTo({ url: '/pages/candidate/candidate?id=' + this.data.current.id }); },

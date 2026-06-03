@@ -1,0 +1,21 @@
+/* Fills the host (page screen-scroll slot, or the Lobby sheet body) and keeps
+   the tab strip pinned while the content below scrolls. Visual styles for the
+   tabs / cards / facts live in the global styles/screens.wxss. */
+.fl-mine {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+.fl-mine .screen-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.fl-heart-empty {
+  display: flex; flex-direction: column; align-items: center;
+  text-align: center; padding: 60px var(--fl-pad-x) 40px;
+}
+.fl-heart-empty__title { font-family: var(--fl-font-zh-body); font-size: 16px; font-weight: 700; color: var(--fl-screen-fg); }
+.fl-heart-empty__text { font-family: var(--fl-font-zh-body); font-size: 13px; color: var(--fl-screen-mute); line-height: 1.6; margin: 10px 0 22px; max-width: 240px; }

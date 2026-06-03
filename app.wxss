@@ -64,6 +64,13 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
   overflow: hidden;
   height: 100%;
 }
+/* Host slot for the shared heart-mine panel — fills the remaining column. */
+.fl-mine-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 
 /* ---------- TopBar ---------- */
 .fl-statusbar { width: 100%; }

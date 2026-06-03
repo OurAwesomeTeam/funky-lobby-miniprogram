@@ -1,8 +1,8 @@
 {
   "navigationStyle": "custom",
   "usingComponents": {
-    "fl-icon": "/components/icon/icon",
     "fl-topbar": "/components/topbar/topbar",
-    "fl-tabbar": "/components/tabbar/tabbar"
+    "fl-tabbar": "/components/tabbar/tabbar",
+    "heart-mine": "/components/heart-mine/heart-mine"
   }
 }

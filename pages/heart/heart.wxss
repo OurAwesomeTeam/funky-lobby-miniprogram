@@ -1,5 +1,54 @@
 /* uses global styles */
 
+/* ---- 我的心动 swipe-up handle + bottom sheet ---- */
+.fl-mine-handle {
+  flex-shrink: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 9px 0 11px;
+  border-top: 1px solid var(--fl-screen-faint);
+  background: var(--fl-screen-bg);
+}
+.fl-mine-handle__grip { width: 38px; height: 4px; border-radius: 999px; background: var(--fl-screen-rule); }
+.fl-mine-handle__label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--fl-font-zh-body); font-size: 12px; letter-spacing: 0.04em;
+  color: var(--fl-screen-mute);
+}
+
+.fl-mine-scrim {
+  position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 190;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.fl-mine-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 200;
+  display: flex; flex-direction: column;
+  background: var(--fl-screen-bg);
+  border-top-left-radius: 22px; border-top-right-radius: 22px;
+  border-top: 1px solid var(--fl-screen-rule);
+  box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.45);
+  transition: transform 0.28s cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform;
+}
+.fl-mine-sheet.is-dragging { transition: none; }
+
+.fl-mine-sheet__grab {
+  flex-shrink: 0; position: relative;
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 10px 0 12px;
+  border-bottom: 1px solid var(--fl-screen-faint);
+}
+.fl-mine-sheet__grip { width: 42px; height: 4px; border-radius: 999px; background: var(--fl-screen-rule); }
+.fl-mine-sheet__title { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.fl-mine-sheet__title-zh { font-family: var(--fl-font-zh); font-size: 16px; color: var(--fl-screen-fg); letter-spacing: 0.06em; }
+.fl-mine-sheet__title-en { font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); }
+.fl-mine-sheet__close {
+  position: absolute; right: 16px; top: 10px;
+  width: 30px; height: 30px; border-radius: 999px;
+  border: 1px solid var(--fl-screen-rule);
+  display: flex; align-items: center; justify-content: center;
+}
+
 .fl-heart-empty {
   display: flex; flex-direction: column; align-items: center;
   text-align: center; padding: 60px var(--fl-pad-x) 40px;

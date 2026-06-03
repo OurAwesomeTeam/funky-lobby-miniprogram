@@ -35,6 +35,7 @@ async function main() {
     await runCase('心动资料 CRUD', () => testHeartProfileCrud(miniProgram, envId));
     await runCase('心动候选可见性', () => testHeartCandidateVisibility(miniProgram, envId));
     await runCase('喜欢、不喜欢与互相心动', () => testHeartActions(miniProgram, envId));
+    await runCase('上滑打开我的心动', () => testHeartSwipeToMine(miniProgram, envId));
   } catch (e) {
     console.error(await dumpState(miniProgram));
     throw e;
@@ -47,6 +48,39 @@ async function runCase(name, fn) {
   process.stdout.write(`\n- ${name}... `);
   await fn();
   console.log('ok');
+}
+
+// The 我的心动 UI now lives in the shared <heart-mine> component, so its data
+// and buttons are read/tapped through the component element rather than the
+// hosting page.
+async function mineEl(page) {
+  const el = (await page.$('[data-testid="heart-mine"]')) || (await page.$('heart-mine'));
+  assert(el, '找不到 heart-mine 组件');
+  return el;
+}
+
+async function mineData(page) {
+  return (await mineEl(page)).data();
+}
+
+async function mineTap(page, selector) {
+  const host = await mineEl(page);
+  // Prefer scoping into the component; fall back to a page-wide match.
+  const el = (await host.$(selector)) || (await page.$(selector));
+  assert(el, `找不到元素：${selector}`);
+  await el.tap();
+  await sleep(400);
+}
+
+async function waitForMine(page, predicate, label, timeout) {
+  const deadline = Date.now() + (timeout || 8000);
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await mineData(page);
+    if (predicate(last)) return last;
+    await sleep(300);
+  }
+  throw new Error(`${label || '我的心动面板'} 等待超时：${JSON.stringify(last)}`);
 }
 
 async function testEventCrud(miniProgram, envId) {
@@ -164,9 +198,9 @@ async function testFavoriteAndRegistration(miniProgram, envId) {
 async function testHeartProfileCrud(miniProgram, envId) {
   await resetData(miniProgram, envId);
   let page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
-  let data = await waitForData(page, (d) => d.loading === false && d.hasProfile === false, '无心动资料状态');
+  let data = await waitForMine(page, (d) => d.loading === false && d.hasProfile === false, '无心动资料状态');
   assert.strictEqual(data.hasProfile, false, '重置后不应存在当前用户心动资料');
-  await tap(page, '[data-testid="heart-profile-create"]');
+  await mineTap(page, '[data-testid="heart-profile-create"]');
   await sleep(800);
 
   page = await miniProgram.currentPage();
@@ -175,11 +209,11 @@ async function testHeartProfileCrud(miniProgram, envId) {
   await sleep(1000);
 
   page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
-  data = await waitForData(page, (d) => d.hasProfile === true && d.me, '创建后的心动资料');
+  data = await waitForMine(page, (d) => d.hasProfile === true && d.me, '创建后的心动资料');
   assert.strictEqual(data.hasProfile, true, '创建资料后我的心动页没有资料');
   assert.strictEqual(data.me.displayName, HEART.currentName);
 
-  await tap(page, '[data-testid="heart-profile-edit"]');
+  await mineTap(page, '[data-testid="heart-profile-edit"]');
   await sleep(800);
   page = await miniProgram.currentPage();
   await page.setData({
@@ -191,15 +225,15 @@ async function testHeartProfileCrud(miniProgram, envId) {
   await sleep(1000);
 
   page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
-  data = await waitForData(page, (d) => d.me && d.me.displayName === HEART.editedName, '编辑后的心动资料');
+  data = await waitForMine(page, (d) => d.me && d.me.displayName === HEART.editedName, '编辑后的心动资料');
   assert.strictEqual(data.me.displayName, HEART.editedName);
   assert.strictEqual(data.me.city, '杭州');
   assert.strictEqual(data.me.occupation, '测试导演');
 
   await autoConfirmModals(miniProgram);
-  await tap(page, '[data-testid="heart-profile-delete"]');
+  await mineTap(page, '[data-testid="heart-profile-delete"]');
   await sleep(1200);
-  data = await waitForData(page, (d) => d.loading === false && d.hasProfile === false, '删除后的无心动资料状态');
+  data = await waitForMine(page, (d) => d.loading === false && d.hasProfile === false, '删除后的无心动资料状态');
   assert.strictEqual(data.hasProfile, false, '删除资料后仍显示个人资料');
 }
 
@@ -269,9 +303,8 @@ async function testHeartActions(miniProgram, envId) {
   assert.strictEqual(data.hasMatch, true, '互相心动后页面没有显示匹配提示');
 
   page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
-  await tap(page, '[data-testid="heart-results-tab"]');
-  await sleep(1000);
-  data = await dataOf(page);
+  await mineTap(page, '[data-testid="heart-results-tab"]');
+  data = await waitForMine(page, (d) => d.stats && d.stats.matchCount === 1, '互相心动数量');
   assert.strictEqual(data.stats.matchCount, 1, '我的心动结果没有显示互相心动数量');
   assert((data.matches || []).some((m) => m.profileId === HEART.mutualTargetId), '互相心动列表没有对方资料');
 
@@ -279,10 +312,38 @@ async function testHeartActions(miniProgram, envId) {
   await tap(page, '[data-testid="candidate-undo-button"]');
   await sleep(1200);
   page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
-  await tap(page, '[data-testid="heart-results-tab"]');
-  await sleep(1000);
-  data = await dataOf(page);
+  await mineTap(page, '[data-testid="heart-results-tab"]');
+  data = await waitForMine(page, (d) => d.stats && d.stats.matchCount === 0, '撤回后互相心动数量');
   assert.strictEqual(data.stats.matchCount, 0, '撤回后互相心动数量没有回到 0');
+}
+
+async function testHeartSwipeToMine(miniProgram, envId) {
+  await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
+
+  const page = await relaunch(miniProgram, '/pages/heart/heart');
+  await waitForData(page, (d) => d.loading === false, '心动 Lobby 加载');
+
+  const handle = await page.$('[data-testid="heart-mine-handle"]');
+  assert(handle, '心动 Lobby 缺少“我的心动”上滑手柄');
+
+  // Drive the swipe-up gesture: finger down low, drag well up, release.
+  await page.callMethod('onSheetTouchStart', { touches: [{ clientY: 760 }] });
+  await page.callMethod('onSheetTouchMove', { touches: [{ clientY: 120 }] });
+  await page.callMethod('onSheetTouchEnd', {});
+
+  const data = await waitForData(page, (d) => d.sheetOpen === true, '上滑后我的心动面板未打开');
+  assert.strictEqual(data.sheetOpen, true, '上滑没有打开我的心动面板');
+
+  // The panel hosts the shared component, which loads the current user's profile.
+  const mine = await waitForMine(page, (d) => d.loading === false && d.hasProfile === true, '面板内资料加载');
+  assert.strictEqual(mine.hasProfile, true, '我的心动面板没有显示资料');
+
+  // Swiping back down closes it.
+  await page.callMethod('onSheetTouchStart', { touches: [{ clientY: 120 }] });
+  await page.callMethod('onSheetTouchMove', { touches: [{ clientY: 820 }] });
+  await page.callMethod('onSheetTouchEnd', {});
+  const closed = await waitForData(page, (d) => d.sheetOpen === false, '下滑后我的心动面板未收起');
+  assert.strictEqual(closed.sheetOpen, false, '下滑没有收起我的心动面板');
 }
 
 main().catch((e) => {
