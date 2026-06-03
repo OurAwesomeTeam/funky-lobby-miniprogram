@@ -21,21 +21,32 @@
       </view>
     </view>
 
-    <view class="fl-metric-grid fl-metric-grid--three">
-      <view class="fl-metric" data-testid="profile-my-events" bindtap="goMyEvents">
-        <text class="fl-metric__num">{{statsLoading && !user.upcoming ? '…' : user.upcoming}}</text>
-        <text class="fl-metric__label fl-metric__label--long">Incoming Events</text>
-        <text class="fl-metric__sub">报名和收藏的活动</text>
+    <view class="fl-profile-metric-groups">
+      <view class="fl-profile-metric-group fl-profile-metric-group--events">
+        <view class="fl-profile-metric-group__title">EVENTS · 活动</view>
+        <view class="fl-profile-metric-group__body fl-profile-metric-group__body--events">
+          <view class="fl-metric" data-testid="profile-my-events" bindtap="goMyEvents">
+            <text class="fl-metric__num">{{statsLoading && !user.upcoming ? '…' : user.upcoming}}</text>
+            <text class="fl-metric__label">Incoming</text>
+            <text class="fl-metric__sub">即将到来</text>
+          </view>
+          <view class="fl-metric" data-testid="profile-past-events" bindtap="goPastEvents">
+            <text class="fl-metric__num">{{statsLoading && !user.past ? '…' : user.past}}</text>
+            <text class="fl-metric__label">Past</text>
+            <text class="fl-metric__sub">过往活动</text>
+          </view>
+        </view>
       </view>
-      <view class="fl-metric" data-testid="profile-past-events" bindtap="goPastEvents">
-        <text class="fl-metric__num">{{statsLoading && !user.past ? '…' : user.past}}</text>
-        <text class="fl-metric__label">Past</text>
-        <text class="fl-metric__sub">过往活动</text>
-      </view>
-      <view class="fl-metric fl-metric--heart" bindtap="goHeart">
-        <text class="fl-metric__num">{{matchCount}}</text>
-        <text class="fl-metric__label">Mutual ♥</text>
-        <text class="fl-metric__sub">互相心动</text>
+
+      <view class="fl-profile-metric-group fl-profile-metric-group--heart">
+        <view class="fl-profile-metric-group__title">心动的 Lobby</view>
+        <view class="fl-profile-metric-group__body">
+          <view class="fl-metric fl-metric--heart" bindtap="goHeart">
+            <text class="fl-metric__num">{{matchCount}}</text>
+            <text class="fl-metric__label">Mutual ♥</text>
+            <text class="fl-metric__sub">互相心动</text>
+          </view>
+        </view>
       </view>
     </view>
 
@@ -63,8 +74,8 @@
         <view class="fl-list-row__left">
           <fl-icon name="calendar" size="18" color="#F2C12E"></fl-icon>
           <view>
-            <view>报名和收藏的活动</view>
-            <view class="fl-list-row__cap">Incoming Events</view>
+            <view>即将到来</view>
+            <view class="fl-list-row__cap">Incoming</view>
           </view>
         </view>
         <fl-icon name="chev" size="14" color="rgba(242,193,46,0.42)"></fl-icon>

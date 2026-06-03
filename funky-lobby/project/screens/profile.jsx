@@ -2,6 +2,9 @@
 
 function FL_ProfileScreen() {
   const user = window.FL_USER;
+  const events = window.FL_EVENTS || [];
+  const incomingCount = events.filter((e) => e.registered && e.status !== 'completed').length;
+  const pastCount = events.filter((e) => e.status === 'completed').length;
   const nav = window.useNav ? window.useNav() : null;
   const live = !!(nav && nav.isLive);
   const go = (s) => live ? () => nav.navigate(s) : undefined;
@@ -45,21 +48,31 @@ function FL_ProfileScreen() {
         </div>
 
         {/* Stats */}
-        <div className="fl-metric-grid fl-metric-grid--three">
-          <div className="fl-metric">
-            <span className="fl-metric__num">{user.registered}</span>
-            <span className="fl-metric__label">Registered</span>
-            <span className="fl-metric__sub">已报名</span>
+        <div className="fl-profile-metric-groups">
+          <div className="fl-profile-metric-group fl-profile-metric-group--events">
+            <div className="fl-profile-metric-group__title">EVENTS · 活动</div>
+            <div className="fl-profile-metric-group__body fl-profile-metric-group__body--events">
+              <div className="fl-metric">
+                <span className="fl-metric__num">{incomingCount}</span>
+                <span className="fl-metric__label">Incoming</span>
+                <span className="fl-metric__sub">即将到来</span>
+              </div>
+              <div className="fl-metric">
+                <span className="fl-metric__num">{pastCount}</span>
+                <span className="fl-metric__label">Past</span>
+                <span className="fl-metric__sub">过往活动</span>
+              </div>
+            </div>
           </div>
-          <div className="fl-metric">
-            <span className="fl-metric__num">{user.favorites}</span>
-            <span className="fl-metric__label">Favorites</span>
-            <span className="fl-metric__sub">关注活动</span>
-          </div>
-          <div className="fl-metric fl-metric--heart">
-            <span className="fl-metric__num">{window.FL_HEART_STATS.matchCount}</span>
-            <span className="fl-metric__label">Mutual ♥</span>
-            <span className="fl-metric__sub">互相心动</span>
+          <div className="fl-profile-metric-group fl-profile-metric-group--heart">
+            <div className="fl-profile-metric-group__title">心动的 Lobby</div>
+            <div className="fl-profile-metric-group__body">
+              <div className="fl-metric fl-metric--heart">
+                <span className="fl-metric__num">{window.FL_HEART_STATS.matchCount}</span>
+                <span className="fl-metric__label">Mutual ♥</span>
+                <span className="fl-metric__sub">互相心动</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -85,13 +98,13 @@ function FL_ProfileScreen() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <Icon.Calendar width="18" height="18" />
               <div>
-                <div>报名和收藏的活动</div>
+                <div>即将到来</div>
                 <div style={{
                   fontFamily: 'var(--fl-font-body)',
                   fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase',
                   color: 'var(--fl-screen-mute)',
                   marginTop: 2,
-                }}>Incoming Events</div>
+                }}>Incoming</div>
               </div>
             </div>
             <span className="fl-list-row__chev"><Icon.Chev width="14" height="14" /></span>

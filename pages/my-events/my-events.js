@@ -4,10 +4,10 @@ const myEvents = require('../../utils/myEvents.js');
 
 const COPY = {
   upcoming: {
-    caption: 'Incoming Events',
-    title: '报名和收藏的活动',
-    eyebrow: 'Incoming Events · 即将到来',
-    display: 'INCOMING EVENTS',
+    caption: 'Incoming',
+    title: '即将到来',
+    eyebrow: 'Incoming · 即将到来',
+    display: 'INCOMING',
     countSuffix: '个活动等你',
     emptyTitle: '还没有活动',
     emptyText: '去发现页报名或收藏一个即将到来的活动。',

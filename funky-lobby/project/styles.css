@@ -1926,6 +1926,56 @@ body {
    心动的 Lobby — Heart Lobby (swipe deck, candidate, my heart)
    ============================================================ */
 
+/* Grouped metric grid on profile */
+.fl-profile-metric-groups {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 6px;
+  padding: 0 var(--fl-pad-x);
+  align-items: stretch;
+}
+.fl-profile-metric-group {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--fl-screen-rule);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fl-profile-metric-group__title {
+  min-height: 14px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 10px;
+  line-height: 1.25;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fl-profile-metric-group__body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  min-width: 0;
+}
+.fl-profile-metric-group__body--events { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fl-profile-metric-group .fl-metric {
+  min-height: 92px;
+  height: 100%;
+  padding: 12px 10px;
+  border-radius: 8px;
+}
+.fl-profile-metric-group--events .fl-metric {
+  border-color: var(--fl-screen-fg);
+}
+.fl-profile-metric-group .fl-metric__num { font-size: 28px; }
+.fl-profile-metric-group .fl-metric__label { font-size: 9px; letter-spacing: 0.14em; }
+.fl-profile-metric-group .fl-metric__sub { font-size: 10px; }
+
 /* Three-up metric grid on profile */
 .fl-metric-grid--three {
   grid-template-columns: repeat(3, 1fr);

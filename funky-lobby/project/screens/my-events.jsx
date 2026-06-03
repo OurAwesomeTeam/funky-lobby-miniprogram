@@ -1,4 +1,4 @@
-// Screen 4 — Incoming Events / 报名和收藏的活动
+// Screen 4 — Incoming / 即将到来
 // List of registered events.
 
 function FL_MyEventsScreen({ coverDate }) {
@@ -8,15 +8,15 @@ function FL_MyEventsScreen({ coverDate }) {
   const onGoDiscover = live ? () => nav.reset('discover') : undefined;
   return (
     <div className="screen">
-      <FL_TopBar back={true} logo={true} caption="Incoming Events" title="报名和收藏的活动" />
+      <FL_TopBar back={true} logo={true} caption="Incoming" title="即将到来" />
       <div className="screen-scroll">
         <div className="fl-hero">
           <div className="fl-hero__eyebrow">
             <span className="dot" />
-            <span>Incoming Events · 已报名</span>
+            <span>Incoming · 即将到来</span>
           </div>
           <h1 className="fl-hero__display fl-display-font" style={{ fontSize: 40 }}>
-            INCOMING EVENTS
+            INCOMING
           </h1>
           <p className="fl-hero__zh">{events.length} 个活动等你</p>
         </div>

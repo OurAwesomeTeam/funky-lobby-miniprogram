@@ -233,8 +233,8 @@ function RegisterSuccessScreen({ event }) {
           className="fl-cta fl-cta--stacked"
           onClick={goMy}>
           <span className="fl-cta__copy">
-            <span>报名和收藏的活动</span>
-            <span>Incoming Events</span>
+            <span>即将到来</span>
+            <span>Incoming</span>
           </span>
           <Icon.ArrowRight width="13" height="13" />
         </button>
