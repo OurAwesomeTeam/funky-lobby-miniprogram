@@ -10,7 +10,7 @@
 
     <view wx:if="{{showCheckedIn || registered}}" class="fl-stamp" data-testid="event-registered-stamp">已报名{{'\n'}}✻</view>
 
-    <view wx:if="{{!registered}}" class="fl-fav-btn {{isFav ? 'fl-fav-btn--on' : ''}}" data-testid="event-favorite-button" catchtap="onToggleFavorite">
+    <view class="fl-fav-btn {{isFav ? 'fl-fav-btn--on' : ''}}" data-testid="event-favorite-button" catchtap="onToggleFavorite">
       <fl-icon name="{{isFav ? 'bookmark-filled' : 'bookmark'}}" size="14" color="{{isFav ? '#F2C12E' : '#F1EDE2'}}"></fl-icon>
     </view>
   </view>
