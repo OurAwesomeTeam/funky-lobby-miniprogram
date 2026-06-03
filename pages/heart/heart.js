@@ -7,7 +7,7 @@ const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元' };
 Page({
   data: {
     current: null, next: null, seekLabel: '',
-    hasMatch: false, loading: true, empty: false,
+    hasMatch: false, loading: true, empty: false, needsProfile: false,
     // 我的心动 sheet: sheetY is the sheet's translateY in px (0 = open,
     // sheetH = fully closed below the fold).
     sheetH: 0, sheetY: 0, sheetOpen: false, sheetVisible: false, sheetDragging: false,
@@ -35,18 +35,21 @@ Page({
   onShow() { tabbar.sync(this); this.load(); },
 
   load() {
-    this.setData({ loading: true });
+    this.setData({ loading: true, needsProfile: false });
     api.browseHeartProfiles(30).then((deck) => {
       this.deck = deck || [];
       this.idx = 0;
       this.render();
-      this.setData({ loading: false });
+      this.setData({ loading: false, needsProfile: false });
     }).catch((e) => {
       this.deck = [];
       this.idx = 0;
       this.render();
-      this.setData({ loading: false });
-      if (e && e.msg === 'no_profile') this.promptCreate();
+      if (e && e.msg === 'no_profile') {
+        this.showProfileRequired();
+        return;
+      }
+      this.setData({ loading: false, needsProfile: false });
     });
   },
 
@@ -79,13 +82,20 @@ Page({
     this.advance();
     api.likeProfile(id).then((r) => {
       if (r && r.matched) { this.matched = r.profile; this.setData({ hasMatch: true }); }
-    }).catch((e) => { if (e && e.msg === 'no_profile') this.promptCreate(); });
+    }).catch((e) => { if (e && e.msg === 'no_profile') this.showProfileRequired(); });
   },
 
-  promptCreate() {
-    wx.showModal({
-      title: '先创建资料', content: '创建心动资料后才能开始心动。', confirmText: '去创建',
-      success: (m) => { if (m.confirm) wx.navigateTo({ url: '/pages/heart-edit/heart-edit' }); },
+  showProfileRequired() {
+    this.deck = [];
+    this.idx = 0;
+    this.setData({
+      current: null,
+      next: null,
+      seekLabel: '',
+      hasMatch: false,
+      loading: false,
+      empty: true,
+      needsProfile: true,
     });
   },
 

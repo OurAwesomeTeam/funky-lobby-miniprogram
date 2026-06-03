@@ -8,7 +8,7 @@
       <text class="fl-hero__sub fl-heart-hero__sub">在Funky Lobby 遇见心动的TA</text>
     </view>
 
-    <view wx:if="{{hasMatch}}" class="fl-heart-meter fl-heart-meter--match" data-testid="heart-match-banner" bindtap="openMatched">
+    <view wx:if="{{hasMatch && !needsProfile}}" class="fl-heart-meter fl-heart-meter--match" data-testid="heart-match-banner" bindtap="openMatched">
       <fl-icon name="heart-filled" size="12" color="#1a1614"></fl-icon>
       <text class="fl-heart-meter__text">
         <text style="font-weight:700;">You got a match!</text>
@@ -19,13 +19,48 @@
       </view>
     </view>
 
-    <view wx:if="{{empty && !loading}}" class="fl-heart-empty">
+    <view wx:if="{{needsProfile && !loading}}" class="fl-heart-deck fl-heart-deck--required" data-testid="heart-profile-required">
+      <image class="fl-heart-profile-required__asset" src="/images/heart_profile_required_card.svg" mode="widthFix"></image>
+      <view class="fl-heart-profile-required__layer">
+        <view class="fl-heart-profile-required__kicker">
+          <view class="fl-heart-profile-required__dot"></view>
+          <text>PROFILE REQUIRED</text>
+          <view class="fl-heart-profile-required__dot"></view>
+        </view>
+
+        <view class="fl-heart-profile-required__mark">
+          <fl-icon name="heart-stamp" size="54" color="#F2C12E" stroke-width="1.8"></fl-icon>
+          <view class="fl-heart-profile-required__flower">
+            <fl-icon name="flower" size="23" color="#F2C12E"></fl-icon>
+          </view>
+        </view>
+
+        <view class="fl-heart-profile-required__main">
+          <text class="fl-heart-profile-required__title">还没有创建心动资料</text>
+          <text class="fl-heart-profile-required__text">创建后才可以浏览候选，也能被合适的人看到。</text>
+          <view class="fl-heart-profile-required__rule"></view>
+        </view>
+
+        <view class="fl-heart-profile-required__cta"
+          data-testid="heart-create-profile-button"
+          bindtap="goEdit"
+          aria-role="button"
+          aria-label="创建心动资料">创建心动资料</view>
+
+        <view class="fl-heart-profile-required__note">
+          <fl-icon name="bookmark" size="12" color="#F2C12E" stroke-width="1.5"></fl-icon>
+          <text>资料创建前不会进入候选列表</text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:elif="{{empty && !loading}}" class="fl-heart-empty">
       <view class="fl-heart-empty__title">今天的人划完啦</view>
       <view class="fl-heart-empty__text">明天再来一轮，或先完善你的资料。</view>
       <view class="fl-cta fl-cta--outline" style="width:auto;display:inline-flex;padding:0 22px;height:44px;" data-testid="heart-empty-edit" bindtap="goEdit">编辑我的资料</view>
     </view>
 
-    <view wx:if="{{!empty}}" class="fl-heart-deck">
+    <view wx:if="{{!empty && !needsProfile}}" class="fl-heart-deck">
       <view class="fl-heart-card fl-heart-card--back">
         <image class="fl-heart-card__photo" src="{{next.photo}}" mode="aspectFill"></image>
         <view class="fl-heart-card__photo-tint"></view>
@@ -61,7 +96,7 @@
       </view>
     </view>
 
-    <view class="fl-heart-deck-foot">✻ 划完今天的人，明天再来一轮 ✻</view>
+    <view wx:if="{{!needsProfile}}" class="fl-heart-deck-foot">✻ 划完今天的人，明天再来一轮 ✻</view>
   </scroll-view>
 
   <!-- Swipe up (or tap) this handle to slide out the 我的心动 panel. -->

@@ -67,3 +67,124 @@
 }
 .fl-heart-empty__title { font-family: var(--fl-font-zh-body); font-size: 16px; font-weight: 700; color: var(--fl-screen-fg); }
 .fl-heart-empty__text { font-family: var(--fl-font-zh-body); font-size: 13px; color: var(--fl-screen-mute); line-height: 1.6; margin: 10px 0 22px; max-width: 240px; }
+
+.fl-heart-deck--required {
+  min-height: 520px;
+  margin-top: 4px;
+}
+
+.fl-heart-profile-required__asset {
+  display: block;
+  width: 100%;
+  opacity: 0.58;
+}
+
+.fl-heart-profile-required__layer {
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  top: 27%;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--fl-yellow);
+}
+
+.fl-heart-profile-required__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  color: rgba(242, 193, 46, 0.68);
+}
+
+.fl-heart-profile-required__dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--fl-yellow);
+}
+
+.fl-heart-profile-required__mark {
+  position: relative;
+  margin-top: 22px;
+  width: 76px;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fl-heart-profile-required__flower {
+  position: absolute;
+  right: 10px;
+  bottom: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.fl-heart-profile-required__main {
+  margin-top: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.fl-heart-profile-required__title {
+  font-family: var(--fl-font-zh);
+  font-weight: 800;
+  font-size: 25px;
+  line-height: 1.15;
+  color: var(--fl-yellow);
+  text-shadow: 0 0 8px rgba(242, 193, 46, 0.35);
+}
+
+.fl-heart-profile-required__text {
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  line-height: 1.55;
+  color: rgba(242, 193, 46, 0.72);
+}
+
+.fl-heart-profile-required__rule {
+  width: 22px;
+  height: 1px;
+  margin-top: 12px;
+  background: rgba(242, 193, 46, 0.72);
+}
+
+.fl-heart-profile-required__cta {
+  width: 80%;
+  height: 46px;
+  margin-top: 24px;
+  border-radius: 13px;
+  background: var(--fl-yellow);
+  color: var(--fl-black);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--fl-font-zh-body);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.fl-heart-profile-required__note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 9px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: rgba(242, 193, 46, 0.62);
+}
