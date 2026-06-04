@@ -2,6 +2,45 @@ const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 
+const FUNKY_LOBBY_LOCATION = {
+  latitude: 31.207995,
+  longitude: 121.440812,
+};
+
+function toFiniteNumber(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function firstFinite(values) {
+  for (let i = 0; i < values.length; i += 1) {
+    const n = toFiniteNumber(values[i]);
+    if (n !== null) return n;
+  }
+  return null;
+}
+
+function isFunkyLobbyVenue(venue) {
+  const text = [
+    venue && venue.name,
+    venue && venue.cnName,
+    venue && venue.addressFull,
+    venue && venue.addressLine,
+    venue && venue.addressShort,
+  ].filter(Boolean).join(' ');
+  return /Funky Lobby|饭趣酒堂|淮海中路\s*1680/.test(text);
+}
+
+function resolveVenueLocation(venue) {
+  if (!venue) return null;
+  const location = venue.location || {};
+  const latitude = firstFinite([venue.latitude, venue.lat, location.latitude, location.lat]);
+  const longitude = firstFinite([venue.longitude, venue.lng, location.longitude, location.lng]);
+  if (latitude !== null && longitude !== null) return { latitude, longitude };
+  if (isFunkyLobbyVenue(venue)) return FUNKY_LOBBY_LOCATION;
+  return null;
+}
+
 module.exports = {
   data: { ev: null, venue: null, dateChip: '', isFav: false, priceSub: '', error: '' },
 
@@ -33,6 +72,22 @@ module.exports = {
   },
   goRegister() {
     overlayRouter.open('/pages/register/register?id=' + this.data.ev.id);
+  },
+  openVenueMap() {
+    const venue = this.data.venue;
+    const location = resolveVenueLocation(venue);
+    if (!location) {
+      wx.showToast({ title: '地址缺少定位', icon: 'none' });
+      return;
+    }
+    wx.openLocation({
+      latitude: location.latitude,
+      longitude: location.longitude,
+      name: (venue && (venue.name || venue.cnName)) || 'Funky Lobby',
+      address: (venue && (venue.addressFull || venue.addressLine || venue.addressShort)) || '',
+      scale: 18,
+      fail: () => wx.showToast({ title: '地图打开失败', icon: 'none' }),
+    });
   },
   cancelRegister() {
     const ev = this.data.ev;

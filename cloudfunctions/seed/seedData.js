@@ -160,6 +160,8 @@ const VENUE_SETTINGS = {
   addressFull: '上海市徐汇区淮海中路 1680 号 · Funky Lobby',
   addressEn: '1680 Huaihai Middle Rd',
   mapLabel: 'HUAIHAI MIDDLE RD',
+  latitude: 31.207995,
+  longitude: 121.440812,
   booking: {
     qrImage: 'cloud://cloud1-d5gbek9nyfa557917.636c-cloud1-d5gbek9nyfa557917-1438454485/book/book_poster.jpg',
     qrCaption: '长按图中小程序码 · 打开订座 / 菜单',

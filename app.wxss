@@ -301,10 +301,13 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
   background: repeating-linear-gradient(45deg, rgba(242,193,46,0.04) 0 12px, transparent 12px 24px), var(--fl-screen-elev);
   border: 1px solid var(--fl-screen-rule);
 }
+.fl-map--tap { cursor: pointer; }
+.fl-map--pressed { border-color: var(--fl-screen-fg); background: repeating-linear-gradient(45deg, rgba(242,193,46,0.08) 0 12px, transparent 12px 24px), var(--fl-screen-elev); }
 .fl-map__label { position: absolute; left: 14px; top: 12px; font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); }
 .fl-map__pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); }
 .fl-map__addr { position: absolute; left: 12px; bottom: 10px; font-family: var(--fl-font-zh-body); font-size: 12px; color: var(--fl-screen-fg); }
 .fl-map__addr small { display: block; font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); margin-bottom: 2px; }
+.fl-map__open { position: absolute; right: 12px; bottom: 13px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--fl-screen-rule); border-radius: 50%; background: rgba(0,0,0,0.18); }
 
 /* ---------- Metric grid ---------- */
 .fl-metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 0 var(--fl-pad-x); }

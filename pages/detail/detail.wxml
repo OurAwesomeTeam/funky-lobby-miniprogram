@@ -81,7 +81,7 @@
         </view>
       </view>
     </view>
-    <view class="fl-map">
+    <view class="fl-map fl-map--tap" data-testid="detail-venue-map" bindtap="openVenueMap" hover-class="fl-map--pressed">
       <text class="fl-map__label">{{venue.mapLabel}}</text>
       <view class="fl-map__pin">
         <fl-icon name="pin" size="26" color="#F2C12E"></fl-icon>
@@ -89,6 +89,9 @@
       <view class="fl-map__addr">
         <small>{{venue.addressEn}}</small>
         {{venue.addressFull}}
+      </view>
+      <view class="fl-map__open">
+        <fl-icon name="arrow-right" size="14" color="#F2C12E" stroke-width="1.8"></fl-icon>
       </view>
     </view>
 
