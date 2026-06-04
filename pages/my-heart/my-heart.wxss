@@ -1,2 +1,12 @@
 /* This page is a thin host around <heart-mine>; all visuals live in the
    component and the global styles. */
+
+.fl-mine-host {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+fl-tabbar {
+  flex-shrink: 0;
+}

@@ -6,11 +6,12 @@
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  height: 100%;
+  height: auto;
 }
-.fl-mine .screen-scroll {
+.fl-mine .fl-mine-scroll {
   flex: 1;
   min-height: 0;
+  height: 0;
 }
 
 .fl-heart-empty {
