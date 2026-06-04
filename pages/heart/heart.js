@@ -13,8 +13,9 @@ Component({
     current: null, next: null, seekLabel: '',
     hasMatch: false, loading: true, empty: false, needsProfile: false,
     // 我的心动 panel: sheetY is the panel's translateY in px (0 = open,
-    // sheetH = fully closed below the fold).
-    sheetH: 0, sheetY: 0, sheetTopPad: 10, sheetOpen: false, sheetVisible: false, sheetDragging: false,
+    // sheetClosedY = fully closed below the fold).
+    sheetH: 0, sheetClosedY: 0, sheetY: 0, sheetTopPad: 10,
+    sheetOpen: false, sheetVisible: false, sheetDragging: false,
   },
 
   lifetimes: {
@@ -23,7 +24,9 @@ Component({
       const winH = win.windowHeight || 640;
       const h = Math.max(320, Math.round(winH));
       const sheetTopPad = (win.statusBarHeight || 0) + 10;
-      this.setData({ sheetH: h, sheetY: h, sheetTopPad });
+      this.setData({ sheetH: h, sheetClosedY: h, sheetY: h, sheetTopPad }, () => {
+        wx.nextTick(() => this.syncSheetMetrics());
+      });
     },
   },
 
@@ -33,9 +36,22 @@ Component({
     // while a heart profile is still required, so creating one and coming back
     // shows the deck.
     activate() {
+      this.syncSheetMetrics();
       if (this._loaded && !this.data.needsProfile) return;
       this._loaded = true;
       this.load();
+    },
+
+    syncSheetMetrics() {
+      const query = this.createSelectorQuery && this.createSelectorQuery();
+      if (!query) return;
+      query.select('.screen').boundingClientRect((rect) => {
+        if (!rect || !rect.height) return;
+        const h = Math.max(320, Math.round(rect.height));
+        const y = this.data.sheetOpen ? 0 : this.data.sheetClosedY;
+        if (h === this.data.sheetH && y === this.data.sheetY) return;
+        this.setData({ sheetH: h, sheetY: y });
+      }).exec();
     },
 
     load() {
@@ -127,7 +143,7 @@ Component({
       if (Math.abs(dy) > 6) this._dragged = true;
       let y = this._baseY + dy;
       if (y < 0) y = 0;
-      if (y > this.data.sheetH) y = this.data.sheetH;
+      if (y > this.data.sheetClosedY) y = this.data.sheetClosedY;
       this.setData({ sheetY: y });
     },
 
@@ -154,14 +170,15 @@ Component({
     },
 
     openSheet() {
+      this.syncSheetMetrics();
       this.setData({ sheetDragging: false, sheetVisible: true, sheetY: 0, sheetOpen: true });
       const mine = this.selectComponent('#heartMine');
       if (mine) mine.reload();
     },
 
     closeSheet() {
-      const h = this.data.sheetH;
-      this.setData({ sheetDragging: false, sheetY: h, sheetOpen: false });
+      const y = this.data.sheetClosedY || this.data.sheetH;
+      this.setData({ sheetDragging: false, sheetY: y, sheetOpen: false });
       setTimeout(() => { if (!this.data.sheetOpen) this.setData({ sheetVisible: false }); }, 280);
     },
 

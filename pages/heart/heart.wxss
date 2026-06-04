@@ -25,14 +25,14 @@
 
 .fl-mine-scrim {
   position: fixed; left: 0; top: 0; right: 0;
-  bottom: 0;
-  z-index: 390;
+  bottom: calc(60px + env(safe-area-inset-bottom));
+  z-index: 240;
   background: rgba(0, 0, 0, 0.55);
 }
 
 .fl-mine-sheet {
   position: fixed; left: 0; top: 0; right: 0;
-  z-index: 420;
+  z-index: 260;
   display: flex; flex-direction: column;
   background: var(--fl-screen-bg);
   border-radius: 0;
