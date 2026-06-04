@@ -1,1 +1,1 @@
-.fl-vis-card__text > text:first-child { display: block; font-family: var(--fl-font-zh-body); font-size: 13px; font-weight: 700; color: var(--fl-screen-fg); margin-bottom: 2px; }
+.fl-heart-cand-bar--admin { grid-template-columns: 1fr; }

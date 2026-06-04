@@ -1,72 +1,82 @@
-<view class="screen" wx:if="{{p}}">
-  <fl-topbar back="{{true}}" caption="Heart Admin" title="{{p.displayName}}"></fl-topbar>
+<view class="screen" wx:if="{{c}}" data-testid="admin-heart-profile-page">
+  <fl-topbar back="{{true}}" logo="{{true}}" caption="Funky Lobby" title="{{c.displayName}}"></fl-topbar>
 
   <scroll-view class="screen-scroll" scroll-y>
-    <view class="fl-status-strip {{p.visible ? '' : 'fl-status-strip--off'}}">
-      <view class="fl-status-strip__pip {{p.visible ? '' : 'fl-status-strip__pip--draft'}}"></view>
-      <view class="fl-status-strip__text">
-        {{p.visible ? '资料可见 · 出现在心动 Lobby' : '资料隐藏 · 不出现在心动 Lobby'}}
-        <text style="display:block;font-size:9px;letter-spacing:0.22em;text-transform:uppercase;color:var(--fl-screen-mute);margin-top:2px;">{{p.visible ? 'Visible · In Heart Lobby deck' : 'Hidden · Skipped by the deck'}}</text>
+    <view class="fl-heart-cand-photo">
+      <image src="{{c.photo}}" mode="aspectFill"></image>
+      <view class="fl-heart-card__photo-tint"></view>
+
+      <view wx:if="{{matched}}" class="fl-heart-stamp" data-testid="candidate-mutual-stamp">
+        <view class="fl-heart-stamp__svg">
+          <fl-icon name="heart-stamp" size="124" color="#F2C12E"></fl-icon>
+        </view>
+        <text class="fl-heart-stamp__text">互相{{'\n'}}心动</text>
+        <text class="fl-heart-stamp__sub">MUTUAL ♥</text>
       </view>
-      <text class="fl-status-strip__role">Admin only</text>
+
+      <view class="fl-heart-cand-photo__dots">
+        <view class="pd pd-active"></view>
+        <view class="pd"></view>
+        <view class="pd"></view>
+      </view>
     </view>
 
-    <view class="fl-admin-hp-hero">
-      <view class="fl-admin-hp-hero__photo {{p.visible ? '' : 'fl-admin-hp-hero__photo--hidden'}}">
-        <image class="fl-fill-img" src="{{p.photo}}" mode="aspectFill"></image>
-        <view wx:if="{{!p.visible}}" class="fl-admin-hp-hero__veil"><fl-icon name="eye-off" size="20" color="#F2C12E"></fl-icon><text>Hidden</text></view>
+    <view class="fl-heart-cand-headline">
+      <view class="fl-heart-cand-name">
+        {{c.displayName}}
+        <text class="fl-gender-mark">{{genderMark}}</text>
       </view>
-      <view class="fl-admin-hp-hero__head">
-        <view class="fl-admin-hp-hero__name">{{p.displayName}}<text class="fl-gender-mark">{{genderMark}}</text></view>
-        <view class="fl-admin-hp-hero__meta">{{p.metaLine}}</view>
-      </view>
+      <view class="fl-heart-cand-age">{{c.ageRange}} · {{c.city}}</view>
     </view>
 
-    <view class="fl-admin-hp-stats">
-      <view class="fl-admin-hp-stat"><text class="fl-admin-hp-stat__num">{{p.receivedLikes}}</text><text class="fl-admin-hp-stat__label">收到心动 · Likes</text></view>
-      <view class="fl-admin-hp-stats__sep"></view>
-      <view class="fl-admin-hp-stat"><text class="fl-admin-hp-stat__num">{{p.matches}}</text><text class="fl-admin-hp-stat__label">互相心动 · Matches</text></view>
-      <view class="fl-admin-hp-stats__sep"></view>
-      <view class="fl-admin-hp-stat"><text class="fl-admin-hp-stat__num">{{genderLabel}}</text><text class="fl-admin-hp-stat__label">性别 · Gender</text></view>
+    <view class="fl-heart-cand-tagline" data-testid="admin-heart-profile-tagline">「{{c.tagline}}」</view>
+
+    <view class="fl-heart-cand-facts" data-testid="admin-heart-profile-facts">
+      <view class="fl-heart-fact">
+        <text class="fl-heart-fact__label">职业 · Job</text>
+        <text class="fl-heart-fact__value">{{c.occupation}}</text>
+      </view>
+      <view class="fl-heart-fact">
+        <text class="fl-heart-fact__label">性别 · Gender</text>
+        <text class="fl-heart-fact__value">{{genderLabel}}</text>
+      </view>
+      <view class="fl-heart-fact">
+        <text class="fl-heart-fact__label">想认识 · Seeking</text>
+        <text class="fl-heart-fact__value">{{seekLabel}}</text>
+      </view>
+      <view wx:if="{{c.incomeRange}}" class="fl-heart-fact">
+        <text class="fl-heart-fact__label">收入 · Income</text>
+        <text class="fl-heart-fact__value">¥ {{c.incomeRange}}</text>
+      </view>
     </view>
 
     <view class="fl-section">
       <view class="fl-section__rule"></view>
-      <view class="fl-section__head"><fl-icon name="flower" size="12" color="#F2C12E"></fl-icon><view class="fl-section__head-col"><text class="fl-section__label">About · 介绍</text></view></view>
-    </view>
-    <view class="fl-admin-hp-bio">{{p.bio}}</view>
-
-    <view class="fl-section">
-      <view class="fl-section__rule"></view>
-      <view class="fl-section__head"><fl-icon name="flower" size="12" color="#F2C12E"></fl-icon><view class="fl-section__head-col"><text class="fl-section__label">Visibility · 资料可见性</text><text class="fl-section__title">管理员开关</text></view></view>
-    </view>
-
-    <view class="fl-vis-card">
-      <view class="fl-vis-card__head">
-        <view class="fl-vis-card__pip {{p.visible ? 'fl-vis-card__pip--on' : 'fl-vis-card__pip--off'}}">
-          <fl-icon name="{{p.visible ? 'eye' : 'eye-off'}}" size="14" color="#000000"></fl-icon>
-        </view>
-        <view class="fl-vis-card__text">
-          <text>{{p.visible ? '当前：可见 · Visible' : '当前：隐藏 · Hidden'}}</text>
-          <text style="display:block;font-family:var(--fl-font-zh-body);font-size:11px;color:var(--fl-screen-soft);line-height:1.45;">{{p.visible ? '资料会出现在 Heart Lobby 的划卡牌组里。' : '划卡牌组会跳过此资料，已配对的双方仍可见历史。'}}</text>
-        </view>
+      <view class="fl-section__head">
+        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+        <view class="fl-section__head-col"><text class="fl-section__label">About · 介绍</text></view>
       </view>
-
-      <view wx:if="{{p.flag && !p.visible}}" class="fl-vis-card__flag">
-        <text class="flag-cap">⚑ 隐藏原因</text>
-        {{p.flag}}
-      </view>
-
-      <view class="fl-vis-card__toggle {{p.visible ? '' : 'fl-vis-card__toggle--show'}}" bindtap="toggle">
-        <fl-icon name="{{p.visible ? 'eye-off' : 'eye'}}" size="14" color="{{p.visible ? '#F2C12E' : '#000000'}}"></fl-icon>
-        {{p.visible ? '隐藏此资料 · Hide profile' : '重新公开 · Make visible'}}
-      </view>
-
-      <view class="fl-vis-card__note">只有管理员可以切换可见性。每次切换都会记录在「操作日志」。</view>
+      <view class="fl-heart-cand-bio" data-testid="admin-heart-profile-bio">{{c.bio}}</view>
     </view>
 
     <view style="height:24px;"></view>
   </scroll-view>
+
+  <view class="fl-heart-cand-bar fl-heart-cand-bar--admin">
+    <view
+      class="fl-heart-cand-bar__btn {{c.visible ? 'fl-heart-cand-bar__btn--pass' : 'fl-heart-cand-bar__btn--like'}}"
+      data-testid="admin-heart-profile-toggle"
+      bindtap="toggle"
+    >
+      <fl-icon
+        name="{{c.visible ? 'eye-off' : 'eye'}}"
+        size="18"
+        color="{{c.visible ? '#F2C12E' : '#000000'}}"
+        stroke-width="1.8"
+      ></fl-icon>
+      {{c.visible ? '隐藏此资料' : '取消隐藏资料'}}
+    </view>
+  </view>
 
   <fl-tabbar active="admin-heart" admin="{{true}}"></fl-tabbar>
 </view>

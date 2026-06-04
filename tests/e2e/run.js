@@ -167,6 +167,17 @@ async function runCase(name, fn) {
   console.log('ok');
 }
 
+async function waitForSelector(page, selector, label, timeout) {
+  const deadline = Date.now() + (timeout || 8000);
+  let el = null;
+  while (Date.now() < deadline) {
+    el = await page.$(selector);
+    if (el) return el;
+    await sleep(300);
+  }
+  throw new Error(`${label || selector} 等待超时`);
+}
+
 // The 我的心动 UI now lives in the shared <heart-mine> component, so its data
 // and buttons are read/tapped through the component element rather than the
 // hosting page.
@@ -624,6 +635,24 @@ async function testAdminHeartMatches(miniProgram, envId) {
   const rowText = await rows[0].text();
   assert(rowText.includes(HEART.currentName), '管理员互相心动明细行没有显示当前用户昵称');
   assert(rowText.includes('E2E Mutual Target'), '管理员互相心动明细行没有显示对方昵称');
+
+  await tap(page, `[data-id="${HEART.mutualTargetId}"]`);
+  const host = await miniProgram.currentPage();
+  await waitForData(
+    host,
+    (d) => (d.overlayStack || []).some((item) => item.route === 'pages/admin-heart-profile/admin-heart-profile'),
+    '管理员心动资料详情弹层',
+  );
+  const detail = await waitForSelector(host, '[data-testid="admin-heart-profile-page"]', '管理员心动资料详情页');
+  const detailText = await detail.text();
+  assert(detailText.includes('E2E Mutual Target'), '管理员心动资料详情没有显示用户昵称');
+  const facts = await waitForSelector(host, '[data-testid="admin-heart-profile-facts"]', '管理员心动资料详情事实区');
+  assert((await facts.text()).includes('互联网 · 测试候选人'), '管理员心动资料详情没有显示普通详情页的职业字段');
+  const tagline = await waitForSelector(host, '[data-testid="admin-heart-profile-tagline"]', '管理员心动资料详情一句话介绍');
+  assert((await tagline.text()).includes('这是一张自动化测试候选卡。'), '管理员心动资料详情没有显示普通详情页的一句话介绍');
+  const bio = await waitForSelector(host, '[data-testid="admin-heart-profile-bio"]', '管理员心动资料详情用户介绍');
+  assert((await bio.text()).includes('用于验证喜欢、不喜欢和互相心动结果。'), '管理员心动资料详情没有显示用户介绍');
+  assert(await host.$('[data-testid="admin-heart-profile-toggle"]'), '管理员心动资料详情缺少显示/隐藏按钮');
 }
 
 async function testHeartSwipeToMine(miniProgram, envId) {
