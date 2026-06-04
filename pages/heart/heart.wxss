@@ -41,6 +41,11 @@
   will-change: transform;
 }
 .fl-mine-sheet.is-dragging { transition: none; }
+.fl-mine-sheet .fl-mine-host {
+  flex: 1;
+  min-height: 0;
+  height: 0;
+}
 
 .fl-mine-sheet__bar {
   flex-shrink: 0; position: relative;

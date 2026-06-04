@@ -12,7 +12,7 @@
     </view>
   </view>
 
-  <scroll-view class="screen-scroll fl-mine-scroll" scroll-y>
+  <scroll-view class="screen-scroll fl-mine-scroll" scroll-y enable-flex="{{true}}">
     <!-- PROFILE TAB -->
     <block wx:if="{{tab === 'profile'}}">
       <view wx:if="{{!hasProfile && !loading}}" class="fl-heart-empty">

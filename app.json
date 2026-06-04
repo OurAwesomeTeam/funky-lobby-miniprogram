@@ -24,6 +24,7 @@
   },
   "componentFramework": "glass-easel",
   "lazyCodeLoading": "requiredComponents",
+  "subPackages": [],
   "sitemapLocation": "sitemap.json",
   "style": "v2"
 }
