@@ -4,37 +4,25 @@ const auth = require('../../utils/auth.js');
 const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元' };
 
 // Converted from a Page to a Component: one of the views hosted by
-// pages/home/home, toggled with `hidden`. The 我的心动 sheet stays
-// position:fixed (viewport-relative), so its bottom offset still aligns above
-// the host's tab bar, which occupies the same band the old native tab bar did.
+// pages/home/home, toggled with `hidden`. The 我的心动 panel opens as a
+// viewport-fixed full-screen layer over the Lobby view.
 Component({
   options: { styleIsolation: 'apply-shared' },
   data: {
     current: null, next: null, seekLabel: '',
     hasMatch: false, loading: true, empty: false, needsProfile: false,
-    // 我的心动 sheet: sheetY is the sheet's translateY in px (0 = open,
+    // 我的心动 panel: sheetY is the panel's translateY in px (0 = open,
     // sheetH = fully closed below the fold).
-    sheetH: 0, sheetY: 0, sheetOpen: false, sheetVisible: false, sheetDragging: false,
+    sheetH: 0, sheetY: 0, sheetTopPad: 10, sheetOpen: false, sheetVisible: false, sheetDragging: false,
   },
 
   lifetimes: {
     attached() {
       const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
       const winH = win.windowHeight || 640;
-      const screenH = win.screenHeight || winH;
-      const safe = win.safeArea || {};
-      // With navigationStyle:custom, winH includes the status-bar region, so the
-      // sheet must leave room at the top or its title slides under the status bar
-      // / Dynamic Island. Mirror the CSS bottom offset (60 + home indicator) and
-      // reserve the status bar + a small gap up top.
-      const safeBottom = safe.bottom ? Math.max(0, screenH - safe.bottom) : 0;
-      const bottomOffset = 60 + safeBottom;
-      const topReserve = (win.statusBarHeight || 20) + 12;
-      const h = Math.max(
-        240,
-        Math.round(Math.min(winH * 0.9, winH - bottomOffset - topReserve))
-      );
-      this.setData({ sheetH: h, sheetY: h });
+      const h = Math.max(320, Math.round(winH));
+      const sheetTopPad = (win.statusBarHeight || 0) + 10;
+      this.setData({ sheetH: h, sheetY: h, sheetTopPad });
     },
   },
 
@@ -117,13 +105,14 @@ Component({
       });
     },
 
-    // ---- 我的心动 sheet: swipe up on the handle to slide it out ----
+    // ---- 我的心动 panel: swipe up on the handle to open it full screen ----
     onSheetTouchStart(e) {
       const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
       if (!t) return;
       this._startY = t.clientY;
       this._baseY = this.data.sheetY;
       this._startOpen = this.data.sheetOpen;
+      this._tapToggles = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.sheetToggle === 'true';
       this._dragged = false;
       this._lastDy = 0;
       this.setData({ sheetDragging: true, sheetVisible: true });
@@ -142,10 +131,14 @@ Component({
     },
 
     onSheetTouchEnd() {
-      // A tap (no real drag) toggles; a drag snaps by swipe direction so a light
-      // upward flick on the handle is enough to open (no need to drag it sky-high).
+      // The outer handle supports tap-to-toggle. The full-screen title bar only
+      // reacts to drags, so tapping the title does not close the panel.
       if (!this._dragged) {
-        if (this.data.sheetOpen) this.closeSheet(); else this.openSheet();
+        if (this._tapToggles) {
+          if (this.data.sheetOpen) this.closeSheet(); else this.openSheet();
+        } else {
+          this.openSheet();
+        }
         return;
       }
       const FLICK = 24; // px — a gentle swipe past this clearly shows intent

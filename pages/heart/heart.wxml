@@ -99,8 +99,9 @@
     <view wx:if="{{!needsProfile}}" class="fl-heart-deck-foot">✻ 划完今天的人，明天再来一轮 ✻</view>
   </scroll-view>
 
-  <!-- Swipe up (or tap) this handle to slide out the 我的心动 panel. -->
+  <!-- Swipe up (or tap) this handle to open the full-screen 我的心动 panel. -->
   <view class="fl-mine-handle" data-testid="heart-mine-handle"
+    data-sheet-toggle="true"
     bindtouchstart="onSheetTouchStart" bindtouchmove="onSheetTouchMove" bindtouchend="onSheetTouchEnd">
     <view class="fl-mine-handle__grip"></view>
     <view class="fl-mine-handle__label">
@@ -108,20 +109,21 @@
       <text>我的心动 · 上滑查看</text>
     </view>
   </view>
-  <!-- 我的心动 bottom sheet -->
+  <!-- 我的心动 full-screen panel -->
   <view wx:if="{{sheetVisible}}" class="fl-mine-scrim" bindtap="closeSheet"></view>
   <view class="fl-mine-sheet {{sheetDragging ? 'is-dragging' : ''}}"
     style="height:{{sheetH}}px; transform: translateY({{sheetY}}px);"
     data-testid="heart-mine-sheet">
-    <view class="fl-mine-sheet__grab"
+    <view class="fl-mine-sheet__bar fl-mine-sheet__grab" style="padding-top:{{sheetTopPad}}px;"
+      data-sheet-toggle="false"
       bindtouchstart="onSheetTouchStart" bindtouchmove="onSheetTouchMove" bindtouchend="onSheetTouchEnd">
-      <view class="fl-mine-sheet__grip"></view>
+      <view class="fl-mine-sheet__back" data-testid="heart-mine-back" catchtap="closeSheet">
+        <fl-icon name="back" size="11" color="#F2C12E"></fl-icon>
+        <text>Back</text>
+      </view>
       <view class="fl-mine-sheet__title">
         <text class="fl-mine-sheet__title-zh">我的心动</text>
         <text class="fl-mine-sheet__title-en">My Heart</text>
-      </view>
-      <view class="fl-mine-sheet__close" data-testid="heart-mine-close" catchtap="closeSheet">
-        <fl-icon name="x" size="14" color="#F2C12E"></fl-icon>
       </view>
     </view>
     <heart-mine class="fl-mine-host" id="heartMine" data-testid="heart-mine" auto="{{false}}"></heart-mine>
