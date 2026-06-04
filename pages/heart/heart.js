@@ -37,9 +37,15 @@ Component({
     // shows the deck.
     activate() {
       this.syncSheetMetrics();
+      if (this.data.sheetOpen) this.reloadMine();
       if (this._loaded && !this.data.needsProfile) return;
       this._loaded = true;
       this.load();
+    },
+
+    reloadMine() {
+      const mine = this.selectComponent('#heartMine');
+      if (mine && mine.reload) mine.reload();
     },
 
     syncSheetMetrics() {
@@ -172,8 +178,7 @@ Component({
     openSheet() {
       this.syncSheetMetrics();
       this.setData({ sheetDragging: false, sheetVisible: true, sheetY: 0, sheetOpen: true });
-      const mine = this.selectComponent('#heartMine');
-      if (mine) mine.reload();
+      this.reloadMine();
     },
 
     closeSheet() {

@@ -3,4 +3,10 @@
 module.exports = {
   data: { initTab: 'profile' },
   onLoad(q) { if (q && q.tab === 'results') this.setData({ initTab: 'results' }); },
+  onShow() {
+    wx.nextTick(() => {
+      const mine = this.selectComponent && this.selectComponent('#heartMine');
+      if (mine && mine.reload) mine.reload();
+    });
+  },
 };

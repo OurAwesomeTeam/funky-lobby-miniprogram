@@ -191,6 +191,13 @@ async function mineData(page) {
   return (await mineEl(page)).data();
 }
 
+function hasProfileRow(data, key, value) {
+  const sections = (data && data.me && data.me.profileSections) || [];
+  return sections.some((section) => (section.rows || []).some((row) => (
+    row.key === key && (value === undefined || row.value === value)
+  )));
+}
+
 async function mineTap(page, selector) {
   const host = await mineEl(page);
   // Prefer scoping into the component; fall back to a page-wide match.
@@ -657,6 +664,11 @@ async function testAdminHeartMatches(miniProgram, envId) {
 
 async function testHeartSwipeToMine(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
+  const seeded = await callCloudRaw(miniProgram, 'heartProfile', {
+    action: 'upsert',
+    data: Object.assign({}, CURRENT_PROFILE, { smoking: '' }),
+  });
+  assert.strictEqual(seeded && seeded.code, 0, '准备无抽烟习惯的当前资料失败');
 
   const page = await relaunch(miniProgram, '/pages/heart/heart');
   await waitForData(page, (d) => d.loading === false, '心动 Lobby 加载');
@@ -675,6 +687,17 @@ async function testHeartSwipeToMine(miniProgram, envId) {
   // The panel hosts the shared component, which loads the current user's profile.
   const mine = await waitForMine(page, (d) => d.loading === false && d.hasProfile === true, '面板内资料加载');
   assert.strictEqual(mine.hasProfile, true, '我的心动面板没有显示资料');
+  assert(!hasProfileRow(mine, 'smoking'), '未填写抽烟习惯时不应显示抽烟行');
+
+  await mineTap(page, '[data-testid="heart-profile-edit"]');
+  let host = await waitForRoute(miniProgram, '/pages/home/home');
+  let edit = await waitForSelector(host, 'overlay-heart-edit', '心动资料编辑弹层');
+  await waitForData(edit, (d) => d.form && d.form.displayName === CURRENT_PROFILE.displayName, '心动资料编辑表单加载');
+  await edit.setData({ 'form.smoking': '不抽烟' });
+  await tap(host, '[data-testid="heart-profile-save"]');
+  await waitForData(host, (d) => !(d.overlayStack || []).some((item) => item.route === 'pages/heart-edit/heart-edit'), '保存后关闭编辑弹层');
+  const refreshed = await waitForMine(page, (d) => d.me && d.me.smoking === '不抽烟' && hasProfileRow(d, 'smoking', '不抽烟'), '保存后即时显示抽烟习惯');
+  assert(hasProfileRow(refreshed, 'smoking', '不抽烟'), '保存抽烟习惯后我的资料没有即时显示');
 
   // Swiping back down closes it.
   const grab = await page.$('.fl-mine-sheet__grab');

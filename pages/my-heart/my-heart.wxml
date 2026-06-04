@@ -1,7 +1,7 @@
 <view class="screen">
   <fl-topbar back="{{true}}" logo="{{true}}" caption="Funky Lobby" title="我的心动"></fl-topbar>
 
-  <heart-mine class="fl-mine-host" data-testid="heart-mine" init-tab="{{initTab}}" auto="{{true}}"></heart-mine>
+  <heart-mine class="fl-mine-host" id="heartMine" data-testid="heart-mine" init-tab="{{initTab}}" auto="{{true}}"></heart-mine>
 
   <fl-tabbar active="heart"></fl-tabbar>
 </view>
