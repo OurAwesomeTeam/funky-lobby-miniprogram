@@ -37,7 +37,7 @@
 
   <view class="fl-confirm__copy">
     <view class="fl-welcome__eyebrow"><view class="dot"></view>{{ev.room || venue.room}} · Confirmed</view>
-    <text class="fl-display-font fl-confirm__title">FUNKY TIME{{'\n'}}AWAITS</text>
+    <text class="fl-confirm__title fl-confirm__title--zh">报名成功！<text class="fl-confirm__brand">Funky Lobby</text> 静候您的光临</text>
     <text class="fl-confirm__sub">{{ev.title}}{{'\n'}}{{ev.shortDate}} · {{ev.weekday}} · {{ev.startTime}}{{'\n'}}{{venue.addressFull}}</text>
   </view>
 

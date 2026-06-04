@@ -1,2 +1,13 @@
 .fl-confirm__title, .fl-confirm__stamp { white-space: pre-line; }
 .fl-confirm__title { font-family: var(--fl-font-display); }
+.fl-confirm__title--zh {
+  display: block;
+  max-width: 320px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  word-break: break-word;
+}
+.fl-confirm__brand { white-space: nowrap; }
