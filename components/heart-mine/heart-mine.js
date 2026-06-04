@@ -7,7 +7,12 @@ const overlayRouter = require('../../utils/overlay-router.js');
 
 const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他' };
 const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元/其他' };
-function mark(g) { return g === 'male' ? '♂' : (g === 'female' ? '♀' : '⚥'); }
+function mark(g) {
+  if (g === 'male') return '♂';
+  if (g === 'female') return '♀';
+  if (g === 'non_binary_or_other') return '⚥';
+  return '';
+}
 function normalizeTab(tab) { return tab === 'results' ? 'results' : 'profile'; }
 function compact(values) {
   return (values || []).filter((v) => v !== undefined && v !== null && String(v).trim() !== '');
@@ -17,7 +22,11 @@ function join(values) {
 }
 function row(key, label, value) {
   const text = join(Array.isArray(value) ? value : [value]);
-  return { key, label, value: text || '未填写', empty: !text };
+  return text ? { key, label, value: text } : null;
+}
+function section(title, rows) {
+  const visibleRows = (rows || []).filter(Boolean);
+  return visibleRows.length ? { title, rows: visibleRows } : null;
 }
 function decorateProfile(doc) {
   const me = Object.assign({}, doc, {
@@ -30,6 +39,7 @@ function decorateProfile(doc) {
   me.workLine = join([me.education || me.displayEducation, me.occupation || me.displayOccupation, me.mbti]);
   me.incomeLine = join([me.incomeRange || me.displayIncomeRange, me.companyName, me.schoolName || me.displaySchoolName]);
   me.extraLine = join([me.heightCm ? me.heightCm + 'cm' : '', me.hometown, me.livingStyle, me.relationshipStatus, me.childrenStatus]);
+  me.genderLabel = GENDER[me.gender] || '';
   me.storeLine = join([me.storeVisitFrequency].concat(me.storeTimeSlots || []));
   me.habitLine = join([me.smoking, me.drinking, me.fitness]);
   me.petLine = join(me.pets || []);
@@ -40,64 +50,49 @@ function decorateProfile(doc) {
   me.hasHabits = !!(me.habitLine || me.petLine || me.languageLine || me.planLine);
   me.hasInterests = !!(me.interestText || me.favoriteSinger);
   me.hasPrivacy = !!(me.privacy && (me.privacy.hideAge || me.privacy.hideIncomeEducation || me.privacy.hideDistrict));
+  me.factRows = [
+    row('gender', '本人性别 · Gender', me.genderLabel),
+    row('seeking', '想认识 · Seeking', me.seekingLabel),
+    row('goal', '交友目标 · Goal', me.datingGoal),
+    row('work', '学历职业 · Work', me.workLine),
+  ].filter(Boolean);
   me.profileSections = [
-    {
-      title: 'More · 补充资料',
-      rows: [
-        row('height', '身高', me.heightCm ? me.heightCm + 'cm' : ''),
-        row('hometown', '户籍地', me.hometown),
-        row('living', '居住', me.livingStyle),
-        row('relationship', '状态', me.relationshipStatus),
-        row('children', '子女', me.childrenStatus),
-      ],
-    },
-    {
-      title: 'Income · 经济信息',
-      rows: [
-        row('income', '收入', me.incomeRange || me.displayIncomeRange),
-        row('company', '公司', me.companyName),
-        row('school', '院校', me.schoolName || me.displaySchoolName),
-      ],
-    },
-    {
-      title: 'Funky Lobby · 门店',
-      rows: [
-        row('visit', '到店', me.storeVisitFrequency),
-        row('time', '时间', me.storeTimeSlots),
-      ],
-    },
-    {
-      title: 'Habits · 生活习惯',
-      rows: [
-        row('smoking', '抽烟', me.smoking),
-        row('drinking', '饮酒', me.drinking),
-        row('fitness', '健身', me.fitness),
-        row('pets', '宠物', me.pets),
-        row('languages', '语言', me.languages),
-      ],
-    },
-    {
-      title: 'Relationship · 婚恋规划',
-      rows: [
-        row('marriage', '规划', me.marriagePlan),
-        row('qualities', '看重', me.partnerQualities),
-      ],
-    },
-    {
-      title: 'Interests · 兴趣',
-      rows: [
-        row('interests', '标签', me.interestTags),
-        row('music', '音乐', me.favoriteSinger),
-      ],
-    },
-    {
-      title: 'About · 自我介绍',
-      rows: [
-        row('bio', '介绍', me.bio),
-        row('openers', '开场白', me.openersText),
-      ],
-    },
-  ];
+    section('More · 补充资料', [
+      row('height', '身高', me.heightCm ? me.heightCm + 'cm' : ''),
+      row('hometown', '户籍地', me.hometown),
+      row('living', '居住', me.livingStyle),
+      row('relationship', '状态', me.relationshipStatus),
+      row('children', '子女', me.childrenStatus),
+    ]),
+    section('Income · 经济信息', [
+      row('income', '收入', me.incomeRange || me.displayIncomeRange),
+      row('company', '公司', me.companyName),
+      row('school', '院校', me.schoolName || me.displaySchoolName),
+    ]),
+    section('Funky Lobby · 门店', [
+      row('visit', '到店', me.storeVisitFrequency),
+      row('time', '时间', me.storeTimeSlots),
+    ]),
+    section('Habits · 生活习惯', [
+      row('smoking', '抽烟', me.smoking),
+      row('drinking', '饮酒', me.drinking),
+      row('fitness', '健身', me.fitness),
+      row('pets', '宠物', me.pets),
+      row('languages', '语言', me.languages),
+    ]),
+    section('Relationship · 婚恋规划', [
+      row('marriage', '规划', me.marriagePlan),
+      row('qualities', '看重', me.partnerQualities),
+    ]),
+    section('Interests · 兴趣', [
+      row('interests', '标签', me.interestTags),
+      row('music', '音乐', me.favoriteSinger),
+    ]),
+    section('About · 自我介绍', [
+      row('bio', '介绍', me.bio),
+      row('openers', '开场白', me.openersText),
+    ]),
+  ].filter(Boolean);
   return me;
 }
 
@@ -150,7 +145,7 @@ Component({
         const me = decorateProfile(doc);
         this.setData({
           hasProfile: true, me,
-          genderLabel: GENDER[doc.gender] || '—', genderMark: mark(doc.gender),
+          genderLabel: me.genderLabel || '—', genderMark: mark(doc.gender),
           loading: false,
         });
       }).catch(() => this.setData({ loading: false }));

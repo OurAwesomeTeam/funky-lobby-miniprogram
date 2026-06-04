@@ -41,11 +41,11 @@
 
         <view wx:if="{{me.tagline}}" class="fl-heart-me-tagline">「{{me.tagline}}」</view>
 
-        <view class="fl-heart-cand-facts fl-heart-profile-facts">
-          <view class="fl-heart-fact"><text class="fl-heart-fact__label">本人性别 · Gender</text><text class="fl-heart-fact__value">{{genderLabel}}</text></view>
-          <view class="fl-heart-fact"><text class="fl-heart-fact__label">想认识 · Seeking</text><text class="fl-heart-fact__value">{{me.seekingLabel}}</text></view>
-          <view class="fl-heart-fact"><text class="fl-heart-fact__label">交友目标 · Goal</text><text class="fl-heart-fact__value">{{me.datingGoal}}</text></view>
-          <view class="fl-heart-fact"><text class="fl-heart-fact__label">学历职业 · Work</text><text class="fl-heart-fact__value">{{me.workLine}}</text></view>
+        <view wx:if="{{me.factRows && me.factRows.length}}" class="fl-heart-cand-facts fl-heart-profile-facts">
+          <view wx:for="{{me.factRows}}" wx:key="key" class="fl-heart-fact">
+            <text class="fl-heart-fact__label">{{item.label}}</text>
+            <text class="fl-heart-fact__value">{{item.value}}</text>
+          </view>
         </view>
 
         <view wx:for="{{me.profileSections}}" wx:key="title" wx:for-item="section" class="fl-heart-profile-section">
@@ -54,7 +54,7 @@
             wx:for="{{section.rows}}"
             wx:key="key"
             wx:for-item="row"
-            class="fl-heart-profile-row {{row.empty ? 'fl-heart-profile-row--empty' : ''}}"
+            class="fl-heart-profile-row"
             data-testid="heart-profile-row-{{row.key}}"
           >
             <text>{{row.label}}</text>

@@ -60,9 +60,6 @@
   line-height: 1.5;
   color: var(--fl-screen-fg);
 }
-.fl-heart-profile-row--empty text:last-child {
-  color: var(--fl-screen-mute);
-}
 .fl-heart-profile-tags {
   display: flex;
   flex-wrap: wrap;
