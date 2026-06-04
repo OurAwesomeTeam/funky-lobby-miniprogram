@@ -14,15 +14,15 @@ module.exports = {
     const eventReq = api.getEvent(this.eventId);
     const favsReq = api.listFavorites();
     const venueReq = api.getVenueSettings();
-    Promise.all([eventReq, favsReq, venueReq]).then(([ev, favs, venue]) => {
+    const registeredReq = auth.isLoggedIn()
+      ? api.isRegistered(this.eventId).catch(() => false)
+      : Promise.resolve(false);
+    Promise.all([eventReq, favsReq, venueReq, registeredReq]).then(([ev, favs, venue, registered]) => {
       if (!ev) return;
-      ev = Object.assign({}, ev, { registered: false });
+      ev = Object.assign({}, ev, { registered: !!registered });
       const dateChip = (ev.shortDate || '').replace('月', '.').replace('日', '');
       const priceSub = ev.price === 'FREE' ? '免费入场' : (ev.price === 'PWYC' ? 'Pay What You Can' : '门票');
       this.setData({ ev, venue, dateChip, priceSub, isFav: (favs || []).indexOf(ev.id) !== -1, error: '' });
-      if (auth.isLoggedIn()) {
-        api.isRegistered(ev.id).then((reg) => this.setData({ 'ev.registered': reg })).catch(() => {});
-      }
     }).catch((e) => this.setData({ error: (e && e.msg) || '加载失败' }));
   },
 
