@@ -1,6 +1,6 @@
 # E2E 自动化测试
 
-这套测试用 `miniprogram-automator` 驱动微信开发者工具模拟器，覆盖活动、收藏、报名、Profile 统计区、过往活动页、详情页取消报名、心动资料、个人中心心动入口显隐、喜欢/不喜欢/互相心动，以及主要页面是否避开状态栏、灵动岛、微信右上角胶囊和底部安全区。
+这套测试用 `miniprogram-automator` 驱动微信开发者工具模拟器，覆盖活动、收藏、报名、Profile 统计区、过往活动页、详情页取消报名、心动资料、个人中心心动入口显隐、喜欢/不喜欢/互相心动、管理员心动管理页的互相心动明细，以及主要页面是否避开状态栏、灵动岛、微信右上角胶囊和底部安全区。
 
 ## 前置条件
 
@@ -27,6 +27,37 @@ npm run test:e2e
 ```
 
 脚本会复制一个临时小程序到 `.e2e-tmp/project`，把其中的 `config.js` 改成固定测试环境 ID，然后打开临时项目运行测试。不会改当前仓库里的 `config.js`。
+
+可以按功能只跑一部分：
+
+```sh
+npm run test:e2e:list
+npm run test:e2e:events
+npm run test:e2e:heart
+npm run test:e2e:profile
+npm run test:e2e:ui
+```
+
+也可以直接传参数：
+
+```sh
+npm run test:e2e -- --suite=events
+npm run test:e2e -- --suite=heart
+npm run test:e2e -- --case=管理员心动管理可见互相心动
+```
+
+当前 suite：
+
+- `events`：活动 CRUD、收藏/报名/撤销、过往活动、详情页取消报名。
+- `profile`：个人中心统计区。
+- `heart`：心动资料、入口显隐、候选可见性、喜欢/不喜欢/互相心动、管理员心动管理、上滑打开我的心动。
+- `ui`：主要页面避开状态栏、灵动岛、微信右上角胶囊和底部安全区。
+
+如果同时有多个开发流程在跑，给当前流程设置独立的 `WECHAT_DEVTOOLS_PORT`，不要复用别的 DevTools 实例正在使用的端口：
+
+```sh
+WECHAT_DEVTOOLS_PORT=19473 npm run test:e2e:heart
+```
 
 ## 测试数据
 

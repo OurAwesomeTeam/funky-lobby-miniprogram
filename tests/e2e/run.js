@@ -27,28 +27,119 @@ const {
   CURRENT_PROFILE,
 } = require('./fixtures');
 
+const CASES = [
+  { suite: 'events', name: '活动 CRUD', fn: testEventCrud },
+  { suite: 'events', name: '收藏、报名与撤销', fn: testFavoriteAndRegistration },
+  { suite: 'events', name: '过往活动页', fn: testPastEventsPage },
+  { suite: 'events', name: '详情页取消报名', fn: testCancelRegistrationOnDetail },
+  { suite: 'profile', name: '个人中心统计区', fn: testProfileMetricRenderingAndNavigation },
+  { suite: 'heart', name: '心动资料 CRUD', fn: testHeartProfileCrud },
+  { suite: 'heart', name: '个人中心心动入口显隐', fn: testProfileHeartLobbyVisibility },
+  { suite: 'heart', name: '心动候选可见性', fn: testHeartCandidateVisibility },
+  { suite: 'heart', name: '喜欢、不喜欢与互相心动', fn: testHeartActions },
+  { suite: 'heart', name: '管理员心动管理可见互相心动', fn: testAdminHeartMatches },
+  { suite: 'heart', name: '上滑打开我的心动', fn: testHeartSwipeToMine },
+  { suite: 'ui', name: 'UI 不被系统区域遮挡', fn: testSystemChromeSafeDisplay },
+];
+
 async function main() {
+  const options = parseArgs(process.argv.slice(2));
+  if (options.help) {
+    printHelp();
+    return;
+  }
+  if (options.list) {
+    printCases();
+    return;
+  }
+  const selected = selectCases(options);
+  if (!selected.length) {
+    throw new Error(`没有匹配的 E2E 用例。可用 suite: ${suiteNames().join(', ')}`);
+  }
+
   const envId = assertEnv();
   const projectPath = copyProject();
   const miniProgram = await launch(projectPath);
   try {
-    await runCase('活动 CRUD', () => testEventCrud(miniProgram, envId));
-    await runCase('收藏、报名与撤销', () => testFavoriteAndRegistration(miniProgram, envId));
-    await runCase('个人中心统计区', () => testProfileMetricRenderingAndNavigation(miniProgram, envId));
-    await runCase('过往活动页', () => testPastEventsPage(miniProgram, envId));
-    await runCase('详情页取消报名', () => testCancelRegistrationOnDetail(miniProgram, envId));
-    await runCase('心动资料 CRUD', () => testHeartProfileCrud(miniProgram, envId));
-    await runCase('个人中心心动入口显隐', () => testProfileHeartLobbyVisibility(miniProgram, envId));
-    await runCase('心动候选可见性', () => testHeartCandidateVisibility(miniProgram, envId));
-    await runCase('喜欢、不喜欢与互相心动', () => testHeartActions(miniProgram, envId));
-    await runCase('上滑打开我的心动', () => testHeartSwipeToMine(miniProgram, envId));
-    await runCase('UI 不被系统区域遮挡', () => testSystemChromeSafeDisplay(miniProgram, envId));
+    console.log(`E2E cases: ${selected.map((c) => c.name).join(' / ')}`);
+    for (const testCase of selected) {
+      await runCase(testCase.name, () => testCase.fn(miniProgram, envId));
+    }
   } catch (e) {
     console.error(await dumpState(miniProgram));
     throw e;
   } finally {
     await miniProgram.close();
   }
+}
+
+function parseArgs(args) {
+  const options = { suites: [], cases: [], list: false, help: false };
+  args.forEach((arg) => {
+    if (arg === '--help' || arg === '-h') {
+      options.help = true;
+    } else if (arg === '--list') {
+      options.list = true;
+    } else if (arg.startsWith('--suite=')) {
+      options.suites.push(...splitValues(arg.slice('--suite='.length)));
+    } else if (arg.startsWith('--case=')) {
+      options.cases.push(...splitValues(arg.slice('--case='.length)));
+    } else if (arg.trim()) {
+      throw new Error(`未知 E2E 参数：${arg}`);
+    }
+  });
+  options.suites = unique(options.suites.map(normalizeFilter));
+  options.cases = unique(options.cases.map(normalizeFilter));
+  return options;
+}
+
+function splitValues(value) {
+  return String(value || '').split(',').map((v) => v.trim()).filter(Boolean);
+}
+
+function unique(values) {
+  return Array.from(new Set(values));
+}
+
+function normalizeFilter(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+function selectCases(options) {
+  if (!options.suites.length && !options.cases.length) return CASES;
+  return CASES.filter((testCase) => {
+    const suiteOk = !options.suites.length || options.suites.includes(normalizeFilter(testCase.suite));
+    const caseOk = !options.cases.length || options.cases.includes(normalizeFilter(testCase.name));
+    return suiteOk && caseOk;
+  });
+}
+
+function suiteNames() {
+  return unique(CASES.map((testCase) => testCase.suite));
+}
+
+function printCases() {
+  for (const suite of suiteNames()) {
+    console.log(`${suite}:`);
+    CASES.filter((testCase) => testCase.suite === suite).forEach((testCase) => {
+      console.log(`  - ${testCase.name}`);
+    });
+  }
+}
+
+function printHelp() {
+  console.log([
+    'Usage:',
+    '  npm run test:e2e',
+    '  npm run test:e2e -- --suite=events',
+    '  npm run test:e2e -- --suite=heart',
+    '  npm run test:e2e -- --case=管理员心动管理可见互相心动',
+    '',
+    'Options:',
+    '  --suite=<name>[,<name>]  Run suites: ' + suiteNames().join(', '),
+    '  --case=<name>[,<name>]   Run case names exactly as listed',
+    '  --list                  Print suites and cases without launching DevTools',
+  ].join('\n'));
 }
 
 async function eventIdsOnPage(page) {
@@ -485,6 +576,41 @@ async function testHeartActions(miniProgram, envId) {
   await mineTap(page, '[data-testid="heart-results-tab"]');
   data = await waitForMine(page, (d) => d.stats && d.stats.matchCount === 0, '撤回后互相心动数量');
   assert.strictEqual(data.stats.matchCount, 0, '撤回后互相心动数量没有回到 0');
+}
+
+async function testAdminHeartMatches(miniProgram, envId) {
+  await resetData(miniProgram, envId, { currentProfile: true, incomingLike: true, userRole: 'admin' });
+
+  const liked = await callCloudRaw(miniProgram, 'like', {
+    action: 'like',
+    toProfileId: HEART.mutualTargetId,
+  });
+  assert.strictEqual(liked && liked.code, 0, '管理员测试用户发起喜欢失败');
+  assert.strictEqual(liked.data && liked.data.matched, true, '没有生成互相心动');
+
+  const page = await relaunch(miniProgram, '/pages/admin-heart/admin-heart');
+  const data = await waitForData(
+    page,
+    (d) => d.totalMatches === 1 && (d.matchPairs || []).length === 1,
+    '管理员心动管理互相心动明细',
+  );
+  assert.strictEqual(data.totalMatches, 1, '管理员心动管理页没有显示互相心动总数');
+
+  const pair = (data.matchPairs || [])[0];
+  const profileIds = [pair && pair.a && pair.a.profileId, pair && pair.b && pair.b.profileId];
+  assert(profileIds.includes('e2e-heart-current'), '管理员互相心动明细缺少当前用户资料');
+  assert(profileIds.includes(HEART.mutualTargetId), '管理员互相心动明细缺少对方资料');
+
+  const current = (data.profiles || []).find((p) => p.id === 'e2e-heart-current');
+  const mutual = (data.profiles || []).find((p) => p.id === HEART.mutualTargetId);
+  assert(current && current.matches === 1, '管理员资料列表没有给当前用户标记互相心动数量');
+  assert(mutual && mutual.matches === 1, '管理员资料列表没有给对方资料标记互相心动数量');
+
+  const rows = await page.$$('.fl-admin-match-pair');
+  assert.strictEqual(rows.length, 1, '管理员心动管理页没有渲染互相心动明细行');
+  const rowText = await rows[0].text();
+  assert(rowText.includes(HEART.currentName), '管理员互相心动明细行没有显示当前用户昵称');
+  assert(rowText.includes('E2E Mutual Target'), '管理员互相心动明细行没有显示对方昵称');
 }
 
 async function testHeartSwipeToMine(miniProgram, envId) {
