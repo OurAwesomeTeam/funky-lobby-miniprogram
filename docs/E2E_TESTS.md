@@ -36,6 +36,7 @@ npm run test:e2e:events
 npm run test:e2e:heart
 npm run test:e2e:profile
 npm run test:e2e:ui
+npm run test:e2e:visual
 ```
 
 也可以直接传参数：
@@ -43,6 +44,7 @@ npm run test:e2e:ui
 ```sh
 npm run test:e2e -- --suite=events
 npm run test:e2e -- --suite=heart
+npm run test:e2e -- --suite=visual
 npm run test:e2e -- --case=管理员心动管理可见互相心动
 ```
 
@@ -52,11 +54,38 @@ npm run test:e2e -- --case=管理员心动管理可见互相心动
 - `profile`：个人中心统计区。
 - `heart`：心动资料、入口显隐、候选可见性、喜欢/不喜欢/互相心动、管理员心动管理、上滑打开我的心动。
 - `ui`：主要页面避开状态栏、灵动岛、微信右上角胶囊和底部安全区。
+- `visual`：关键页面和状态的截图快照，包括欢迎页、发现页、活动详情、报名确认、报名成功、个人中心、心动 Lobby、我的心动结果、管理员心动管理、无心动资料空态。
 
 如果同时有多个开发流程在跑，给当前流程设置独立的 `WECHAT_DEVTOOLS_PORT`，不要复用别的 DevTools 实例正在使用的端口：
 
 ```sh
 WECHAT_DEVTOOLS_PORT=19473 npm run test:e2e:heart
+```
+
+## 视觉快照
+
+`visual` suite 会把当前截图写到 `test-results/e2e-visual/current/`。这个目录已被 git 忽略，用来查看本次运行结果。
+
+```sh
+WECHAT_DEVTOOLS_PORT=19475 npm run test:e2e:visual
+```
+
+如果 `tests/e2e/visual-baselines/` 里有同名 baseline，测试会自动做截图 diff。diff 图会写到 `test-results/e2e-visual/diff/`。默认允许 1% 以内的像素差异，可以用环境变量调整：
+
+```sh
+E2E_VISUAL_MAX_DIFF_PERCENT=0.005 npm run test:e2e:visual
+```
+
+第一次建立或人工确认新版视觉后，可以更新 baseline：
+
+```sh
+WECHAT_DEVTOOLS_PORT=19475 npm run test:e2e:visual:update
+```
+
+如果希望缺少 baseline 时直接失败：
+
+```sh
+E2E_VISUAL_REQUIRE_BASELINE=1 npm run test:e2e:visual
 ```
 
 ## 测试数据
@@ -77,5 +106,6 @@ WECHAT_DEVTOOLS_PORT=19473 npm run test:e2e:heart
 - `云函数 e2eTestHelper 调用失败`：确认 helper 已部署到测试环境，且临时项目里的 `config.js` 指向同一个环境。
 - 页面元素找不到：先确认开发者工具打开的是 `.e2e-tmp/project`，再看失败日志里打印的当前页面和 page data。
 - `UI 不被系统区域遮挡` 失败：错误里会打印被遮挡元素的 `data-testid` 或 class、元素坐标和系统区域坐标。这个用例会 mock `getWindowInfo` / `getSystemInfoSync` / `getMenuButtonBoundingClientRect`，并检查主要页面里的文本、图片、按钮、CTA、自定义导航栏、固定底栏和 sheet。
+- `视觉快照` 失败：先看 `test-results/e2e-visual/current/` 和 `test-results/e2e-visual/diff/`。如果视觉变化是预期的，人工确认后再运行 `npm run test:e2e:visual:update` 更新 baseline。
 - 发现页加载失败：检查测试环境是否部署了 `api` 网关函数，`settings` 里是否存在 `_id: "venue"`。
 - 报错 `unknown_domain` / `unknown_action`：确认 `api` 已部署，且 `cloudfunctions/api/constants.js` 与 `utils/contract.js` 的 `DOMAIN_OF` 一致。

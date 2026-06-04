@@ -1,6 +1,11 @@
 const assert = require('assert');
 const { assertEnv, copyProject } = require('./project');
 const {
+  prepareVisualRun,
+  captureVisualSnapshot,
+  summarizeVisualResults,
+} = require('./visual');
+const {
   launch,
   relaunch,
   waitForRoute,
@@ -40,6 +45,7 @@ const CASES = [
   { suite: 'heart', name: '管理员心动管理可见互相心动', fn: testAdminHeartMatches },
   { suite: 'heart', name: '上滑打开我的心动', fn: testHeartSwipeToMine },
   { suite: 'ui', name: 'UI 不被系统区域遮挡', fn: testSystemChromeSafeDisplay },
+  { suite: 'visual', name: '视觉快照', fn: testVisualSnapshots },
 ];
 
 async function main() {
@@ -63,7 +69,7 @@ async function main() {
   try {
     console.log(`E2E cases: ${selected.map((c) => c.name).join(' / ')}`);
     for (const testCase of selected) {
-      await runCase(testCase.name, () => testCase.fn(miniProgram, envId));
+      await runCase(testCase.name, () => testCase.fn(miniProgram, envId, options));
     }
   } catch (e) {
     console.error(await dumpState(miniProgram));
@@ -74,7 +80,7 @@ async function main() {
 }
 
 function parseArgs(args) {
-  const options = { suites: [], cases: [], list: false, help: false };
+  const options = { suites: [], cases: [], list: false, help: false, updateVisualBaseline: false };
   args.forEach((arg) => {
     if (arg === '--help' || arg === '-h') {
       options.help = true;
@@ -84,6 +90,8 @@ function parseArgs(args) {
       options.suites.push(...splitValues(arg.slice('--suite='.length)));
     } else if (arg.startsWith('--case=')) {
       options.cases.push(...splitValues(arg.slice('--case='.length)));
+    } else if (arg === '--update-visual-baseline') {
+      options.updateVisualBaseline = true;
     } else if (arg.trim()) {
       throw new Error(`未知 E2E 参数：${arg}`);
     }
@@ -133,11 +141,13 @@ function printHelp() {
     '  npm run test:e2e',
     '  npm run test:e2e -- --suite=events',
     '  npm run test:e2e -- --suite=heart',
+    '  npm run test:e2e -- --suite=visual',
     '  npm run test:e2e -- --case=管理员心动管理可见互相心动',
     '',
     'Options:',
     '  --suite=<name>[,<name>]  Run suites: ' + suiteNames().join(', '),
     '  --case=<name>[,<name>]   Run case names exactly as listed',
+    '  --update-visual-baseline Update visual baseline images instead of comparing',
     '  --list                  Print suites and cases without launching DevTools',
   ].join('\n'));
 }
@@ -697,6 +707,111 @@ async function testSystemChromeSafeDisplay(miniProgram, envId) {
     if (spec.afterReady) await spec.afterReady(page);
     await assertPageAvoidsSystemChrome(page, display, spec.name);
   }
+}
+
+async function testVisualSnapshots(miniProgram, envId, options) {
+  const visual = prepareVisualRun({
+    updateBaseline: options && options.updateVisualBaseline,
+  });
+  const results = [];
+
+  await resetData(miniProgram, envId, {
+    currentProfile: true,
+    incomingLike: true,
+    pastEvents: true,
+    userRole: 'admin',
+  });
+  const liked = await callCloudRaw(miniProgram, 'like', {
+    action: 'like',
+    toProfileId: HEART.mutualTargetId,
+  });
+  assert.strictEqual(liked && liked.code, 0, '视觉快照准备互相心动失败');
+  assert.strictEqual(liked.data && liked.data.matched, true, '视觉快照没有生成互相心动');
+
+  const specs = [
+    {
+      name: 'welcome',
+      route: '/pages/welcome/welcome',
+      ready: (page) => waitForData(page, (d) => d.venue || d.error, '欢迎页视觉加载'),
+    },
+    {
+      name: 'discover',
+      route: '/pages/discover/discover',
+      ready: (page) => waitForData(page, (d) => d.loading === false || d.venue || d.error, '发现页视觉加载'),
+    },
+    {
+      name: 'event-detail',
+      route: `/pages/detail/detail?id=${EVENT_ID}`,
+      ready: (page) => waitForData(page, (d) => d.ev && d.venue, '活动详情视觉加载'),
+    },
+    {
+      name: 'register-confirm',
+      route: `/pages/register/register?id=${EVENT_ID}`,
+      ready: (page) => waitForData(page, (d) => d.ev && d.venue, '报名确认视觉加载'),
+    },
+    {
+      name: 'register-success',
+      route: `/pages/success/success?id=${EVENT_ID}`,
+      ready: (page) => waitForData(page, (d) => d.ev && d.venue, '报名成功视觉加载'),
+    },
+    {
+      name: 'profile',
+      route: '/pages/profile/profile',
+      ready: (page) => waitForData(
+        page,
+        (d) => d.loggedIn === true && d.statsLoading === false && d.heartProfileChecked === true,
+        '个人中心视觉加载',
+      ),
+    },
+    {
+      name: 'heart-deck',
+      route: '/pages/heart/heart',
+      ready: (page) => waitForData(page, (d) => d.loading === false && d.needsProfile === false, '心动 Lobby 视觉加载'),
+    },
+    {
+      name: 'my-heart-results',
+      route: '/pages/my-heart/my-heart?tab=results',
+      ready: (page) => waitForMine(
+        page,
+        (d) => d.loading === false && d.tab === 'results' && d.stats && d.stats.matchCount === 1,
+        '我的心动结果视觉加载',
+      ),
+    },
+    {
+      name: 'admin-heart',
+      route: '/pages/admin-heart/admin-heart',
+      ready: (page) => waitForData(
+        page,
+        (d) => d.totalMatches === 1 && (d.matchPairs || []).length === 1,
+        '管理员心动视觉加载',
+      ),
+    },
+  ];
+
+  for (const spec of specs) {
+    process.stdout.write(`\n  capture ${spec.name}... `);
+    const page = await relaunch(miniProgram, spec.route);
+    await spec.ready(page);
+    await sleep(500);
+    const result = await captureVisualSnapshot(miniProgram, spec.name, visual);
+    results.push(result);
+    process.stdout.write(`${result.status}`);
+  }
+
+  await resetData(miniProgram, envId, { userRole: 'user' });
+  process.stdout.write('\n  capture heart-profile-required... ');
+  const emptyHeart = await relaunch(miniProgram, '/pages/heart/heart');
+  await waitForData(
+    emptyHeart,
+    (d) => d.loading === false && d.needsProfile === true,
+    '无心动资料空态视觉加载',
+  );
+  await sleep(500);
+  const emptyResult = await captureVisualSnapshot(miniProgram, 'heart-profile-required', visual);
+  results.push(emptyResult);
+  process.stdout.write(`${emptyResult.status}`);
+
+  console.log(`\n  ${summarizeVisualResults(results, visual)}`);
 }
 
 async function installNotchedDisplayProfile(miniProgram) {
