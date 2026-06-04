@@ -32,7 +32,7 @@ const CURRENT_PROFILE = {
   incomeRange: '15-25k',
   tagline: '自动化测试资料',
   bio: '这是一份端到端测试创建的心动资料。',
-  photos: ['/images/heart_portrait_1.jpg'],
+  photos: ['/images/e2e_heart_daisy.jpg'],
   photoTint: 'none',
   roomNo: 'E2E',
 };

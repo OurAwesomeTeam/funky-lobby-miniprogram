@@ -26,6 +26,18 @@ const HIDDEN_TARGET = 'e2e-heart-hidden';
 const DRAFT_TARGET = 'e2e-heart-draft';
 const MUTUAL_OPENID = 'e2e-openid-mutual';
 
+const E2E_IMAGES = {
+  eventCover: '/images/e2e_event_open_night.jpg',
+  heartCurrent: '/images/e2e_heart_daisy.jpg',
+  heartPass: '/images/e2e_heart_pass.jpg',
+  heartLike: '/images/e2e_heart_like.jpg',
+  heartMutual: '/images/e2e_heart_mutual.jpg',
+  heartGenderMismatch: '/images/e2e_heart_gender_mismatch.jpg',
+  heartSeekingMismatch: '/images/e2e_heart_seeking_mismatch.jpg',
+  heartHidden: '/images/e2e_heart_hidden.jpg',
+  heartDraft: '/images/e2e_heart_draft.jpg',
+};
+
 function ok(data) { return { code: 0, data }; }
 function fail(code, msg) { return { code, msg }; }
 
@@ -108,7 +120,7 @@ function eventDoc() {
     endTime: '22:00',
     category: '测试',
     tags: ['测试', '自动化'],
-    cover: '/images/event_cover_white.png',
+    cover: E2E_IMAGES.eventCover,
     capacity: 8,
     going: 2,
     price: 'FREE',
@@ -138,7 +150,7 @@ function pastEventDoc(id, title, date, room) {
     endTime: '21:00',
     category: '测试',
     tags: ['测试', '过往'],
-    cover: '/images/event_cover_white.png',
+    cover: E2E_IMAGES.eventCover,
     capacity: 12,
     going: 1,
     price: 'FREE',
@@ -166,7 +178,7 @@ function heartProfile(id, openid, name, extra) {
     incomeRange: '25-50k',
     tagline: '这是一张自动化测试候选卡。',
     bio: '用于验证喜欢、不喜欢和互相心动结果。',
-    photos: ['/images/heart_portrait_1.jpg'],
+    photos: [E2E_IMAGES.heartPass],
     photoTint: 'none',
     roomNo: 'E2E',
     visible: true,
@@ -190,7 +202,7 @@ function currentProfile(openid) {
     incomeRange: '15-25k',
     tagline: '自动化测试资料',
     bio: '这是一份端到端测试创建的心动资料。',
-    photos: ['/images/heart_portrait_1.jpg'],
+    photos: [E2E_IMAGES.heartCurrent],
     photoTint: 'none',
     roomNo: 'E2E',
     visible: true,
@@ -241,22 +253,32 @@ async function reset(event) {
   }
 
   const profiles = [
-    heartProfile(PASS_TARGET, 'e2e-openid-pass', 'E2E Pass Target'),
-    heartProfile(LIKE_TARGET, 'e2e-openid-like', 'E2E Like Target'),
-    heartProfile(MUTUAL_TARGET, MUTUAL_OPENID, 'E2E Mutual Target'),
+    heartProfile(PASS_TARGET, 'e2e-openid-pass', 'E2E Pass Target', {
+      photos: [E2E_IMAGES.heartPass],
+    }),
+    heartProfile(LIKE_TARGET, 'e2e-openid-like', 'E2E Like Target', {
+      photos: [E2E_IMAGES.heartLike],
+    }),
+    heartProfile(MUTUAL_TARGET, MUTUAL_OPENID, 'E2E Mutual Target', {
+      photos: [E2E_IMAGES.heartMutual],
+    }),
     heartProfile(GENDER_MISMATCH_TARGET, 'e2e-openid-gender-mismatch', 'E2E Gender Mismatch', {
       gender: 'female',
       seekingGenders: ['female'],
+      photos: [E2E_IMAGES.heartGenderMismatch],
     }),
     heartProfile(SEEKING_MISMATCH_TARGET, 'e2e-openid-seeking-mismatch', 'E2E Seeking Mismatch', {
       gender: 'male',
       seekingGenders: ['male'],
+      photos: [E2E_IMAGES.heartSeekingMismatch],
     }),
     heartProfile(HIDDEN_TARGET, 'e2e-openid-hidden', 'E2E Hidden Target', {
       visible: false,
+      photos: [E2E_IMAGES.heartHidden],
     }),
     heartProfile(DRAFT_TARGET, 'e2e-openid-draft', 'E2E Draft Target', {
       status: 'draft',
+      photos: [E2E_IMAGES.heartDraft],
     }),
   ];
   if (event.currentProfile) profiles.push(currentProfile(OPENID));

@@ -215,7 +215,7 @@ async function testEventCrud(miniProgram, envId) {
       category: '测试',
       tags: ['测试'],
       schedule: [],
-      cover: '/images/event_cover_white.png',
+      cover: '/images/e2e_event_open_night.jpg',
     },
     tagsText: '测试 自动化',
     capacity: 9,
