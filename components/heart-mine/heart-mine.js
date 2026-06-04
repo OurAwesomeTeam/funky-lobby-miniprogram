@@ -15,13 +15,20 @@ function compact(values) {
 function join(values) {
   return compact(values).join(' · ');
 }
+function row(key, label, value) {
+  const text = join(Array.isArray(value) ? value : [value]);
+  return { key, label, value: text || '未填写', empty: !text };
+}
 function decorateProfile(doc) {
   const me = Object.assign({}, doc, {
     seekingLabel: (doc.seekingGenders || []).map((v) => SEEK[v] || v).join(' · '),
   });
-  me.basicLine = join([me.displayAge || me.ageRange, me.displayCity || me.city]);
-  me.workLine = join([me.displayEducation || me.education, me.displayOccupation || me.occupation, me.mbti]);
-  me.incomeLine = join([me.displayIncomeRange || me.incomeRange, me.companyName, me.displaySchoolName || me.schoolName]);
+  me.basicLine = join([
+    me.age && me.zodiac ? me.age + ' 岁 · ' + me.zodiac : (me.displayAge || me.ageRange),
+    me.city || me.displayCity,
+  ]);
+  me.workLine = join([me.education || me.displayEducation, me.occupation || me.displayOccupation, me.mbti]);
+  me.incomeLine = join([me.incomeRange || me.displayIncomeRange, me.companyName, me.schoolName || me.displaySchoolName]);
   me.extraLine = join([me.heightCm ? me.heightCm + 'cm' : '', me.hometown, me.livingStyle, me.relationshipStatus, me.childrenStatus]);
   me.storeLine = join([me.storeVisitFrequency].concat(me.storeTimeSlots || []));
   me.habitLine = join([me.smoking, me.drinking, me.fitness]);
@@ -33,6 +40,64 @@ function decorateProfile(doc) {
   me.hasHabits = !!(me.habitLine || me.petLine || me.languageLine || me.planLine);
   me.hasInterests = !!(me.interestText || me.favoriteSinger);
   me.hasPrivacy = !!(me.privacy && (me.privacy.hideAge || me.privacy.hideIncomeEducation || me.privacy.hideDistrict));
+  me.profileSections = [
+    {
+      title: 'More · 补充资料',
+      rows: [
+        row('height', '身高', me.heightCm ? me.heightCm + 'cm' : ''),
+        row('hometown', '户籍地', me.hometown),
+        row('living', '居住', me.livingStyle),
+        row('relationship', '状态', me.relationshipStatus),
+        row('children', '子女', me.childrenStatus),
+      ],
+    },
+    {
+      title: 'Income · 经济信息',
+      rows: [
+        row('income', '收入', me.incomeRange || me.displayIncomeRange),
+        row('company', '公司', me.companyName),
+        row('school', '院校', me.schoolName || me.displaySchoolName),
+      ],
+    },
+    {
+      title: 'Funky Lobby · 门店',
+      rows: [
+        row('visit', '到店', me.storeVisitFrequency),
+        row('time', '时间', me.storeTimeSlots),
+      ],
+    },
+    {
+      title: 'Habits · 生活习惯',
+      rows: [
+        row('smoking', '抽烟', me.smoking),
+        row('drinking', '饮酒', me.drinking),
+        row('fitness', '健身', me.fitness),
+        row('pets', '宠物', me.pets),
+        row('languages', '语言', me.languages),
+      ],
+    },
+    {
+      title: 'Relationship · 婚恋规划',
+      rows: [
+        row('marriage', '规划', me.marriagePlan),
+        row('qualities', '看重', me.partnerQualities),
+      ],
+    },
+    {
+      title: 'Interests · 兴趣',
+      rows: [
+        row('interests', '标签', me.interestTags),
+        row('music', '音乐', me.favoriteSinger),
+      ],
+    },
+    {
+      title: 'About · 自我介绍',
+      rows: [
+        row('bio', '介绍', me.bio),
+        row('openers', '开场白', me.openersText),
+      ],
+    },
+  ];
   return me;
 }
 

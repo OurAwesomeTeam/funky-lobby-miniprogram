@@ -48,34 +48,17 @@
           <view class="fl-heart-fact"><text class="fl-heart-fact__label">学历职业 · Work</text><text class="fl-heart-fact__value">{{me.workLine}}</text></view>
         </view>
 
-        <view wx:if="{{me.hasExtra}}" class="fl-heart-profile-section">
-          <view class="fl-heart-profile-section__title">More · 补充资料</view>
-          <view wx:if="{{me.extraLine}}" class="fl-heart-profile-row"><text>基础</text><text>{{me.extraLine}}</text></view>
-          <view wx:if="{{me.incomeLine}}" class="fl-heart-profile-row"><text>经济</text><text>{{me.incomeLine}}</text></view>
-          <view wx:if="{{me.storeLine}}" class="fl-heart-profile-row"><text>到店</text><text>{{me.storeLine}}</text></view>
-        </view>
-
-        <view wx:if="{{me.hasHabits}}" class="fl-heart-profile-section">
-          <view class="fl-heart-profile-section__title">Habits · 生活习惯</view>
-          <view wx:if="{{me.habitLine}}" class="fl-heart-profile-row"><text>烟酒健身</text><text>{{me.habitLine}}</text></view>
-          <view wx:if="{{me.petLine}}" class="fl-heart-profile-row"><text>宠物</text><text>{{me.petLine}}</text></view>
-          <view wx:if="{{me.languageLine}}" class="fl-heart-profile-row"><text>语言</text><text>{{me.languageLine}}</text></view>
-          <view wx:if="{{me.planLine}}" class="fl-heart-profile-row"><text>婚恋</text><text>{{me.planLine}}</text></view>
-        </view>
-
-        <view wx:if="{{me.hasInterests}}" class="fl-heart-profile-section">
-          <view class="fl-heart-profile-section__title">Interests · 兴趣</view>
-          <view wx:if="{{me.interestText}}" class="fl-heart-profile-tags">
-            <text wx:for="{{me.interestTags}}" wx:key="*this">{{item}}</text>
-          </view>
-          <view wx:if="{{me.favoriteSinger}}" class="fl-heart-profile-row"><text>音乐</text><text>{{me.favoriteSinger}}</text></view>
-        </view>
-
-        <view wx:if="{{me.bio || me.openersText.length}}" class="fl-heart-profile-section">
-          <view class="fl-heart-profile-section__title">About · 自我介绍</view>
-          <view wx:if="{{me.bio}}" class="fl-heart-cand-bio fl-heart-cand-bio--mine">{{me.bio}}</view>
-          <view wx:if="{{me.openersText.length}}" class="fl-heart-profile-openers">
-            <view wx:for="{{me.openersText}}" wx:key="*this">“{{item}}”</view>
+        <view wx:for="{{me.profileSections}}" wx:key="title" wx:for-item="section" class="fl-heart-profile-section">
+          <view class="fl-heart-profile-section__title">{{section.title}}</view>
+          <view
+            wx:for="{{section.rows}}"
+            wx:key="key"
+            wx:for-item="row"
+            class="fl-heart-profile-row {{row.empty ? 'fl-heart-profile-row--empty' : ''}}"
+            data-testid="heart-profile-row-{{row.key}}"
+          >
+            <text>{{row.label}}</text>
+            <text>{{row.value}}</text>
           </view>
         </view>
 
