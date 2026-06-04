@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js');
+const overlayRouter = require('../../utils/overlay-router.js');
 
 const KIND_GLYPH = { signup: '✓', full: '!', draft: '✎', cancel: '×', system: '✻' };
 const TAG_LABEL = { published: 'Published', draft: 'Draft', completed: 'Completed' };
@@ -40,8 +41,8 @@ Component({
       }).catch(() => {});
     },
 
-    openFilter(e) { wx.navigateTo({ url: '/pages/admin-events/admin-events?filter=' + e.currentTarget.dataset.filter }); },
-    openEdit(e) { wx.navigateTo({ url: '/pages/admin-edit/admin-edit?id=' + e.currentTarget.dataset.id }); },
+    openFilter(e) { overlayRouter.open('/pages/admin-events/admin-events?filter=' + e.currentTarget.dataset.filter); },
+    openEdit(e) { overlayRouter.open('/pages/admin-edit/admin-edit?id=' + e.currentTarget.dataset.id); },
     delMessage(e) {
       const id = e.currentTarget.dataset.id;
       const messages = this.data.messages.filter((m) => m.id !== id);

@@ -9,6 +9,17 @@
     "view-profile": "/pages/profile/profile",
     "view-admin": "/pages/admin/admin",
     "view-admin-heart": "/pages/admin-heart/admin-heart",
-    "fl-tabbar": "/components/tabbar/tabbar"
+    "fl-tabbar": "/components/tabbar/tabbar",
+    "overlay-detail": "/components/page-overlays/detail/detail",
+    "overlay-register": "/components/page-overlays/register/register",
+    "overlay-success": "/components/page-overlays/success/success",
+    "overlay-my-events": "/components/page-overlays/my-events/my-events",
+    "overlay-candidate": "/components/page-overlays/candidate/candidate",
+    "overlay-my-heart": "/components/page-overlays/my-heart/my-heart",
+    "overlay-heart-edit": "/components/page-overlays/heart-edit/heart-edit",
+    "overlay-admin-events": "/components/page-overlays/admin-events/admin-events",
+    "overlay-admin-edit": "/components/page-overlays/admin-edit/admin-edit",
+    "overlay-admin-registrations": "/components/page-overlays/admin-registrations/admin-registrations",
+    "overlay-admin-heart-profile": "/components/page-overlays/admin-heart-profile/admin-heart-profile"
   }
 }

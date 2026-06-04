@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js');
+const overlayRouter = require('../../utils/overlay-router.js');
 
 function mark(g) { return g === 'male' ? '♂' : (g === 'female' ? '♀' : '⚥'); }
 
@@ -44,6 +45,6 @@ Component({
       });
     },
 
-    openProfile(e) { wx.navigateTo({ url: '/pages/admin-heart-profile/admin-heart-profile?id=' + e.currentTarget.dataset.id }); },
+    openProfile(e) { overlayRouter.open('/pages/admin-heart-profile/admin-heart-profile?id=' + e.currentTarget.dataset.id); },
   },
 });

@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js');
+const overlayRouter = require('../../utils/overlay-router.js');
 
 Component({
   options: { styleIsolation: 'apply-shared' },
@@ -27,10 +28,10 @@ Component({
       });
     },
     onOpen() {
-      wx.navigateTo({ url: '/pages/detail/detail?id=' + this.data.event.id });
+      overlayRouter.open('/pages/detail/detail?id=' + this.data.event.id);
     },
     onRegister(e) {
-      wx.navigateTo({ url: '/pages/register/register?id=' + this.data.event.id });
+      overlayRouter.open('/pages/register/register?id=' + this.data.event.id);
     },
     onToggleFavorite(e) {
       const id = this.data.event && this.data.event.id;

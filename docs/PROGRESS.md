@@ -15,6 +15,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 - **自动化测试环境**：`cloud1-d5gbek9nyfa557917`
 - **架构**：读写都走云函数（集合保持"仅云函数可访问"，无需手工配安全规则）；前端统一经 `utils/api.js`，云端文档 `_id` 归一为 `id` 兼容旧 WXML。
 - **主界面模式**：底部主导航现在由 `pages/home/home` 单页宿主管理，`utils/store.js` 持久化 `appMode=user/admin`。`Events@Lobby` 进入普通用户 UI，`Staff Entrance` 进入管理员 UI；账号的管理员权限仍由 `isAdmin` 单独表示。
+- **返回页策略**：带 `Back` 顶栏的二级页面已改为 `pages/home/home` 内部 overlay。用户从主界面进入详情、报名、我的活动、候选资料、编辑页和管理详情时，不再触发小程序系统页面回退动画；旧页面路由仍保留给直达和自动化。
 
 ## 二、技术架构
 
@@ -97,6 +98,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 | `appMode=user/admin` 区分当前 UI 面向普通用户还是管理员；`isAdmin` 只表示账号权限 | ✅ |
 | 修复自定义组件上 `hidden` 不稳定导致的多视图叠加，改用原生 `<view hidden>` 包裹子组件 | ✅ |
 | `utils/cloud.js` 的 `wx.cloud.callFunction` 包装增加 `complete` 兜底，避免 DevTools 下成功写库但页面 Promise 没收口 | ✅ |
+| 所有带 `Back` 的二级页面接入 `utils/overlay-router.js`，在宿主页内作为右滑 overlay 打开/收起，避免返回动画边缘闪屏 | ✅ |
 
 ### 资源与打包 ✅
 - 内容图片（活动/人物照）移出主包到 `cloud-assets/`（已排除打包），并上传云存储用 fileID
@@ -152,6 +154,10 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
   后用原生 `require('./lib-..')` 共享（getRole/信封/鉴权/ensureUser/性别校验等不再重复抄写；
   函数内保持**扁平单层**文件，因为本机版微信 CLI `--r` 部署不递归子目录）。
   客户端按旧名调用、`utils/cloud.js` 经 `DOMAIN_OF` 路由；把 `DOMAIN_OF` 清空即可回退到旧函数。
+- **Back 页面 overlay 化**：`pages/home/home` 是底部主导航宿主；从宿主页打开的二级页面通过
+  `utils/overlay-router.js` 进入 `overlayStack`，复用原页面的 `*.logic.js` 和
+  `components/page-overlays/*`。这样 Back 只做同页 `transform` 收起，下面的主视图保持挂载，避免系统
+  `navigateBack` 转场时左侧露出重绘帧。旧 `pages/*` 入口仍保留，用于直达链接和测试。
 - **契约镜像两份**：`cloudfunctions/api/constants.js` 与 `utils/contract.js` 内容相同、各放一份
   （客户端与云函数打包隔离无法共享 require），改 domain/action 必须同步两处。
 - **读写都走云函数**：省去手工配安全规则，且能 CLI 全程部署 + 自动化验证。

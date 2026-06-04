@@ -4,6 +4,7 @@
   flex-direction: column;
   background: #000000;
   overflow: hidden;
+  position: relative;
 }
 
 .fl-home__views {
@@ -17,6 +18,24 @@
   flex: 0 0 auto;
   position: relative;
   z-index: 300;
+}
+
+.fl-page-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: #000000;
+  overflow: hidden;
+  transform: translateX(0);
+  transition: transform 260ms ease;
+  will-change: transform;
+}
+
+.fl-page-overlay--entering,
+.fl-page-overlay--closing {
+  transform: translateX(100%);
 }
 
 /* Each visible view fills the box above the tab bar. Only one view is ever

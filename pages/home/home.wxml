@@ -20,4 +20,20 @@
   </view>
 
   <fl-tabbar class="fl-home__bar" active="{{view}}" admin="{{admin}}"></fl-tabbar>
+
+  <block wx:for="{{overlayStack}}" wx:key="key">
+    <view class="fl-page-overlay {{item.entering ? 'fl-page-overlay--entering' : ''}} {{item.closing ? 'fl-page-overlay--closing' : ''}}" style="z-index:{{item.zIndex}};">
+      <overlay-detail wx:if="{{item.route === 'pages/detail/detail'}}" query="{{item.query}}" active="{{item.active}}"></overlay-detail>
+      <overlay-register wx:if="{{item.route === 'pages/register/register'}}" query="{{item.query}}" active="{{item.active}}"></overlay-register>
+      <overlay-success wx:if="{{item.route === 'pages/success/success'}}" query="{{item.query}}" active="{{item.active}}"></overlay-success>
+      <overlay-my-events wx:if="{{item.route === 'pages/my-events/my-events'}}" query="{{item.query}}" active="{{item.active}}"></overlay-my-events>
+      <overlay-candidate wx:if="{{item.route === 'pages/candidate/candidate'}}" query="{{item.query}}" active="{{item.active}}"></overlay-candidate>
+      <overlay-my-heart wx:if="{{item.route === 'pages/my-heart/my-heart'}}" query="{{item.query}}" active="{{item.active}}"></overlay-my-heart>
+      <overlay-heart-edit wx:if="{{item.route === 'pages/heart-edit/heart-edit'}}" query="{{item.query}}" active="{{item.active}}"></overlay-heart-edit>
+      <overlay-admin-events wx:if="{{item.route === 'pages/admin-events/admin-events'}}" query="{{item.query}}" active="{{item.active}}"></overlay-admin-events>
+      <overlay-admin-edit wx:if="{{item.route === 'pages/admin-edit/admin-edit'}}" query="{{item.query}}" active="{{item.active}}"></overlay-admin-edit>
+      <overlay-admin-registrations wx:if="{{item.route === 'pages/admin-registrations/admin-registrations'}}" query="{{item.query}}" active="{{item.active}}"></overlay-admin-registrations>
+      <overlay-admin-heart-profile wx:if="{{item.route === 'pages/admin-heart-profile/admin-heart-profile'}}" query="{{item.query}}" active="{{item.active}}"></overlay-admin-heart-profile>
+    </view>
+  </block>
 </view>

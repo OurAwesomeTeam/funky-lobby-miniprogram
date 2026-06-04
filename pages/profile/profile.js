@@ -3,6 +3,7 @@ const store = require('../../utils/store.js');
 const auth = require('../../utils/auth.js');
 const api = require('../../utils/api.js');
 const myEvents = require('../../utils/myEvents.js');
+const overlayRouter = require('../../utils/overlay-router.js');
 
 // Converted from a Page to a Component: one of the views hosted by
 // pages/home/home, toggled with `hidden`. profile is shared by both the user
@@ -105,9 +106,9 @@ Component({
       auth.ensureLogin(this).then((ok) => { if (ok) this.refresh(); });
     },
 
-    goHeart() { wx.navigateTo({ url: '/pages/my-heart/my-heart?tab=results' }); },
-    goMyEvents() { wx.navigateTo({ url: '/pages/my-events/my-events?view=upcoming' }); },
-    goPastEvents() { wx.navigateTo({ url: '/pages/my-events/my-events?view=past' }); },
+    goHeart() { overlayRouter.open('/pages/my-heart/my-heart?tab=results'); },
+    goMyEvents() { overlayRouter.open('/pages/my-events/my-events?view=upcoming'); },
+    goPastEvents() { overlayRouter.open('/pages/my-events/my-events?view=past'); },
     signOut() {
       store.setAdmin(false);
       store.setAppMode(store.APP_MODE_USER);

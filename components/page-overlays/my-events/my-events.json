@@ -1,0 +1,9 @@
+{
+  "component": true,
+  "usingComponents": {
+    "fl-icon": "/components/icon/icon",
+    "fl-topbar": "/components/topbar/topbar",
+    "fl-tabbar": "/components/tabbar/tabbar",
+    "fl-event-card": "/components/event-card/event-card"
+  }
+}

@@ -3,6 +3,7 @@
 // data-loading logic live in one place.
 const api = require('../../utils/api.js');
 const store = require('../../utils/store.js');
+const overlayRouter = require('../../utils/overlay-router.js');
 
 const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他', private: '暂不公开' };
 const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元/其他' };
@@ -86,11 +87,11 @@ Component({
     },
 
     switchTab(e) { this.setData({ tab: e.currentTarget.dataset.tab }); },
-    goEdit() { wx.navigateTo({ url: '/pages/heart-edit/heart-edit' }); },
+    goEdit() { overlayRouter.open('/pages/heart-edit/heart-edit'); },
     openMatch(e) {
       const id = e.currentTarget.dataset.id;
       if (!id) return;
-      wx.navigateTo({ url: '/pages/candidate/candidate?id=' + encodeURIComponent(id) + '&matched=1' });
+      overlayRouter.open('/pages/candidate/candidate?id=' + encodeURIComponent(id) + '&matched=1');
     },
 
     removeProfile() {

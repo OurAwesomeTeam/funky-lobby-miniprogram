@@ -20,7 +20,7 @@ Component({
   },
   methods: {
     onBack() {
-      wx.navigateBack({ delta: 1, fail: () => {} });
+      require('../../utils/overlay-router.js').back();
     },
   },
 });

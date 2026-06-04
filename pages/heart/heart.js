@@ -1,5 +1,6 @@
 const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
+const overlayRouter = require('../../utils/overlay-router.js');
 
 const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元' };
 
@@ -164,9 +165,9 @@ Component({
       setTimeout(() => { if (!this.data.sheetOpen) this.setData({ sheetVisible: false }); }, 280);
     },
 
-    openCandidate() { if (this.data.current) wx.navigateTo({ url: '/pages/candidate/candidate?id=' + this.data.current.id }); },
-    openMatched() { if (this.matched) wx.navigateTo({ url: '/pages/candidate/candidate?id=' + this.matched.profileId + '&matched=1' }); },
+    openCandidate() { if (this.data.current) overlayRouter.open('/pages/candidate/candidate?id=' + this.data.current.id); },
+    openMatched() { if (this.matched) overlayRouter.open('/pages/candidate/candidate?id=' + this.matched.profileId + '&matched=1'); },
     dismissMatch() { this.setData({ hasMatch: false }); },
-    goEdit() { wx.navigateTo({ url: '/pages/heart-edit/heart-edit' }); },
+    goEdit() { overlayRouter.open('/pages/heart-edit/heart-edit'); },
   },
 });

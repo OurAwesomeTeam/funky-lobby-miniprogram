@@ -25,6 +25,7 @@ function goTab(id) {
 
   if (hostIdx !== -1) {
     const host = stack[hostIdx];
+    if (host && host.closeAllOverlays) host.closeAllOverlays({ immediate: true });
     if (host && host.switchView) host.switchView(id);
     const delta = stack.length - 1 - hostIdx;
     if (delta > 0) {

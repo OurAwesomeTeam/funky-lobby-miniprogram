@@ -21,11 +21,12 @@ matching flow and a back-of-house admin mode.
 - `components/`
   - `icon` — renders the design's SVG icon set + flower/heart-stamp as colored data-URI images
   - `topbar` — in-screen sticky bar (status-bar spacer, centered logo, back pill, action slot)
-  - `tabbar` — secondary-page bottom tab shortcut; main tabs use the framework-level `custom-tab-bar/`
+  - `tabbar` — bottom tab shortcut rendered inside `pages/home/home`
   - `event-card` — fullbleed overlay event card (favorite toggle, registered stamp, CTA)
-- `custom-tab-bar/` — fixed bottom tab bar for primary user/admin tabs
+- `components/page-overlays/` — overlay wrappers that reuse existing page markup and logic for Back-capable pages
+- `utils/overlay-router.js` — opens Back-capable pages inside the `home` overlay stack when possible, with old page routes kept as fallback
 - `pages/` — 16 screens:
-  - Entry: `welcome`, `signin`
+  - Entry: `welcome`, `home`
   - Events: `discover`, `detail`, `register`, `success`, `my-events`
   - Heart Lobby: `heart`, `candidate`, `my-heart`
   - `profile`
@@ -34,7 +35,7 @@ matching flow and a back-of-house admin mode.
 ## Flows
 
 - **Welcome** → Check In → **Sign In** → Discover (user). "Staff Entrance" → admin mode.
-- Discover sorts events Registered → Favorited → others, each by date. Tap a card → Detail → Sign Up → Success.
+- Discover sorts events Registered → Favorited → others, each by date. Tap a card → Detail → Sign Up → Success. From the `home` host, these Back-capable screens open as right-slide overlays instead of pushed pages.
 - **Heart**: swipe deck only shows candidates whose gender preferences match both sides; like/pass cycles, tap card → candidate profile; match banner → matched profile with yellow mutual stamp. "我的心动" has Profile + 互相心动 tabs.
 - **Admin**: workbench metrics drill into filtered event lists; events open the editor. Heart admin manages per-profile visibility (toggle inside the detail page; the deck/list reflect it).
 - Sign Out (Profile) clears the session and returns to Welcome.

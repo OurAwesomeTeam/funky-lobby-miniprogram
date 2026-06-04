@@ -1,0 +1,8 @@
+{
+  "component": true,
+  "usingComponents": {
+    "fl-topbar": "/components/topbar/topbar",
+    "fl-tabbar": "/components/tabbar/tabbar",
+    "heart-mine": "/components/heart-mine/heart-mine"
+  }
+}

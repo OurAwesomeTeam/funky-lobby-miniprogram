@@ -7,17 +7,18 @@
 // ONE page and are toggled with `hidden` (never unmounted), so switching — even
 // back to a visited tab — is a pure setData with no webview re-show and no flash.
 //
-// Sub-pages (detail/register/edit/...) stay as wx.navigateTo push pages.
-
 const USER_VIEWS = ['discover', 'heart', 'profile'];
 const ADMIN_VIEWS = ['admin', 'admin-heart', 'profile'];
 const ALL_VIEWS = ['discover', 'heart', 'profile', 'admin', 'admin-heart'];
 const store = require('../../utils/store.js');
+const overlayRouter = require('../../utils/overlay-router.js');
+const OVERLAY_DURATION = 260;
 
 Page({
   data: {
     view: 'discover',
     admin: false,
+    overlayStack: [],
   },
 
   onLoad(query) {
@@ -60,5 +61,84 @@ Page({
   activateCurrent() {
     const el = this.selectComponent('#view-' + this.data.view);
     if (el && el.activate) el.activate();
+  },
+
+  buildOverlay(url) {
+    const parsed = overlayRouter.parseUrl(url);
+    if (!overlayRouter.isOverlayRoute(parsed.route)) return null;
+    return {
+      key: parsed.route + '?' + Date.now() + ':' + Math.random(),
+      route: parsed.route,
+      query: parsed.query,
+      entering: true,
+      closing: false,
+      active: false,
+      zIndex: 500 + this.data.overlayStack.length,
+    };
+  },
+
+  openOverlayUrl(url) {
+    const item = this.buildOverlay(url);
+    if (!item) return false;
+    this.setData({ overlayStack: this.reindexOverlays(this.data.overlayStack.concat(item)) }, () => {
+      setTimeout(() => this.setOverlayEntering(item.key, false), 20);
+    });
+    return true;
+  },
+
+  replaceOverlayUrl(url) {
+    const item = this.buildOverlay(url);
+    if (!item) return false;
+    const stack = this.data.overlayStack.slice();
+    if (stack.length) stack[stack.length - 1] = Object.assign(item, { entering: false });
+    else stack.push(Object.assign(item, { entering: false }));
+    this.setData({ overlayStack: this.reindexOverlays(stack) });
+    return true;
+  },
+
+  replaceAllOverlayUrl(url) {
+    const item = this.buildOverlay(url);
+    if (!item) return false;
+    this.setData({ overlayStack: this.reindexOverlays([Object.assign(item, { entering: false })]) });
+    return true;
+  },
+
+  closeTopOverlay(options) {
+    const stack = this.data.overlayStack.slice();
+    if (!stack.length) return false;
+    const top = stack[stack.length - 1];
+    if (options && options.immediate) {
+      stack.pop();
+      this.setData({ overlayStack: this.reindexOverlays(stack) }, () => this.activateCurrent());
+      return true;
+    }
+    top.closing = true;
+    this.setData({ overlayStack: this.reindexOverlays(stack) });
+    setTimeout(() => {
+      const current = this.data.overlayStack.filter((item) => item.key !== top.key);
+      this.setData({ overlayStack: this.reindexOverlays(current) }, () => this.activateCurrent());
+    }, OVERLAY_DURATION);
+    return true;
+  },
+
+  closeAllOverlays(options) {
+    const next = options && options.view;
+    if (next) this.switchView(next);
+    this.setData({ overlayStack: [] }, () => this.activateCurrent());
+  },
+
+  setOverlayEntering(key, entering) {
+    const stack = this.data.overlayStack.map((item) => (
+      item.key === key ? Object.assign({}, item, { entering }) : item
+    ));
+    this.setData({ overlayStack: stack });
+  },
+
+  reindexOverlays(stack) {
+    const len = (stack || []).length;
+    return (stack || []).map((item, index) => Object.assign({}, item, {
+      active: index === len - 1 && !item.closing,
+      zIndex: 500 + index,
+    }));
   },
 });
