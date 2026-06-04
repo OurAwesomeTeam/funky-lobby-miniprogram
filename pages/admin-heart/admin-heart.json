@@ -1,5 +1,6 @@
 {
-  "navigationStyle": "custom",
+  "component": true,
+  "styleIsolation": "apply-shared",
   "usingComponents": {
     "fl-icon": "/components/icon/icon",
     "fl-topbar": "/components/topbar/topbar"

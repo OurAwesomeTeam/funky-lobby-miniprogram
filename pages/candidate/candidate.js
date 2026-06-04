@@ -51,5 +51,5 @@ Page({
     });
   },
 
-  back() { wx.navigateBack({ delta: 1, fail: () => wx.reLaunch({ url: '/pages/heart/heart' }) }); },
+  back() { wx.navigateBack({ delta: 1, fail: () => wx.reLaunch({ url: '/pages/home/home?view=heart' }) }); },
 });

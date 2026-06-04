@@ -1,44 +1,51 @@
 const api = require('../../utils/api.js');
-const tabbar = require('../../utils/tabbar.js');
 
 const KIND_GLYPH = { signup: '✓', full: '!', draft: '✎', cancel: '×', system: '✻' };
 const TAG_LABEL = { published: 'Published', draft: 'Draft', completed: 'Completed' };
 function statusOf(e) { return e.status || (e.draft ? 'draft' : 'published'); }
 
-Page({
+// Converted from a Page to a Component: one of the views hosted by
+// pages/home/home, toggled with `hidden`.
+Component({
+  options: { styleIsolation: 'apply-shared' },
   data: {
     publishedCount: 0, draftCount: 0, completedCount: 0, totalReg: 0,
     venue: null, events: [], messages: [], unread: 0,
   },
 
-  onShow() { tabbar.sync(this); this.load(); },
+  methods: {
+    // Called by the host when this view becomes visible. Refresh each time (as
+    // the old onShow did); load() sets data only after the fetch resolves, so it
+    // never blanks the list — switching back keeps the rendered rows on screen.
+    activate() { this.load(); },
 
-  load() {
-    api.adminDashboard().then((d) => {
-      const all = (d && d.events) || [];
-      const list = all.map((e, i) => {
-        const st = statusOf(e);
-        return { ev: e, index: i, st, tag: TAG_LABEL[st] };
-      });
-      const messages = this.data.messages.length
-        ? this.data.messages
-        : ((d && d.messages) || []).map((m) => Object.assign({}, m, { glyph: KIND_GLYPH[m.kind] || '✱' }));
-      this.setData({
-        publishedCount: (d && d.publishedCount) || 0,
-        draftCount: (d && d.draftCount) || 0,
-        completedCount: (d && d.completedCount) || 0,
-        totalReg: (d && d.totalReg) || 0,
-        venue: d && d.venue,
-        events: list, messages, unread: messages.filter((m) => m.unread).length,
-      });
-    }).catch(() => {});
-  },
+    load() {
+      api.adminDashboard().then((d) => {
+        const all = (d && d.events) || [];
+        const list = all.map((e, i) => {
+          const st = statusOf(e);
+          return { ev: e, index: i, st, tag: TAG_LABEL[st] };
+        });
+        const messages = this.data.messages.length
+          ? this.data.messages
+          : ((d && d.messages) || []).map((m) => Object.assign({}, m, { glyph: KIND_GLYPH[m.kind] || '✱' }));
+        this.setData({
+          publishedCount: (d && d.publishedCount) || 0,
+          draftCount: (d && d.draftCount) || 0,
+          completedCount: (d && d.completedCount) || 0,
+          totalReg: (d && d.totalReg) || 0,
+          venue: d && d.venue,
+          events: list, messages, unread: messages.filter((m) => m.unread).length,
+        });
+      }).catch(() => {});
+    },
 
-  openFilter(e) { wx.navigateTo({ url: '/pages/admin-events/admin-events?filter=' + e.currentTarget.dataset.filter }); },
-  openEdit(e) { wx.navigateTo({ url: '/pages/admin-edit/admin-edit?id=' + e.currentTarget.dataset.id }); },
-  delMessage(e) {
-    const id = e.currentTarget.dataset.id;
-    const messages = this.data.messages.filter((m) => m.id !== id);
-    this.setData({ messages, unread: messages.filter((m) => m.unread).length });
+    openFilter(e) { wx.navigateTo({ url: '/pages/admin-events/admin-events?filter=' + e.currentTarget.dataset.filter }); },
+    openEdit(e) { wx.navigateTo({ url: '/pages/admin-edit/admin-edit?id=' + e.currentTarget.dataset.id }); },
+    delMessage(e) {
+      const id = e.currentTarget.dataset.id;
+      const messages = this.data.messages.filter((m) => m.id !== id);
+      this.setData({ messages, unread: messages.filter((m) => m.unread).length });
+    },
   },
 });

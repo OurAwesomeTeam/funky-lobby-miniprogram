@@ -55,7 +55,7 @@ Page({
       .catch(() => this.setData({ loading: false }));
   },
 
-  goDiscover() { wx.reLaunch({ url: '/pages/discover/discover' }); },
+  goDiscover() { wx.reLaunch({ url: '/pages/home/home?view=discover' }); },
 
   // A row drops out of the list when it is un-favorited and not also registered.
   onFavoriteChange(e) {

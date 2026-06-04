@@ -1,0 +1,14 @@
+{
+  "navigationStyle": "custom",
+  "backgroundColor": "#000000",
+  "backgroundColorTop": "#000000",
+  "backgroundColorBottom": "#000000",
+  "usingComponents": {
+    "view-discover": "/pages/discover/discover",
+    "view-heart": "/pages/heart/heart",
+    "view-profile": "/pages/profile/profile",
+    "view-admin": "/pages/admin/admin",
+    "view-admin-heart": "/pages/admin-heart/admin-heart",
+    "fl-tabbar": "/components/tabbar/tabbar"
+  }
+}

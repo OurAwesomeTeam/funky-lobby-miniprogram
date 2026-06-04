@@ -230,7 +230,14 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
 .fl-tabbar__item {
   flex: 1; display: flex; align-items: center; justify-content: center;
   padding: 8px 4px; background: transparent; border: 0; position: relative;
+  /* Active state is expressed purely via opacity so the icon's <image> src
+     never changes — changing the color would regenerate the data-URI and make
+     the image re-decode, which flashes on real devices when switching tabs.
+     0.42 opacity over #F2C12E === rgba(242,193,46,0.42), the old inactive tint. */
+  opacity: 0.42;
+  transition: opacity 0.15s ease;
 }
+.fl-tabbar__item--active { opacity: 1; }
 .fl-tabbar__item::after { border: none; }
 
 /* ---------- Section ---------- */

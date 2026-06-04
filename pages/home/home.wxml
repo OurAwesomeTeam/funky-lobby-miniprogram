@@ -1,0 +1,23 @@
+<view class="fl-home">
+  <view class="fl-home__views">
+    <!-- hidden must live on native wrappers. On custom components it does not
+         reliably suppress rendering, which lets views stack on top of each other. -->
+    <view class="fl-home__view" hidden="{{view !== 'discover'}}">
+      <view-discover id="view-discover"></view-discover>
+    </view>
+    <view class="fl-home__view" hidden="{{view !== 'heart'}}">
+      <view-heart id="view-heart"></view-heart>
+    </view>
+    <view wx:if="{{admin}}" class="fl-home__view" hidden="{{view !== 'admin'}}">
+      <view-admin id="view-admin"></view-admin>
+    </view>
+    <view wx:if="{{admin}}" class="fl-home__view" hidden="{{view !== 'admin-heart'}}">
+      <view-admin-heart id="view-admin-heart"></view-admin-heart>
+    </view>
+    <view class="fl-home__view" hidden="{{view !== 'profile'}}">
+      <view-profile id="view-profile"></view-profile>
+    </view>
+  </view>
+
+  <fl-tabbar class="fl-home__bar" active="{{view}}" admin="{{admin}}"></fl-tabbar>
+</view>

@@ -1,0 +1,38 @@
+.fl-home {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #000000;
+  overflow: hidden;
+}
+
+.fl-home__views {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Keep the bar pinned at its natural height; the views column absorbs the rest. */
+.fl-home__bar {
+  flex: 0 0 auto;
+}
+
+/* Each visible view fills the box above the tab bar. Only one view is ever
+   un-hidden at a time (hidden → display:none, which beats absolute positioning),
+   so they never overlap. */
+.fl-home__view {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+}
+
+/* The views render with styleIsolation:apply-shared, so this page rule reaches
+   into them and overrides the global `.screen { height: 100vh }`: inside the
+   host, a view must fill the area above the bar (height: 100%), not the whole
+   screen. Sub-pages don't load this wxss, so standalone screens stay 100vh. */
+.screen {
+  height: 100%;
+}

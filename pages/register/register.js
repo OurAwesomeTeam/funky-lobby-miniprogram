@@ -18,7 +18,7 @@ Page({
   onReady() {
     if (auth.isLoggedIn()) return;
     auth.ensureLogin(this).then((ok) => {
-      if (!ok) { wx.navigateBack({ delta: 1, fail: () => wx.reLaunch({ url: '/pages/discover/discover' }) }); return; }
+      if (!ok) { wx.navigateBack({ delta: 1, fail: () => wx.reLaunch({ url: '/pages/home/home?view=discover' }) }); return; }
       this.fillUser();
     });
   },

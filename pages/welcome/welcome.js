@@ -50,11 +50,15 @@ Page({
 
   // Anonymous browsing: enter the app directly. Login is requested later, only
   // when the user performs an identity-bound action (register, heart, etc.).
-  goSignin() { wx.reLaunch({ url: '/pages/discover/discover' }); },
+  goSignin() {
+    store.setAppMode(store.APP_MODE_USER);
+    wx.reLaunch({ url: '/pages/home/home?view=discover&mode=user' });
+  },
 
   goStaff() {
+    store.setAppMode(store.APP_MODE_ADMIN);
     store.setAdmin(true);
     store.setOnboarded(true);
-    wx.reLaunch({ url: '/pages/admin/admin' });
+    wx.reLaunch({ url: '/pages/home/home?view=admin&mode=admin' });
   },
 });

@@ -35,7 +35,22 @@ function patchAutomatorVersionCheck() {
   }
 }
 
+// The 5 former tab pages are now views inside one host page (pages/home/home).
+// Tests still relaunch them by their old route for readability; we map those to
+// the host with the matching ?view= and hand back the view's component element,
+// whose data()/setData()/callMethod()/$()/$$() stand in for the old page object
+// (mirroring how the suite already reads the <heart-mine> component element).
+const TAB_VIEWS = ['discover', 'heart', 'profile', 'admin', 'admin-heart'];
+
+function tabViewOf(pagePath) {
+  const m = /^pages\/([^/]+)\//.exec(normalizeRoute(pagePath));
+  const name = m && m[1];
+  return TAB_VIEWS.indexOf(name) !== -1 ? name : null;
+}
+
 async function relaunch(miniProgram, pagePath) {
+  const view = tabViewOf(pagePath);
+  const targetUrl = view ? `/pages/home/home?view=${view}` : pagePath;
   const result = await miniProgram.evaluate(function relaunchInApp(url) {
     function nav(method) {
       return new Promise(function resolveLaunch(resolve) {
@@ -50,13 +65,25 @@ async function relaunch(miniProgram, pagePath) {
       if (res.ok) return res;
       return nav('reLaunch');
     });
-  }, pagePath);
+  }, targetUrl);
   if (!result || !result.ok) {
-    throw new Error(`页面跳转失败：${pagePath} ${JSON.stringify(result && result.error)}`);
+    throw new Error(`页面跳转失败：${targetUrl} ${JSON.stringify(result && result.error)}`);
   }
-  const page = await waitForRoute(miniProgram, pagePath);
+  const page = await waitForRoute(miniProgram, view ? '/pages/home/home' : pagePath);
   await waitForPage(page);
+  if (view) return waitForViewElement(page, view);
   return page;
+}
+
+async function waitForViewElement(page, view, timeout) {
+  const deadline = Date.now() + (timeout || 5000);
+  let el = null;
+  while (Date.now() < deadline) {
+    el = await page.$('#view-' + view);
+    if (el) return el;
+    await sleep(200);
+  }
+  throw new Error(`找不到视图组件 #view-${view}`);
 }
 
 async function waitForRoute(miniProgram, pagePath, timeout) {

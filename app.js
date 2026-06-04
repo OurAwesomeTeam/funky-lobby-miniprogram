@@ -10,6 +10,7 @@ App({
     menuRightInset: 22,
     safeAreaBottomInset: 0,
     isAdmin: false,
+    appMode: 'user',
     onboarded: false,
     cloudReady: false, // true once cloud is configured AND login succeeded
     openid: null,
@@ -24,6 +25,7 @@ App({
 
     // Restore persisted session flags for fast first paint.
     this.globalData.isAdmin = store.getAdmin();
+    this.globalData.appMode = store.getAppMode();
     this.globalData.onboarded = store.getOnboarded();
     store.hydrate();
 

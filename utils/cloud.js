@@ -43,11 +43,23 @@ function callFn(name, data) {
     payload = Object.assign({ domain }, payload);
   }
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const settle = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      fn(value);
+    };
     wx.cloud.callFunction({
       name: fnName,
       data: payload,
-      success: resolve,
-      fail: reject,
+      success: (res) => settle(resolve, res),
+      fail: (err) => settle(reject, err),
+      complete: (res) => {
+        if (!res || settled) return;
+        const msg = res.errMsg || '';
+        if (msg.indexOf(':ok') !== -1 || res.result) settle(resolve, res);
+        else settle(reject, res);
+      },
     });
   })
     .then((r) => r.result)

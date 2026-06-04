@@ -9,5 +9,5 @@ Page({
       .catch((e) => this.setData({ error: (e && e.msg) || '加载失败' }));
   },
   goMy() { wx.reLaunch({ url: '/pages/my-events/my-events' }); },
-  goDiscover() { wx.reLaunch({ url: '/pages/discover/discover' }); },
+  goDiscover() { wx.reLaunch({ url: '/pages/home/home?view=discover' }); },
 });

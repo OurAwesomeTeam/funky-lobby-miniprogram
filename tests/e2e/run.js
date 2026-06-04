@@ -405,12 +405,15 @@ async function testProfileHeartLobbyVisibility(miniProgram, envId) {
 }
 
 async function readHeartDeckIds(miniProgram) {
+  // The heart deck now lives on the #view-heart component inside the host page,
+  // not on the page itself.
   return miniProgram.evaluate(() => {
     const pages = getCurrentPages();
     const page = pages[pages.length - 1];
+    const heart = (page && page.selectComponent && page.selectComponent('#view-heart')) || page;
     return {
-      currentId: page && page.data && page.data.current && (page.data.current.id || page.data.current._id),
-      deckIds: ((page && page.deck) || []).map((p) => p.id || p._id),
+      currentId: heart && heart.data && heart.data.current && (heart.data.current.id || heart.data.current._id),
+      deckIds: ((heart && heart.deck) || []).map((p) => p.id || p._id),
     };
   });
 }

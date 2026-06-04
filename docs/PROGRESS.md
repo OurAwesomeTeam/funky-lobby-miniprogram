@@ -1,12 +1,12 @@
 # Funky Lobby · 开发进度文档
 
-> 更新时间：2026-06-01
+> 更新时间：2026-06-04
 > 配套文档：功能设计见 [`FEATURE_DESIGN.md`](./FEATURE_DESIGN.md)；云端部署见 [`../cloudfunctions/README.md`](../cloudfunctions/README.md)
 
 ## 一、总览
 
 Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后台管理）。
-起点是一个**纯静态原型**（数据写死在 `utils/data.js`），现已完成 **Phase 0 / 1 / 2 / 3** 的云端化改造：
+起点是一个**纯静态原型**（数据写死在 `utils/data.js`），现已完成 **Phase 0 / 1 / 2 / 3 / 4** 的云端化与主界面改造：
 活动、报名、心动资料、喜欢/匹配四大模块的核心增删查改全部落到**微信云开发**，并通过自动化在真机模拟器上逐项验证；
 同时支持**匿名浏览**，仅在涉及身份的动作（报名 / 建资料 / 喜欢）前要求微信登录。
 
@@ -14,6 +14,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 - **发布环境**：`funky-lobby-release-env-d3a9637e`（写在 `config.js`；用户可见数据依赖云端）
 - **自动化测试环境**：`cloud1-d5gbek9nyfa557917`
 - **架构**：读写都走云函数（集合保持"仅云函数可访问"，无需手工配安全规则）；前端统一经 `utils/api.js`，云端文档 `_id` 归一为 `id` 兼容旧 WXML。
+- **主界面模式**：底部主导航现在由 `pages/home/home` 单页宿主管理，`utils/store.js` 持久化 `appMode=user/admin`。`Events@Lobby` 进入普通用户 UI，`Staff Entrance` 进入管理员 UI；账号的管理员权限仍由 `isAdmin` 单独表示。
 
 ## 二、技术架构
 
@@ -45,7 +46,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 
 旧版 `matches` 集合已废弃；历史匹配记录可以丢弃。
 
-## 三、已完成功能（Phase 0 / 1 / 2 / 3）
+## 三、已完成功能（Phase 0 / 1 / 2 / 3 / 4）
 
 ### Phase 0 — 云环境地基 ✅
 - `config.js`（CLOUD_ENV）、`utils/cloud.js`、`app.js` 启动调 `login`
@@ -87,6 +88,16 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 | `profile` 页未登录态展示 + 登录按钮 | ✅ |
 | 欢迎页：wordmark 换成门店 logo（2/3 宽）、更新 CTA 文案 | ✅ |
 
+### Phase 4 — 单页主界面 + UI 模式 ✅
+| 功能 | 状态 |
+|---|---|
+| 新增 `pages/home/home` 作为底部主导航宿主，`discover` / `heart` / `profile` / `admin` / `admin-heart` 作为子组件常驻切换 | ✅ |
+| 新增 `utils/router.js`，底部 tab 点击优先在当前宿主内切换视图，子页面返回宿主时同步目标视图 | ✅ |
+| 删除微信原生 `custom-tab-bar`，改为宿主页内的 `components/tabbar` | ✅ |
+| `appMode=user/admin` 区分当前 UI 面向普通用户还是管理员；`isAdmin` 只表示账号权限 | ✅ |
+| 修复自定义组件上 `hidden` 不稳定导致的多视图叠加，改用原生 `<view hidden>` 包裹子组件 | ✅ |
+| `utils/cloud.js` 的 `wx.cloud.callFunction` 包装增加 `complete` 兜底，避免 DevTools 下成功写库但页面 Promise 没收口 | ✅ |
+
 ### 资源与打包 ✅
 - 内容图片（活动/人物照）移出主包到 `cloud-assets/`（已排除打包），并上传云存储用 fileID
 - topbar logo 压缩（210K→45K）；主包恢复达标（无 >200K 资源）
@@ -98,9 +109,11 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 
 ## 四、验证方式
 
-全程用 `miniprogram-automator` 驱动开发者工具模拟器做端到端验证（脚本在 `/tmp/seed-runner/`）：
+全程用 `miniprogram-automator` 驱动开发者工具模拟器做端到端验证：
 逐个云函数调用 + 逐页 `reLaunch` 后读取页面 data。已验证：活动全 CRUD、报名容量增减/去重、
 心动资料 CRUD、浏览排除逻辑、**真实互相心动推导**、各页面数据正确反映。
+
+涉及 UI、布局、tab 切换和系统区域避让的问题，额外使用 `miniProgram.screenshot({ path })` 截取真实小程序画面，再人工查看截图，避免只看 route/data 而漏掉视觉层问题。
 
 ## 五、当前演示数据（验证时写入，便于真机查看）
 - 你（管理员）在心动 Lobby 已有资料「戴茜 Daisy」
