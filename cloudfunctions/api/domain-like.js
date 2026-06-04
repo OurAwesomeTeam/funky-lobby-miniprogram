@@ -3,15 +3,16 @@
 const { db } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
 const { requireAdmin } = require('./lib-auth');
-const { myProfile, canActOnProfile } = require('./lib-heart');
+const { myProfile, canActOnProfile, publicProfile } = require('./lib-heart');
 
 const likes = db.collection('likes');
 
 function snap(p) {
+  const profile = publicProfile(p);
   return {
-    profileId: p._id, openid: p._openid, displayName: p.displayName, gender: p.gender,
-    photo: (p.photos && p.photos[0]) || '', ageRange: p.ageRange || '',
-    city: p.city || '', incomeRange: p.incomeRange || '', bio: p.bio || '',
+    profileId: profile._id, openid: profile._openid, displayName: profile.displayName, gender: profile.gender,
+    photo: (profile.photos && profile.photos[0]) || '', ageRange: profile.ageRange || '',
+    city: profile.city || '', incomeRange: profile.incomeRange || '', bio: profile.bio || '',
   };
 }
 function relTime(d) {

@@ -152,15 +152,27 @@ docs/FEATURE_DESIGN.md（本文件）
 | `_id` | string | 自动 |
 | `_openid` | string | 资料归属人（每人一份） |
 | `displayName` | string | |
-| `gender` | string | `male`/`female`/`non_binary_or_other`/`private` |
+| `gender` | string | `male`/`female`/`non_binary_or_other` |
 | `seekingGenders` | array | 期望性别 |
-| `ageRange` | string | 枚举（`HEART_AGE_RANGES`） |
-| `city` / `occupation` | string | |
-| `incomeRange` | string | 枚举（`HEART_INCOMES`） |
+| `birthDate` | string | `YYYY-MM-DD`，前端/云函数派生年龄和星座 |
+| `city` | string | 所在城市与区县，例如 `上海 - 徐汇` |
+| `datingGoal` | string | 交友目标 |
+| `education` / `industry` / `jobTitle` / `occupation` | string | `occupation` 由行业和岗位生成 |
+| `mbti` | string | 16 型枚举 |
+| `heightCm` / `hometown` / `livingStyle` | string | 选填 |
+| `relationshipStatus` / `childrenStatus` | string | 选填 |
+| `incomeRange` / `companyName` / `schoolName` | string | 选填；可被隐私开关隐藏 |
+| `storeVisitFrequency` / `storeTimeSlots` | string / array | 门店专属字段 |
+| `smoking` / `drinking` / `fitness` | string | 生活习惯 |
+| `pets` / `languages` | array | 生活标签 |
+| `marriagePlan` / `partnerQualities` | string / array | `partnerQualities` 最多 3 个 |
+| `interestTags` | array | 最多 8 个 |
 | `tagline` / `bio` | string | |
+| `openers` / `favoriteSinger` | array / string | 匹配后开场白、音乐偏好 |
 | `photos` | array | fileID 列表（云存储） |
 | `photoTint` | string | 卡片色调 |
 | `roomNo` | string | |
+| `privacy` | object | `hideAge` / `hideIncomeEducation` / `hideDistrict` |
 | `visible` | bool | 是否对外可见 |
 | `flag` | string\|null | 管理员复核备注 |
 | `status` | string | `'draft'` \| `'published'` |
@@ -252,8 +264,8 @@ docs/FEATURE_DESIGN.md（本文件）
 - **UI**：`pages/my-heart/my-heart.js` 的 `me` 改为云端读；无资料时显示"创建资料"引导。
 
 #### F-H2 创建 / 编辑资料 **[云][UI]**
-- **云**：`heartProfile` 云函数 `action:'upsert'`，按 `_openid` 创建或更新（每人一份）。校验字段枚举（性别/年龄段/收入段取自 `HEART_GENDERS` 等）。
-- **UI**：**新增编辑页 `pages/heart-edit/`**（目前没有真正的资料编辑页，`heart.js` 的 `goEdit` 只是跳到 `my-heart?tab=profile` 只读展示）。表单含：昵称、性别、期望性别（多选）、年龄段、城市、职业、收入段、tagline、bio、照片。
+- **云**：`heartProfile` 云函数 `action:'upsert'`，按 `_openid` 创建或更新（每人一份）。校验昵称、照片、出生日期、性别、期望性别、所在地、交友目标、学历、行业、岗位和 MBTI。
+- **UI**：`pages/heart-edit/` 使用分组表单，包含照片、基础资料、学历从业、基础补充、经济信息、门店字段、生活习惯、婚恋规划、兴趣简介和隐私开关。
 
 #### F-H3 上传 / 管理照片 **[云][UI]**
 - **云**：`wx.cloud.uploadFile` 传图到云存储，fileID 存入 `heartProfiles.photos`。删除图时清理存储。

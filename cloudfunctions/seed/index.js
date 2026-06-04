@@ -2,8 +2,8 @@
 // `events`, `heartProfiles`, and required app settings from the inlined seed set.
 //
 // Idempotent: skips inserting docs whose _id / _openid already exist, so it is
-// safe to re-run. Pass { force: true } to also re-promote the caller to admin
-// even if they already exist.
+// safe to re-run. Pass { resetHeartData: true } only after confirming that old
+// heartProfiles / likes should be deleted and rebuilt from the new seed shape.
 const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -42,6 +42,28 @@ async function ensureUserAdmin(openid) {
   }
 }
 
+async function clearCollection(name) {
+  const col = db.collection(name);
+  let removed = 0;
+  while (true) {
+    const res = await col.limit(100).get().catch(() => ({ data: [] }));
+    const docs = res.data || [];
+    if (!docs.length) break;
+    for (const doc of docs) {
+      await col.doc(doc._id).remove();
+      removed += 1;
+    }
+  }
+  return removed;
+}
+
+async function clearHeartData() {
+  return {
+    heartProfiles: await clearCollection('heartProfiles'),
+    likes: await clearCollection('likes'),
+  };
+}
+
 async function seedEvents() {
   const col = db.collection('events');
   let inserted = 0;
@@ -74,12 +96,13 @@ async function seedSettings() {
   return true;
 }
 
-exports.main = async () => {
+exports.main = async (event = {}) => {
   const { OPENID } = cloud.getWXContext();
   if (!OPENID) return { code: 401, msg: 'no_openid' };
   try {
     const collections = await ensureCollections();
     await ensureUserAdmin(OPENID);
+    const removed = event.resetHeartData ? await clearHeartData() : null;
     const events = await seedEvents();
     const profiles = await seedProfiles();
     const settings = await seedSettings();
@@ -88,6 +111,7 @@ exports.main = async () => {
       data: {
         admin: OPENID,
         collectionsCreated: collections,
+        heartDataRemoved: removed,
         eventsInserted: events,
         profilesInserted: profiles,
         settingsInserted: settings,

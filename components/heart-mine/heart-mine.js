@@ -5,10 +5,36 @@ const api = require('../../utils/api.js');
 const store = require('../../utils/store.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 
-const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他', private: '暂不公开' };
+const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他' };
 const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元/其他' };
 function mark(g) { return g === 'male' ? '♂' : (g === 'female' ? '♀' : '⚥'); }
 function normalizeTab(tab) { return tab === 'results' ? 'results' : 'profile'; }
+function compact(values) {
+  return (values || []).filter((v) => v !== undefined && v !== null && String(v).trim() !== '');
+}
+function join(values) {
+  return compact(values).join(' · ');
+}
+function decorateProfile(doc) {
+  const me = Object.assign({}, doc, {
+    seekingLabel: (doc.seekingGenders || []).map((v) => SEEK[v] || v).join(' · '),
+  });
+  me.basicLine = join([me.displayAge || me.ageRange, me.displayCity || me.city]);
+  me.workLine = join([me.displayEducation || me.education, me.displayOccupation || me.occupation, me.mbti]);
+  me.incomeLine = join([me.displayIncomeRange || me.incomeRange, me.companyName, me.displaySchoolName || me.schoolName]);
+  me.extraLine = join([me.heightCm ? me.heightCm + 'cm' : '', me.hometown, me.livingStyle, me.relationshipStatus, me.childrenStatus]);
+  me.storeLine = join([me.storeVisitFrequency].concat(me.storeTimeSlots || []));
+  me.habitLine = join([me.smoking, me.drinking, me.fitness]);
+  me.petLine = join(me.pets || []);
+  me.languageLine = join(me.languages || []);
+  me.planLine = join([me.marriagePlan].concat(me.partnerQualities || []));
+  me.openersText = compact(me.openers || []);
+  me.hasExtra = !!(me.extraLine || me.incomeLine || me.storeLine);
+  me.hasHabits = !!(me.habitLine || me.petLine || me.languageLine || me.planLine);
+  me.hasInterests = !!(me.interestText || me.favoriteSinger);
+  me.hasPrivacy = !!(me.privacy && (me.privacy.hideAge || me.privacy.hideIncomeEducation || me.privacy.hideDistrict));
+  return me;
+}
 
 Component({
   options: { styleIsolation: 'apply-shared' },
@@ -56,9 +82,7 @@ Component({
     load() {
       api.myHeartProfile().then((doc) => {
         if (!doc) { this.setData({ hasProfile: false, me: null, loading: false }); return; }
-        const me = Object.assign({}, doc, {
-          seekingLabel: (doc.seekingGenders || []).map((v) => SEEK[v] || v).join(' · '),
-        });
+        const me = decorateProfile(doc);
         this.setData({
           hasProfile: true, me,
           genderLabel: GENDER[doc.gender] || '—', genderMark: mark(doc.gender),

@@ -1,6 +1,6 @@
 const api = require('../../utils/api.js');
 
-const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他', private: '暂不公开' };
+const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他' };
 function mark(g) { return g === 'male' ? '♂' : (g === 'female' ? '♀' : '⚥'); }
 
 module.exports = {
@@ -20,6 +20,11 @@ module.exports = {
         photo: (doc.photos && doc.photos[0]) || '',
         receivedLikes: doc.receivedLikes || 0,
         matches: matchCount,
+        metaLine: [
+          doc.displayAge || doc.ageRange,
+          doc.displayCity || doc.city,
+          doc.displayOccupation || doc.occupation,
+        ].filter(Boolean).join(' · '),
       });
       this.setData({ p, genderLabel: GENDER[doc.gender] || '—', genderMark: mark(doc.gender) });
     });

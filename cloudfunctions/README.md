@@ -74,6 +74,11 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
    ```
 3. `seed` 会把**当前调用者提升为管理员**，写入种子活动、示例心动资料和 `settings/venue`。
    - 想换管理员：用目标微信在真机/工具上调用一次 `seed`。
+   - 新版心动资料不兼容旧 `heartProfiles`。确认要清旧数据后，可测试调用：
+     ```js
+     wx.cloud.callFunction({ name: 'seed', data: { resetHeartData: true } })
+     ```
+     这只会删除并重建 `heartProfiles` / `likes`，不会改活动、报名和门店设置。
 
 ## 6. 验证
 

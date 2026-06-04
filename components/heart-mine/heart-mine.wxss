@@ -19,3 +19,85 @@
 }
 .fl-heart-empty__title { font-family: var(--fl-font-zh-body); font-size: 16px; font-weight: 700; color: var(--fl-screen-fg); }
 .fl-heart-empty__text { font-family: var(--fl-font-zh-body); font-size: 13px; color: var(--fl-screen-mute); line-height: 1.6; margin: 10px 0 22px; max-width: 240px; }
+
+.fl-heart-profile-facts {
+  margin-top: 10px;
+}
+.fl-heart-profile-section {
+  margin: 16px var(--fl-pad-x) 0;
+  padding-top: 14px;
+  border-top: 1rpx solid var(--fl-screen-faint);
+}
+.fl-heart-profile-section__title {
+  margin-bottom: 10px;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+}
+.fl-heart-profile-row {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1rpx dashed rgba(242, 193, 46, 0.16);
+}
+.fl-heart-profile-row:last-child {
+  border-bottom: 0;
+}
+.fl-heart-profile-row text:first-child {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+}
+.fl-heart-profile-row text:last-child {
+  min-width: 0;
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--fl-screen-fg);
+}
+.fl-heart-profile-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fl-heart-profile-tags text {
+  padding: 6px 10px;
+  border: 1rpx solid rgba(242, 193, 46, 0.28);
+  border-radius: 999px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  color: var(--fl-screen-soft);
+}
+.fl-heart-cand-bio--mine {
+  padding: 0;
+}
+.fl-heart-profile-openers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.fl-heart-profile-openers view {
+  padding: 9px 12px;
+  border-left: 2px solid var(--fl-yellow);
+  background: rgba(242, 193, 46, 0.06);
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fl-screen-soft);
+}
+.fl-heart-profile-privacy {
+  margin: 14px var(--fl-pad-x) 0;
+  padding: 10px 12px;
+  border: 1rpx solid rgba(242, 193, 46, 0.24);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  color: var(--fl-screen-soft);
+}

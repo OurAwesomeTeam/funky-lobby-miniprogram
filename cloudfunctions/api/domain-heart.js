@@ -4,14 +4,95 @@ const { db, _ } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
 const { getRole, requireAdmin } = require('./lib-auth');
 const { pick } = require('./lib-shared');
-const { myProfile, canActOnProfile } = require('./lib-heart');
+const { myProfile, canActOnProfile, publicProfile, occupationLabel } = require('./lib-heart');
 
 const col = db.collection('heartProfiles');
 
 const EDITABLE = [
-  'displayName', 'gender', 'seekingGenders', 'ageRange', 'city', 'occupation',
+  'displayName', 'gender', 'seekingGenders', 'city', 'occupation',
   'incomeRange', 'tagline', 'bio', 'photos', 'photoTint', 'roomNo',
+  'birthDate', 'datingGoal', 'education', 'industry', 'jobTitle', 'mbti',
+  'heightCm', 'hometown', 'livingStyle', 'relationshipStatus', 'childrenStatus',
+  'companyName', 'schoolName', 'storeVisitFrequency', 'storeTimeSlots',
+  'smoking', 'drinking', 'fitness', 'pets', 'languages', 'marriagePlan',
+  'partnerQualities', 'interestTags', 'openers', 'favoriteSinger', 'privacy',
 ];
+
+const REQUIRED = [
+  ['displayName', '昵称'],
+  ['birthDate', '出生日期'],
+  ['gender', '本人性别'],
+  ['city', '所在地'],
+  ['datingGoal', '交友目标'],
+  ['education', '最高学历'],
+  ['industry', '当前行业'],
+  ['jobTitle', '岗位名称'],
+  ['mbti', 'MBTI'],
+];
+const GENDERS = ['male', 'female', 'non_binary_or_other'];
+const MAX_PHOTOS = 9;
+const MAX_OPENERS = 3;
+const MAX_PARTNER_QUALITIES = 3;
+const MAX_INTERESTS = 8;
+
+function cleanString(value) {
+  return value === undefined || value === null ? '' : String(value).trim();
+}
+
+function cleanArray(value, max) {
+  const arr = Array.isArray(value) ? value : [];
+  const seen = {};
+  const out = [];
+  arr.forEach((item) => {
+    const v = cleanString(item);
+    if (!v || seen[v]) return;
+    seen[v] = true;
+    if (!max || out.length < max) out.push(v);
+  });
+  return out;
+}
+
+function normalizeFields(fields) {
+  const next = Object.assign({}, fields);
+  [
+    'displayName', 'birthDate', 'gender', 'city', 'datingGoal', 'education',
+    'industry', 'jobTitle', 'mbti', 'heightCm', 'hometown', 'livingStyle',
+    'relationshipStatus', 'childrenStatus', 'incomeRange', 'companyName',
+    'schoolName', 'storeVisitFrequency', 'smoking', 'drinking', 'fitness',
+    'marriagePlan', 'favoriteSinger', 'tagline', 'bio', 'photoTint', 'roomNo',
+  ].forEach((key) => {
+    if (next[key] !== undefined) next[key] = cleanString(next[key]);
+  });
+  next.seekingGenders = cleanArray(next.seekingGenders);
+  next.photos = cleanArray(next.photos, MAX_PHOTOS);
+  next.storeTimeSlots = cleanArray(next.storeTimeSlots);
+  next.pets = cleanArray(next.pets);
+  next.languages = cleanArray(next.languages);
+  next.partnerQualities = cleanArray(next.partnerQualities, MAX_PARTNER_QUALITIES);
+  next.interestTags = cleanArray(next.interestTags, MAX_INTERESTS);
+  next.openers = cleanArray(next.openers, MAX_OPENERS);
+  next.privacy = Object.assign({
+    hideAge: false,
+    hideIncomeEducation: false,
+    hideDistrict: false,
+  }, next.privacy || {});
+  next.privacy.hideAge = !!next.privacy.hideAge;
+  next.privacy.hideIncomeEducation = !!next.privacy.hideIncomeEducation;
+  next.privacy.hideDistrict = !!next.privacy.hideDistrict;
+  next.occupation = occupationLabel(next);
+  return next;
+}
+
+function missingRequired(fields) {
+  const missing = [];
+  REQUIRED.forEach(([key, label]) => {
+    if (!cleanString(fields[key])) missing.push(label);
+  });
+  if (GENDERS.indexOf(fields.gender) === -1) missing.push('本人性别');
+  if (!Array.isArray(fields.seekingGenders) || !fields.seekingGenders.length) missing.push('想匹配的对象');
+  if (!Array.isArray(fields.photos) || fields.photos.length < 3) missing.push('头像和至少 2 张生活照');
+  return missing.filter((label, index, arr) => arr.indexOf(label) === index);
+}
 
 async function removeAnySeeking() {
   let scanned = 0;
@@ -42,7 +123,9 @@ async function mine(event, ctx) {
 }
 
 async function upsert(event, ctx) {
-  const fields = pick(event.data, EDITABLE);
+  const fields = normalizeFields(pick(event.data, EDITABLE));
+  const missing = missingRequired(fields);
+  if (missing.length) return fail(400, 'missing_required:' + missing[0]);
   const existing = await myProfile(ctx.OPENID);
   if (existing) {
     fields.updatedAt = db.serverDate();
@@ -101,7 +184,7 @@ async function browse(event, ctx) {
       if (candidates.length < limit && canActOnProfile(me, doc, { requireVisible: false })) candidates.push(doc);
     });
   }
-  return ok(candidates);
+  return ok(candidates.map(publicProfile));
 }
 
 async function get(event, ctx) {
@@ -111,7 +194,7 @@ async function get(event, ctx) {
   const me = await myProfile(ctx.OPENID);
   if (!me) return fail(409, 'no_profile');
   if (!canActOnProfile(me, r.data, { requireVisible: false })) return fail(403, 'forbidden');
-  return ok(r.data);
+  return ok(publicProfile(r.data));
 }
 
 async function adminList(event, ctx) {

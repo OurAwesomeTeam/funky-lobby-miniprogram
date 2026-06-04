@@ -18,7 +18,7 @@
       </view>
       <view class="fl-admin-hp-hero__head">
         <view class="fl-admin-hp-hero__name">{{p.displayName}}<text class="fl-gender-mark">{{genderMark}}</text></view>
-        <view class="fl-admin-hp-hero__meta">{{p.ageRange}} · {{p.city}} · {{p.occupation}}</view>
+        <view class="fl-admin-hp-hero__meta">{{p.metaLine}}</view>
       </view>
     </view>
 

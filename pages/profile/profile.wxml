@@ -64,7 +64,7 @@
           <fl-icon name="heart-filled" size="18" color="#F2C12E"></fl-icon>
           <view>
             <view>心动的 Lobby</view>
-            <view class="fl-list-row__cap">Heart Lobby · 我的资料 + 心动结果</view>
+            <view class="fl-list-row__cap">{{heartProfileSummary || 'Heart Lobby · 完整资料 + 心动结果'}}</view>
           </view>
         </view>
         <view class="fl-list-row__badge">{{matchCount}} 互相</view>

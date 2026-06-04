@@ -17,6 +17,7 @@ Component({
     statsLoading: false,
     hasHeartProfile: false,
     heartProfileChecked: false,
+    heartProfileSummary: '',
   },
 
   methods: {
@@ -50,6 +51,7 @@ Component({
           matchCount: loggedIn ? this.data.matchCount : 0,
           hasHeartProfile: loggedIn ? this.data.hasHeartProfile : false,
           heartProfileChecked: !loggedIn,
+          heartProfileSummary: loggedIn ? this.data.heartProfileSummary : '',
         });
       } else if (loggedIn && g && g.nickName) {
         // Same login state — only patch the identity fields that actually changed,
@@ -69,10 +71,20 @@ Component({
           .then((profile) => {
             if (this._refreshSeq !== refreshSeq) return null;
             if (!profile) {
-              this.setData({ hasHeartProfile: false, heartProfileChecked: true, matchCount: 0 });
+              this.setData({
+                hasHeartProfile: false,
+                heartProfileChecked: true,
+                matchCount: 0,
+                heartProfileSummary: '',
+              });
               return null;
             }
-            this.setData({ hasHeartProfile: true, heartProfileChecked: true });
+            const summary = [
+              profile.displayName,
+              profile.displayAge || profile.ageRange,
+              profile.displayCity || profile.city,
+            ].filter(Boolean).join(' · ');
+            this.setData({ hasHeartProfile: true, heartProfileChecked: true, heartProfileSummary: summary });
             return api.heartReceivedCount().catch(() => null);
           })
           .then((s) => {
@@ -81,7 +93,12 @@ Component({
           })
           .catch(() => {
             if (this._refreshSeq === refreshSeq) {
-              this.setData({ hasHeartProfile: false, heartProfileChecked: true, matchCount: 0 });
+              this.setData({
+                hasHeartProfile: false,
+                heartProfileChecked: true,
+                matchCount: 0,
+                heartProfileSummary: '',
+              });
             }
           });
       }

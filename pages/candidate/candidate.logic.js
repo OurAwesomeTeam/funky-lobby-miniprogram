@@ -2,7 +2,7 @@ const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 
-const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他', private: '暂不公开' };
+const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他' };
 const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元' };
 
 module.exports = {

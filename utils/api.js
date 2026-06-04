@@ -2,6 +2,7 @@
 // Cloud docs use `_id`; we mirror it to `id` so existing WXML that binds
 // `item.id` / `ev.id` keeps working unchanged.
 const cloud = require('./cloud.js');
+const heartProfile = require('./heart-profile.js');
 
 function statusOf(e) { return e.status || (e.draft ? 'draft' : 'published'); }
 
@@ -14,7 +15,7 @@ function normalize(e) {
 function normalizeHeartProfile(p) {
   normalize(p);
   if (p && Array.isArray(p.photos)) p.photo = p.photos[0] || '';
-  return p;
+  return heartProfile.withDerivedProfile(p);
 }
 
 // ── Events ──
@@ -76,7 +77,7 @@ function listRegistrations(eventId) {
 
 // ── Heart profiles ──
 function myHeartProfile() {
-  if (cloud.available()) return cloud.callFn('heartProfile', { action: 'mine' }).then((p) => (p ? normalize(p) : null));
+  if (cloud.available()) return cloud.callFn('heartProfile', { action: 'mine' }).then((p) => (p ? normalizeHeartProfile(p) : null));
   return Promise.resolve(null);
 }
 function upsertHeartProfile(d) { return cloud.callFn('heartProfile', { action: 'upsert', data: d }); }
@@ -86,7 +87,7 @@ function browseHeartProfiles(limit) {
   if (cloud.available()) return cloud.callFn('heartProfile', { action: 'browse', limit }).then((l) => (l || []).map(normalizeHeartProfile));
   return Promise.resolve([]);
 }
-function getHeartProfile(id) { return cloud.callFn('heartProfile', { action: 'get', id }).then(normalize); }
+function getHeartProfile(id) { return cloud.callFn('heartProfile', { action: 'get', id }).then(normalizeHeartProfile); }
 function adminListHeartProfiles() {
   return cloud.callFn('heartProfile', { action: 'adminList' }).then((l) => (l || []).map(normalize));
 }

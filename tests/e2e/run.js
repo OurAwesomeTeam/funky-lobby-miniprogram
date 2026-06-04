@@ -459,8 +459,10 @@ async function testHeartProfileCrud(miniProgram, envId) {
   page = await miniProgram.currentPage();
   await page.setData({
     'form.displayName': HEART.editedName,
-    'form.city': '杭州',
-    'form.occupation': '测试导演',
+    'form.city': '杭州 - 西湖',
+    'form.industry': '自媒体',
+    'form.jobTitle': '测试导演',
+    'form.privacy.hideDistrict': true,
   });
   await tap(page, '[data-testid="heart-profile-save"]');
   await sleep(1000);
@@ -468,8 +470,9 @@ async function testHeartProfileCrud(miniProgram, envId) {
   page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
   data = await waitForMine(page, (d) => d.me && d.me.displayName === HEART.editedName, '编辑后的心动资料');
   assert.strictEqual(data.me.displayName, HEART.editedName);
-  assert.strictEqual(data.me.city, '杭州');
-  assert.strictEqual(data.me.occupation, '测试导演');
+  assert.strictEqual(data.me.city, '杭州 - 西湖');
+  assert.strictEqual(data.me.displayCity, '杭州');
+  assert.strictEqual(data.me.occupation, '自媒体 · 测试导演');
 
   await autoConfirmModals(miniProgram);
   await mineTap(page, '[data-testid="heart-profile-delete"]');
@@ -767,6 +770,15 @@ async function testVisualSnapshots(miniProgram, envId, options) {
       name: 'heart-deck',
       route: '/pages/heart/heart',
       ready: (page) => waitForData(page, (d) => d.loading === false && d.needsProfile === false, '心动 Lobby 视觉加载'),
+    },
+    {
+      name: 'my-heart-profile',
+      route: '/pages/my-heart/my-heart',
+      ready: (page) => waitForMine(
+        page,
+        (d) => d.loading === false && d.tab === 'profile' && d.hasProfile === true,
+        '我的心动资料视觉加载',
+      ),
     },
     {
       name: 'my-heart-results',
