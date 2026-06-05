@@ -5,8 +5,6 @@
 /* welcome */
 .fl-welcome { display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; padding: 40px 28px calc(32px + env(safe-area-inset-bottom)); height: 100vh; background: var(--fl-screen-bg); color: var(--fl-screen-fg); position: relative; overflow: hidden; }
 .fl-welcome__art { position: relative; margin-top: 20px; width: 132px; height: 132px; display: flex; align-items: center; justify-content: center; }
-.fl-welcome__art-pulse { position: absolute; left: -28px; right: -28px; top: -28px; bottom: -28px; border: 1px solid var(--fl-screen-rule); border-radius: 50%; opacity: 0.45; }
-.fl-welcome__art-pulse2 { position: absolute; left: -50px; right: -50px; top: -50px; bottom: -50px; border: 1px solid var(--fl-screen-faint); border-radius: 50%; }
 .fl-welcome__copy { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .fl-welcome__eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); margin: 0; }
 .fl-welcome__title { font-size: 56px; letter-spacing: -0.01em; color: var(--fl-yellow); margin: 4px 0 0; line-height: 0.95; }

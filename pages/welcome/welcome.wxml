@@ -1,8 +1,6 @@
 <view class="fl-welcome">
   <view class="fl-welcome__art">
     <fl-icon name="flower" size="132" color="#F2C12E"></fl-icon>
-    <view class="fl-welcome__art-pulse"></view>
-    <view class="fl-welcome__art-pulse2"></view>
   </view>
 
   <view class="fl-welcome__copy">
