@@ -2,7 +2,7 @@
 // One profile per user (keyed by _openid).
 const { db, _ } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
-const { getRole, requireAdmin } = require('./lib-auth');
+const { getRole, requireAdmin, requireOnboarded } = require('./lib-auth');
 const { pick } = require('./lib-shared');
 const { myProfile, canActOnProfile, publicProfile, occupationLabel } = require('./lib-heart');
 
@@ -119,10 +119,14 @@ async function removeAnySeeking() {
 }
 
 async function mine(event, ctx) {
+  const loggedOut = await requireOnboarded(ctx.OPENID);
+  if (loggedOut) return loggedOut;
   return ok(await myProfile(ctx.OPENID));
 }
 
 async function upsert(event, ctx) {
+  const loggedOut = await requireOnboarded(ctx.OPENID);
+  if (loggedOut) return loggedOut;
   const fields = normalizeFields(pick(event.data, EDITABLE));
   const missing = missingRequired(fields);
   if (missing.length) return fail(400, 'missing_required:' + missing[0]);
@@ -141,12 +145,16 @@ async function upsert(event, ctx) {
 }
 
 async function remove(event, ctx) {
+  const loggedOut = await requireOnboarded(ctx.OPENID);
+  if (loggedOut) return loggedOut;
   const existing = await myProfile(ctx.OPENID);
   if (existing) await col.doc(existing._id).remove();
   return ok({ deleted: !!existing });
 }
 
 async function setVisibility(event, ctx) {
+  const loggedOut = await requireOnboarded(ctx.OPENID);
+  if (loggedOut) return loggedOut;
   const existing = await myProfile(ctx.OPENID);
   if (!existing) return fail(404, 'no_profile');
   const patch = { visible: !!event.visible, updatedAt: db.serverDate() };
@@ -156,6 +164,8 @@ async function setVisibility(event, ctx) {
 }
 
 async function browse(event, ctx) {
+  const loggedOut = await requireOnboarded(ctx.OPENID);
+  if (loggedOut) return loggedOut;
   const limit = Math.min(event.limit || 20, 50);
   const me = await myProfile(ctx.OPENID);
   if (!me) return fail(409, 'no_profile');
@@ -190,7 +200,10 @@ async function browse(event, ctx) {
 async function get(event, ctx) {
   const r = await col.doc(event.id).get().catch(() => null);
   if (!r || !r.data) return fail(404, 'not_found');
-  if ((await getRole(ctx.OPENID)) === 'admin' || r.data._openid === ctx.OPENID) return ok(r.data);
+  if ((await getRole(ctx.OPENID)) === 'admin') return ok(r.data);
+  const loggedOut = await requireOnboarded(ctx.OPENID);
+  if (loggedOut) return loggedOut;
+  if (r.data._openid === ctx.OPENID) return ok(r.data);
   const me = await myProfile(ctx.OPENID);
   if (!me) return fail(409, 'no_profile');
   if (!canActOnProfile(me, r.data, { requireVisible: false })) return fail(403, 'forbidden');

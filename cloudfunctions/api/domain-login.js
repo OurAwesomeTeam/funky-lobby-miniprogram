@@ -2,19 +2,30 @@
 // role. openid comes from the WX context (set by the gateway) and is never
 // trusted from the client.
 const { ok, fail } = require('./lib-respond');
+const { db } = require('./lib-db');
 const { ensureUser } = require('./lib-users');
 
 async function login(event, ctx) {
   const { OPENID } = ctx;
   if (!OPENID) return fail(401, 'no_openid');
   const user = await ensureUser(OPENID, { profile: event.profile || {} });
+  const onboarded = !!user.onboarded;
   return ok({
     openid: OPENID,
     role: user.role || 'user',
-    onboarded: !!user.onboarded,
-    nickName: user.nickName || '',
-    avatar: user.avatar || null,
+    onboarded,
+    nickName: onboarded ? (user.nickName || '') : '',
+    avatar: onboarded ? (user.avatar || null) : null,
   });
 }
 
-module.exports = { actions: { login } };
+async function logout(event, ctx) {
+  const { OPENID } = ctx;
+  if (!OPENID) return fail(401, 'no_openid');
+  await db.collection('users').doc(OPENID).update({
+    data: { onboarded: false, updatedAt: db.serverDate() },
+  }).catch(() => null);
+  return ok({ onboarded: false });
+}
+
+module.exports = { actions: { login, logout } };

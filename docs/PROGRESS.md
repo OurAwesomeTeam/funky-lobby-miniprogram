@@ -33,11 +33,11 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 
 | 函数 / domain | 作用 | 鉴权 |
 |---|---|---|
-| `api ↳ login` | 取 openid、upsert 用户、返回角色；带 `profile` 时标记 `onboarded=true` | 登录用户 |
+| `api ↳ login` | 取 openid、upsert 用户、返回角色；带 `profile` 时标记 `onboarded=true`；`logout` 会把云端 `onboarded=false` | 任意微信调用者 |
 | `api ↳ event` | 活动 list/get/create/update/delete/publish、收藏、settings、dashboard | 读公开 / 写管理员 |
 | `api ↳ registration` | 报名 create/cancel/listMine/isRegistered/listByEvent（容量事务） | 登录 / 名单限管理员 |
-| `api ↳ heart` | 心动资料 mine/upsert/delete/setVisibility/browse/get/adminList/adminUpdate | 本人 / 管理员 |
-| `api ↳ like` | 喜欢 like/pass/cancel + 基于双向 like 推导互相心动、receivedCount/myMatches/adminRecent/adminSeedLike | 登录 / 管理员 |
+| `api ↳ heart` | 心动资料 mine/upsert/delete/setVisibility/browse/get/adminList/adminUpdate | `onboarded=true` / 管理员 |
+| `api ↳ like` | 喜欢 like/pass/cancel + 基于双向 like 推导互相心动、receivedCount/myMatches/adminRecent/adminSeedLike | `onboarded=true` / 管理员 |
 | `seed` | 一次性：建集合 + 示例心动资料 + settings + 设管理员（幂等；不生成活动） | 一次性 |
 | `migrateImages` | 维护工具：把图片引用批量改为云存储 fileID | 管理员 |
 

@@ -3,11 +3,26 @@
 // data-loading logic live in one place.
 const api = require('../../utils/api.js');
 const store = require('../../utils/store.js');
+const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
 const heartProfileEvents = require('../../utils/heart-profile-events.js');
 
 function normalizeTab(tab) { return tab === 'results' ? 'results' : 'profile'; }
+function signedOutState() {
+  return {
+    loading: false,
+    hasProfile: false,
+    me: null,
+    stats: { receivedLikeCount: 0, matchCount: 0 },
+    matches: [],
+    genderLabel: '—',
+    genderMark: '',
+    anonFresh: 0,
+    anonFirst: true,
+    anonShow: false,
+  };
+}
 
 Component({
   options: { styleIsolation: 'apply-shared' },
@@ -53,7 +68,15 @@ Component({
     },
 
     load() {
+      const seq = (this._loadSeq || 0) + 1;
+      this._loadSeq = seq;
+      if (!auth.isLoggedIn()) {
+        this.setData(signedOutState());
+        return;
+      }
+      this.setData({ loading: true });
       api.myHeartProfile().then((doc) => {
+        if (this._loadSeq !== seq || !auth.isLoggedIn()) return;
         if (!doc) { this.setData({ hasProfile: false, me: null, loading: false }); return; }
         const me = heartDetail.decorateProfile(doc);
         this.setData({
@@ -61,12 +84,15 @@ Component({
           genderLabel: me.genderLabel || '—', genderMark: me.genderMark || '',
           loading: false,
         });
-      }).catch(() => this.setData({ loading: false }));
+      }).catch(() => {
+        if (this._loadSeq === seq) this.setData({ loading: false });
+      });
 
       Promise.all([
         api.heartReceivedCount().catch(() => ({ receivedLikeCount: 0, matchCount: 0 })),
         api.myMatches().catch(() => []),
       ]).then(([s, list]) => {
+        if (this._loadSeq !== seq || !auth.isLoggedIn()) return;
         const matches = list || [];
         this.setData({
           stats: Object.assign({}, s || { receivedLikeCount: 0 }, { matchCount: matches.length }),

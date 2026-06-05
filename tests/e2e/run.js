@@ -192,6 +192,17 @@ async function waitForText(page, selector, expected, label, timeout) {
   throw new Error(`${label || selector} 等待文本超时：期望 ${expected}，实际 ${last}`);
 }
 
+async function waitForOverlay(miniProgram, route, selector, label, timeout) {
+  const host = await waitForRoute(miniProgram, '/pages/home/home', timeout);
+  await waitForData(
+    host,
+    (d) => (d.overlayStack || []).some((item) => item.route === route),
+    label || `${route} 弹层`,
+    timeout,
+  );
+  return waitForSelector(host, selector, label || `${route} 弹层`, timeout);
+}
+
 async function changeCandidatePhotoBySwiper(page, index) {
   const photo = await waitForSelector(page, '[data-testid="candidate-photo-swiper"]', '候选详情照片 swiper');
   await photo.swipeTo(index);
@@ -340,9 +351,17 @@ async function testFavoriteAndRegistration(miniProgram, envId) {
   page = await relaunch(miniProgram, '/pages/my-events/my-events?view=upcoming');
   data = await waitForData(page, (d) => (d.events || []).some((ev) => ev.id === EVENT_ID), '即将到来页');
   assert((data.events || []).some((ev) => ev.id === EVENT_ID), '即将到来页没有测试活动');
+  assert.strictEqual(await page.$('[data-testid="my-event-cancel"]'), null, '即将到来页不应直接显示取消报名按钮');
+  await tap(page, '[data-testid="event-card"]');
+  page = await waitForRoute(miniProgram, `/pages/detail/detail?id=${EVENT_ID}`);
+  data = await waitForData(page, (d) => d.ev && d.ev.id === EVENT_ID && d.ev.registered === true, '从即将到来页进入已报名详情页');
+  assert.strictEqual(data.ev.registered, true, '即将到来页点入详情后没有显示已报名');
   await autoConfirmModals(miniProgram);
-  await tap(page, '[data-testid="my-event-cancel"]');
-  await sleep(1200);
+  await tap(page, '[data-testid="detail-cancel-button"]');
+  current = await waitForRoute(miniProgram, '/pages/success/success', 15000);
+  data = await waitForData(current, (d) => d.ev && d.ev.id === EVENT_ID && d.cancelled === true, '取消报名成功页');
+  assert.strictEqual(data.cancelled, true, '详情页取消报名后没有进入取消成功页');
+  page = await relaunch(miniProgram, '/pages/my-events/my-events?view=upcoming');
   data = await waitForData(page, (d) => !(d.events || []).some((ev) => ev.id === EVENT_ID), '取消报名后的即将到来页');
   assert(!(data.events || []).some((ev) => ev.id === EVENT_ID), '取消报名后即将到来页仍有测试活动');
   snap = await snapshot(miniProgram, envId);
@@ -379,21 +398,21 @@ async function testProfileMetricRenderingAndNavigation(miniProgram, envId) {
   assert.strictEqual(heartSub.trim(), '互相心动', '互相心动卡片缺少中文文案');
 
   await tap(page, '[data-testid="profile-my-events"]');
-  page = await waitForRoute(miniProgram, '/pages/my-events/my-events');
+  page = await waitForOverlay(miniProgram, 'pages/my-events/my-events', 'overlay-my-events', '点击即将到来后的活动弹层');
   data = await waitForData(page, (d) => d.view === 'upcoming' && d.loading === false, '点击即将到来后进入页面');
   assert.strictEqual(data.view, 'upcoming', '点击即将到来没有进入 upcoming 视图');
 
   page = await relaunch(miniProgram, '/pages/profile/profile');
   await waitForData(page, (d) => d.loggedIn === true && d.statsLoading === false && d.heartProfileChecked === true, '个人中心重新加载');
   await tap(page, '[data-testid="profile-past-events"]');
-  page = await waitForRoute(miniProgram, '/pages/my-events/my-events');
+  page = await waitForOverlay(miniProgram, 'pages/my-events/my-events', 'overlay-my-events', '点击过往活动后的活动弹层');
   data = await waitForData(page, (d) => d.view === 'past' && d.loading === false, '点击过往活动后进入页面');
   assert.strictEqual(data.view, 'past', '点击过往活动没有进入 past 视图');
 
   page = await relaunch(miniProgram, '/pages/profile/profile');
   await waitForData(page, (d) => d.loggedIn === true && d.hasHeartProfile === true && d.heartProfileChecked === true, '个人中心心动入口加载');
   await tap(page, '[data-testid="profile-heart-metric"]');
-  page = await waitForRoute(miniProgram, '/pages/my-heart/my-heart');
+  page = await waitForOverlay(miniProgram, 'pages/my-heart/my-heart', 'overlay-my-heart', '点击互相心动后的心动弹层');
   data = await waitForMine(page, (d) => d.loading === false && d.tab === 'results', '点击互相心动后进入结果页');
   assert.strictEqual(data.tab, 'results', '点击互相心动没有进入 results tab');
 }
@@ -507,7 +526,7 @@ async function testHeartProfileCrud(miniProgram, envId) {
   page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
   data = await waitForMine(page, (d) => d.me && d.me.displayName === HEART.editedName, '编辑后的心动资料');
   assert.strictEqual(data.me.displayName, HEART.editedName);
-  assert.strictEqual(data.me.city, '杭州 - 西湖');
+  assert.strictEqual(data.me.city, '杭州');
   assert.strictEqual(data.me.displayCity, '杭州');
   assert.strictEqual(data.me.occupation, '自媒体 · 测试导演');
 
@@ -980,6 +999,7 @@ async function assertHeartSheetUsesNotchedProfile(page, display) {
 
   await page.callMethod('openSheet');
   await waitForData(page, (d) => d.sheetOpen === true && d.sheetY === 0, '打开我的心动 sheet');
+  await sleep(400);
 }
 
 async function assertPageAvoidsSystemChrome(page, display, pageName) {

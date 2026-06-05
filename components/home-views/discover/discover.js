@@ -1,5 +1,5 @@
-const api = require('../../utils/api.js');
-const auth = require('../../utils/auth.js');
+const api = require('../../../utils/api.js');
+const auth = require('../../../utils/auth.js');
 
 function errorText(e) {
   return (e && (e.msg || e.errMsg || e.message)) || '加载失败';

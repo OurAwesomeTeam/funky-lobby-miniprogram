@@ -1,6 +1,6 @@
-const api = require('../../utils/api.js');
-const overlayRouter = require('../../utils/overlay-router.js');
-const heartDetail = require('../../utils/heart-detail.js');
+const api = require('../../../utils/api.js');
+const overlayRouter = require('../../../utils/overlay-router.js');
+const heartDetail = require('../../../utils/heart-detail.js');
 
 // Converted from a Page to a Component: one of the views hosted by
 // pages/home/home, toggled with `hidden`.

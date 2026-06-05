@@ -93,11 +93,11 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 | 函数 | 说明 | 鉴权 |
 |---|---|---|
 | `api` | 业务网关，按 `{domain, action}` 分发；统一鉴权、try/catch 与返回信封 | 见各 domain |
-| ↳ `domain: login` | 取 openid，upsert `users`，返回 role/onboarded | 任意登录用户 |
+| ↳ `domain: login` | 取 openid，upsert `users`，返回 role/onboarded；`logout` 写回云端 `onboarded=false` | 任意微信调用者 |
 | ↳ `domain: event` | 活动 CRUD、收藏、门店 settings、后台 dashboard | 读公开 / 写管理员 |
 | ↳ `domain: registration` | 报名、取消、我的活动、名单 | 登录 / 管理员 |
-| ↳ `domain: heart` | 心动资料 CRUD、按双向性别偏好浏览、管理员复核 | 登录 / 管理员 |
-| ↳ `domain: like` | 喜欢、不喜欢、互相心动统计；写入前校验双向性别偏好 | 登录 / 管理员 |
+| ↳ `domain: heart` | 心动资料 CRUD、按双向性别偏好浏览、管理员复核 | `onboarded=true` / 管理员 |
+| ↳ `domain: like` | 喜欢、不喜欢、互相心动统计；写入前校验双向性别偏好 | `onboarded=true` / 管理员 |
 | `seed` | 提升调用者为管理员 + 写入示例心动资料与 settings（幂等，可重复跑；不再生成活动） | 一次性 |
 | `migrateImages` | 把 seed 图片路径迁到云存储 fileID | 管理员 |
 

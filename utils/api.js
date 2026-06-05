@@ -76,6 +76,11 @@ function listRegistrations(eventId) {
 }
 
 // ── Heart profiles ──
+function logout() {
+  if (cloud.available()) return cloud.callFn('login', { action: 'logout' });
+  return Promise.resolve({ onboarded: false });
+}
+
 function myHeartProfile() {
   if (cloud.available()) return cloud.callFn('heartProfile', { action: 'mine' }).then((p) => (p ? normalizeHeartProfile(p) : null));
   return Promise.resolve(null);
@@ -114,6 +119,7 @@ function adminHeartRecent() {
 
 module.exports = {
   statusOf,
+  logout,
   listEvents, getEvent, createEvent, updateEvent, deleteEvent, setEventStatus,
   listFavorites, listFavoriteEvents, toggleFavorite, getVenueSettings, adminDashboard,
   registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,

@@ -127,7 +127,7 @@
   <!-- 我的心动 full-screen panel -->
   <view wx:if="{{sheetVisible}}" class="fl-mine-scrim" bindtap="closeSheet"></view>
   <view class="fl-mine-sheet {{sheetDragging ? 'is-dragging' : ''}}"
-    style="height:{{sheetH}}px; transform: translateY({{sheetY}}px);"
+    style="top:{{sheetTop}}px; height:{{sheetH}}px; transform: translateY({{sheetY}}px);"
     data-testid="heart-mine-sheet">
     <view class="fl-mine-sheet__bar fl-mine-sheet__grab" style="padding-top:{{sheetTopPad}}px;"
       data-sheet-toggle="false"

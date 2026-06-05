@@ -211,7 +211,7 @@ docs/FEATURE_DESIGN.md（本文件）
 #### F-E1 查询活动列表 / 详情 **[云][UI]**
 - **云**：`events` 集合直读。普通用户只读 `status='published'`（安全规则限制）；管理员可读全部。详情按 `_id` 读单条。
 - **UI**：
-  - `pages/discover/discover.js`：通过云函数读取 `status:'published'` 活动；排序逻辑（报名→收藏→其他）保留，但"是否报名"改为查当前用户的 `registrations`。
+  - `components/home-views/discover/discover.js`：通过云函数读取 `status:'published'` 活动；排序逻辑（报名→收藏→其他）保留，但"是否报名"改为查当前用户的 `registrations`。
   - `pages/detail/detail.js`：按 `id` 云端读单条；`isFav` 走 `users.favorites`。
   - `pages/admin-events/admin-events.js`：按 `status` 过滤改为云端 `where`。
   - 增加 loading / 空态 / 失败重试。
@@ -253,7 +253,7 @@ docs/FEATURE_DESIGN.md（本文件）
 
 #### F-R5 报名概览统计 **[云][UI]**
 - **云**：聚合各活动 `going`、总报名数。
-- **UI**：`pages/admin/admin.js` 工作台指标改为真实聚合数据（替代写死的 `todayLikes:47` 等）。
+- **UI**：`components/home-views/admin/admin.js` 工作台指标改为真实聚合数据（替代写死的 `todayLikes:47` 等）。
 
 ---
 
@@ -279,7 +279,7 @@ docs/FEATURE_DESIGN.md（本文件）
 
 #### F-H5 浏览候选资料（滑卡） **[云][UI]**
 - **云**：查 `heartProfiles.where({visible:true, status:'published', _openid: _.neq(me)})`，并排除已经 like/pass 过的（join `likes`）。
-- **UI**：`pages/heart/heart.js` 的 `HEART_CANDIDATES` 改为云端拉取队列；`pages/candidate/candidate.js` 详情改云端读。
+- **UI**：`components/home-views/heart/heart.js` 的 `HEART_CANDIDATES` 改为云端拉取队列；`pages/candidate/candidate.js` 详情改云端读。
 
 ---
 
@@ -287,7 +287,7 @@ docs/FEATURE_DESIGN.md（本文件）
 
 #### F-L1 发起喜欢 / Pass **[云][UI]**
 - **云**：`like` 云函数 `action:'like'|'pass'` 写 `likes`（去重）；若 `like` 且存在反向 active like，返回 `{matched:true, profile}`，不额外写匹配集合。
-- **UI**：`pages/heart/heart.js` 的 `onLike()/onPass()` 调云函数；返回 `matched:true` 时保留当前卡片，显示金边庆祝态和「查看详情 / 继续划卡」操作。若 match 从详情页触发，返回划卡页展示同一庆祝态。
+- **UI**：`components/home-views/heart/heart.js` 的 `onLike()/onPass()` 调云函数；返回 `matched:true` 时保留当前卡片，显示金边庆祝态和「查看详情 / 继续划卡」操作。若 match 从详情页触发，返回划卡页展示同一庆祝态。
 
 #### F-L2 查看收到的喜欢 **[云][UI]**
 - **云**：查 `likes.where({toOpenid: me, action:'like', status:'active'})` 计数与列表。匿名展示时只返回计数（对应当前 `receivedLikeCount`）。
@@ -303,7 +303,7 @@ docs/FEATURE_DESIGN.md（本文件）
 
 #### F-L5 管理员查看全站匹配流 **[云][UI]**
 - **云**：管理员读取 active likes 后推导互相心动列表。
-- **UI**：`pages/admin-heart/admin-heart.js` 的 `matchPairs` 改云端读；`todayLikes`/`totalMatches` 改真实聚合。
+- **UI**：`components/home-views/admin-heart/admin-heart.js` 的 `matchPairs` 改云端读；`todayLikes`/`totalMatches` 改真实聚合。
 
 ---
 

@@ -9,6 +9,7 @@
 //
 const USER_VIEWS = ['discover', 'heart', 'profile'];
 const ADMIN_VIEWS = ['admin', 'admin-heart', 'profile'];
+const ADMIN_ONLY_VIEWS = ['admin', 'admin-heart'];
 const ALL_VIEWS = ['discover', 'heart', 'profile', 'admin', 'admin-heart'];
 const store = require('../../utils/store.js');
 const overlayRouter = require('../../utils/overlay-router.js');
@@ -26,7 +27,7 @@ Page({
     let view = query && query.view;
     if (requestedMode === store.APP_MODE_ADMIN || requestedMode === store.APP_MODE_USER) {
       store.setAppMode(requestedMode);
-    } else if (ADMIN_VIEWS.indexOf(view) !== -1) {
+    } else if (ADMIN_ONLY_VIEWS.indexOf(view) !== -1) {
       store.setAppMode(store.APP_MODE_ADMIN);
     }
     const admin = store.getAppMode() === store.APP_MODE_ADMIN;

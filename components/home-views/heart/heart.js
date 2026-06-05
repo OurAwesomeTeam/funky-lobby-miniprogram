@@ -1,12 +1,57 @@
-const api = require('../../utils/api.js');
-const auth = require('../../utils/auth.js');
-const overlayRouter = require('../../utils/overlay-router.js');
-const heartProfileEvents = require('../../utils/heart-profile-events.js');
-const heartMatchEvents = require('../../utils/heart-match-events.js');
+const api = require('../../../utils/api.js');
+const auth = require('../../../utils/auth.js');
+const overlayRouter = require('../../../utils/overlay-router.js');
+const heartProfileEvents = require('../../../utils/heart-profile-events.js');
+const heartMatchEvents = require('../../../utils/heart-match-events.js');
 
 const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元' };
 const CARD_TARGET_HEIGHT = 540;
 const CARD_HANDLE_GAP = 12;
+const BOTTOM_TAB_HEIGHT = 60;
+
+function readWindowInfo() {
+  return wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+}
+
+function readSafeAreaBottomInset(win) {
+  if (win.safeArea && win.screenHeight) {
+    return Math.max(0, win.screenHeight - win.safeArea.bottom);
+  }
+  const app = typeof getApp === 'function' ? getApp() : null;
+  return Math.max(0, (app && app.globalData && app.globalData.safeAreaBottomInset) || 0);
+}
+
+function readStatusBarHeight(win) {
+  const app = typeof getApp === 'function' ? getApp() : null;
+  return Math.max(0, (win && win.statusBarHeight) || (app && app.globalData && app.globalData.statusBarHeight) || 0);
+}
+
+function readMenuButtonBottom() {
+  const app = typeof getApp === 'function' ? getApp() : null;
+  const fallback = app && app.globalData && app.globalData.menuButtonRect;
+  try {
+    const rect = wx.getMenuButtonBoundingClientRect && wx.getMenuButtonBoundingClientRect();
+    return Math.max(0, (rect && rect.bottom) || (fallback && fallback.bottom) || 0);
+  } catch (e) {
+    return Math.max(0, (fallback && fallback.bottom) || 0);
+  }
+}
+
+function sheetLayout(rectHeight) {
+  const win = readWindowInfo();
+  const winH = win.windowHeight || 640;
+  const statusBarHeight = readStatusBarHeight(win);
+  const safeAreaBottomInset = readSafeAreaBottomInset(win);
+  const bottomOffset = BOTTOM_TAB_HEIGHT + safeAreaBottomInset;
+  const topReserve = Math.max(statusBarHeight + 12, readMenuButtonBottom() + 10);
+  const availableH = Math.max(320, Math.round(winH - bottomOffset - topReserve));
+  const baseH = Math.max(320, Math.round(rectHeight || winH));
+  return {
+    height: Math.min(baseH, availableH),
+    top: topReserve,
+    topPad: 10,
+  };
+}
 
 // Converted from a Page to a Component: one of the views hosted by
 // pages/home/home, toggled with `hidden`. The 我的心动 panel opens as a
@@ -20,17 +65,15 @@ Component({
     cardHeight: CARD_TARGET_HEIGHT,
     // 我的心动 panel: sheetY is the panel's translateY in px (0 = open,
     // sheetClosedY = fully closed below the fold).
-    sheetH: 0, sheetClosedY: 0, sheetY: 0, sheetTopPad: 10,
+    sheetH: 0, sheetClosedY: 0, sheetY: 0, sheetTop: 0, sheetTopPad: 10,
     sheetOpen: false, sheetVisible: false, sheetDragging: false,
   },
 
   lifetimes: {
     attached() {
-      const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
-      const winH = win.windowHeight || 640;
-      const h = Math.max(320, Math.round(winH));
-      const sheetTopPad = (win.statusBarHeight || 0) + 10;
-      this.setData({ sheetH: h, sheetClosedY: h, sheetY: h, sheetTopPad }, () => {
+      const layout = sheetLayout();
+      const h = layout.height;
+      this.setData({ sheetH: h, sheetClosedY: h, sheetY: h, sheetTop: layout.top, sheetTopPad: layout.topPad }, () => {
         wx.nextTick(() => {
           this.syncSheetMetrics();
           this.syncCardMetrics();
@@ -123,10 +166,17 @@ Component({
       if (!query) return;
       query.select('.screen').boundingClientRect((rect) => {
         if (!rect || !rect.height) return;
-        const h = Math.max(320, Math.round(rect.height));
-        const y = this.data.sheetOpen ? 0 : this.data.sheetClosedY;
-        if (h === this.data.sheetH && y === this.data.sheetY) return;
-        this.setData({ sheetH: h, sheetY: y });
+        const layout = sheetLayout(rect.height);
+        const h = layout.height;
+        const y = this.data.sheetOpen ? 0 : h;
+        if (
+          h === this.data.sheetH &&
+          y === this.data.sheetY &&
+          h === this.data.sheetClosedY &&
+          layout.top === this.data.sheetTop &&
+          layout.topPad === this.data.sheetTopPad
+        ) return;
+        this.setData({ sheetH: h, sheetClosedY: h, sheetY: y, sheetTop: layout.top, sheetTopPad: layout.topPad });
       }).exec();
     },
 
@@ -244,6 +294,10 @@ Component({
 
     // ---- 我的心动 panel: swipe up on the handle to open it full screen ----
     onSheetTouchStart(e) {
+      if (!this.data.sheetOpen && !auth.isLoggedIn()) {
+        this._loginRequiredForSheet = true;
+        return;
+      }
       const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
       if (!t) return;
       this._startY = t.clientY;
@@ -256,6 +310,7 @@ Component({
     },
 
     onSheetTouchMove(e) {
+      if (this._loginRequiredForSheet) return;
       const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
       if (!t) return;
       const dy = t.clientY - this._startY;
@@ -268,6 +323,11 @@ Component({
     },
 
     onSheetTouchEnd() {
+      if (this._loginRequiredForSheet) {
+        this._loginRequiredForSheet = false;
+        this.openSheet();
+        return;
+      }
       // The outer handle supports tap-to-toggle. The full-screen title bar only
       // reacts to drags, so tapping the title does not close the panel.
       if (!this._dragged) {
@@ -290,6 +350,12 @@ Component({
     },
 
     openSheet() {
+      if (!auth.isLoggedIn()) {
+        auth.ensureLogin(this).then((ok) => {
+          if (ok) this.openSheet();
+        });
+        return;
+      }
       this.syncSheetMetrics();
       this.setData({ sheetDragging: false, sheetVisible: true, sheetY: 0, sheetOpen: true });
       this.reloadMine();
@@ -316,6 +382,14 @@ Component({
       else this.advance();
     },
     dismissMatch() { this.continueAfterMatch(); },
-    goEdit() { overlayRouter.open('/pages/heart-edit/heart-edit'); },
+    goEdit() {
+      if (!auth.isLoggedIn()) {
+        auth.ensureLogin(this).then((ok) => {
+          if (ok) overlayRouter.open('/pages/heart-edit/heart-edit');
+        });
+        return;
+      }
+      overlayRouter.open('/pages/heart-edit/heart-edit');
+    },
   },
 });

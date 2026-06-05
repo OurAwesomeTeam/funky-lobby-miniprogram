@@ -1,5 +1,5 @@
-const api = require('../../utils/api.js');
-const overlayRouter = require('../../utils/overlay-router.js');
+const api = require('../../../utils/api.js');
+const overlayRouter = require('../../../utils/overlay-router.js');
 
 const KIND_GLYPH = { signup: '✓', full: '!', draft: '✎', cancel: '×', system: '✻' };
 const TAG_LABEL = { published: 'Published', draft: 'Draft', completed: 'Completed' };

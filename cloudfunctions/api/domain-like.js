@@ -2,7 +2,7 @@
 // derived from active likes in both directions (no separate matches collection).
 const { db } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
-const { requireAdmin } = require('./lib-auth');
+const { requireAdmin, requireOnboarded } = require('./lib-auth');
 const { myProfile, canActOnProfile, publicProfile } = require('./lib-heart');
 
 const likes = db.collection('likes');
@@ -93,6 +93,8 @@ async function profileById(id) {
 
 function likeOrPass(actionName) {
   return async function handle(event, ctx) {
+    const loggedOut = await requireOnboarded(ctx.OPENID);
+    if (loggedOut) return loggedOut;
     const toProfileId = event.toProfileId;
     if (!toProfileId) return fail(400, 'missing_toProfileId');
     const me = await myProfile(ctx.OPENID);
@@ -124,6 +126,8 @@ function likeOrPass(actionName) {
 }
 
 async function cancel(event, ctx) {
+  const loggedOut = await requireOnboarded(ctx.OPENID);
+  if (loggedOut) return loggedOut;
   const toProfileId = event.toProfileId;
   const ex = await likes.where({ _openid: ctx.OPENID, toProfileId, status: 'active' }).limit(1).get();
   if (ex.data.length) await likes.doc(ex.data[0]._id).update({ data: { status: 'cancelled' } });
@@ -131,6 +135,8 @@ async function cancel(event, ctx) {
 }
 
 async function receivedCount(event, ctx) {
+  const loggedOut = await requireOnboarded(ctx.OPENID);
+  if (loggedOut) return loggedOut;
   const incoming = await likes.where({ toOpenid: ctx.OPENID, action: 'like', status: 'active' }).limit(500).get();
   const outgoing = await likes.where({ _openid: ctx.OPENID, action: 'like', status: 'active' }).limit(500).get();
   return ok({
@@ -140,6 +146,8 @@ async function receivedCount(event, ctx) {
 }
 
 async function myMatches(event, ctx) {
+  const loggedOut = await requireOnboarded(ctx.OPENID);
+  if (loggedOut) return loggedOut;
   const incoming = await likes.where({ toOpenid: ctx.OPENID, action: 'like', status: 'active' }).limit(500).get();
   const outgoing = await likes.where({ _openid: ctx.OPENID, action: 'like', status: 'active' }).limit(500).get();
   const mutuals = mutualsFromLikes(incoming.data, outgoing.data);
