@@ -1,7 +1,7 @@
 <view class="screen" wx:if="{{form}}">
   <fl-topbar back="{{true}}" caption="Edit Event" title="{{form.title || '新活动'}}"></fl-topbar>
 
-  <scroll-view class="screen-scroll" scroll-y>
+  <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <view class="fl-status-strip">
       <view class="fl-status-strip__pip {{(ev.status !== 'published') ? 'fl-status-strip__pip--draft' : ''}}"></view>
       <view class="fl-status-strip__text">

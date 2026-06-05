@@ -1,7 +1,7 @@
 <view class="screen" wx:if="{{form}}">
   <fl-topbar back="{{true}}" caption="Heart Profile" title="{{isNew ? '创建资料' : '编辑资料'}}"></fl-topbar>
 
-  <scroll-view class="screen-scroll fl-he-scroll" scroll-y>
+  <scroll-view class="screen-scroll fl-he-scroll" scroll-y enable-flex="{{true}}">
     <view class="fl-he-progress {{completionReady ? 'fl-he-progress--ready' : ''}}">
       <view class="fl-he-progress__head">
         <text>{{completionText}}</text>

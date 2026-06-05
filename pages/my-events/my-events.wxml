@@ -1,7 +1,7 @@
 <view class="screen">
   <fl-topbar back="{{true}}" logo="{{true}}" caption="{{copy.caption}}" title="{{copy.title}}"></fl-topbar>
 
-  <scroll-view class="screen-scroll" scroll-y>
+  <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <view class="fl-hero">
       <view class="fl-hero__eyebrow"><view class="dot"></view><text>{{copy.eyebrow}}</text></view>
       <text class="fl-hero__display fl-display-font" style="font-size:40px;">{{copy.display}}</text>

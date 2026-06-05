@@ -1,7 +1,7 @@
 <view class="screen">
   <fl-topbar back="{{true}}" caption="Registrations" title="报名名单"></fl-topbar>
 
-  <scroll-view class="screen-scroll" scroll-y>
+  <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <view class="fl-hero fl-hero--admin">
       <view class="fl-hero__eyebrow"><view class="dot"></view><text>{{title}}</text></view>
     </view>

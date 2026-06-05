@@ -3,6 +3,7 @@
   "backgroundColor": "#000000",
   "backgroundColorTop": "#000000",
   "backgroundColorBottom": "#000000",
+  "disableScroll": true,
   "usingComponents": {
     "view-discover": "/components/home-views/discover/discover",
     "view-heart": "/components/home-views/heart/heart",

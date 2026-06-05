@@ -1,4 +1,5 @@
 {
+  "disableScroll": true,
   "usingComponents": {
     "fl-topbar": "/components/topbar/topbar",
     "fl-tabbar": "/components/tabbar/tabbar",

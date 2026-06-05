@@ -11,7 +11,7 @@
     <text slot="action" class="fl-mutecaps">{{ev.shortDate}}</text>
   </fl-topbar>
 
-  <scroll-view class="screen-scroll" scroll-y>
+  <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <!-- Cover -->
     <view class="fl-detail-cover">
       <image class="fl-detail-cover__img" src="{{ev.cover}}" mode="aspectFill" lazy-load="true"></image>

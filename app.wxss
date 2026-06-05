@@ -60,9 +60,10 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
   overflow: hidden;
 }
 .screen-scroll {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: hidden;
-  height: 100%;
+  height: auto;
 }
 /* Host slot for the shared heart-mine panel — fills the remaining column. */
 .fl-mine-host {

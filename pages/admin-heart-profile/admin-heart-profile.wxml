@@ -1,7 +1,7 @@
 <view class="screen" wx:if="{{c}}" data-testid="admin-heart-profile-page">
   <fl-topbar back="{{true}}" logo="{{true}}" caption="Funky Lobby" title="{{c.displayName}}"></fl-topbar>
 
-  <scroll-view class="screen-scroll" scroll-y>
+  <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <view
       class="fl-heart-cand-photo"
       data-testid="admin-heart-profile-photo"

@@ -1,5 +1,6 @@
 {
   "navigationStyle": "custom",
+  "disableScroll": true,
   "usingComponents": {
     "fl-icon": "/components/icon/icon",
     "fl-topbar": "/components/topbar/topbar",

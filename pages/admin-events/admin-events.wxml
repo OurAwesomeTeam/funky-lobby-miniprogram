@@ -1,7 +1,7 @@
 <view class="screen">
   <fl-topbar back="{{true}}" caption="Admin · {{meta.en}}" title="{{meta.zh}}的活动"></fl-topbar>
 
-  <scroll-view class="screen-scroll" scroll-y>
+  <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <view class="fl-hero fl-hero--admin">
       <view class="fl-hero__eyebrow"><view class="dot"></view><text>{{meta.en}} · {{meta.desc}}</text></view>
     </view>

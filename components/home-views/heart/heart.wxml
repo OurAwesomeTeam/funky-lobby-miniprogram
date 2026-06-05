@@ -1,7 +1,7 @@
 <view class="screen">
   <fl-topbar logo="{{true}}"></fl-topbar>
 
-  <scroll-view class="screen-scroll" scroll-y>
+  <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <view class="fl-hero fl-heart-hero">
       <view class="fl-hero__eyebrow"><view class="dot"></view><text>Heart Lobby · 心动的 Lobby</text></view>
       <text class="fl-heart-hero__title">心动的 Lobby</text>

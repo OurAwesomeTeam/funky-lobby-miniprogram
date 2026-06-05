@@ -1,7 +1,7 @@
 <view class="screen">
   <fl-topbar logo="{{true}}" caption="Funky Lobby" title="个人中心"></fl-topbar>
 
-  <scroll-view class="screen-scroll" scroll-y>
+  <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <view class="fl-hero">
       <view class="fl-hero__eyebrow"><view class="dot"></view><text>Profile · 个人中心</text></view>
       <view class="fl-profile-head">

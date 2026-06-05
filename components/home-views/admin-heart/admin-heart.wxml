@@ -1,7 +1,7 @@
 <view class="screen">
   <fl-topbar caption="Admin" title="心动的 Lobby 管理"></fl-topbar>
 
-  <scroll-view class="screen-scroll" scroll-y>
+  <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <view class="fl-hero fl-hero--admin">
       <view class="fl-hero__eyebrow"><view class="dot"></view><text>Heart Admin · 心动管理 · 今天状态</text></view>
     </view>

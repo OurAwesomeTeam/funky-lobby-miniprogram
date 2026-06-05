@@ -5,7 +5,7 @@
     </view>
   </fl-topbar>
 
-  <scroll-view class="screen-scroll" scroll-y>
+  <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <view class="fl-hero fl-hero--admin">
       <view class="fl-hero__eyebrow"><view class="dot"></view><text>Admin · 管理员 · 今天状态</text></view>
     </view>
