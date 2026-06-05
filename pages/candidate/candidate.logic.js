@@ -2,6 +2,7 @@ const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
+const heartMatchEvents = require('../../utils/heart-match-events.js');
 
 module.exports = {
   data: { c: null, matched: false, genderLabel: '', seekLabel: '', genderMark: '', photoIndex: 0 },
@@ -51,7 +52,10 @@ module.exports = {
   like() {
     if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.like(); }); return; }
     api.likeProfile(this.id)
-      .then((r) => { if (r && r.matched) wx.showToast({ title: '互相心动！', icon: 'none' }); this.back(); })
+      .then((r) => {
+        if (r && r.matched) heartMatchEvents.setPendingMatch(r.profile);
+        this.back();
+      })
       .catch((e) => { if (e && e.msg === 'no_profile') this.promptCreate(); else this.back(); });
   },
   pass() {

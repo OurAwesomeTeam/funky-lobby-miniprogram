@@ -140,7 +140,7 @@ const HEART_PROFILES = [
   },
   {
     _openid: 'seed-h-kai', displayName: 'Kai 凯', gender: 'male',
-    seekingGenders: ['female', 'non_binary_or_other'], birthDate: '1994-10-03',
+    seekingGenders: ['male', 'female'], birthDate: '1994-10-03',
     ageRange: '31 岁 · 天秤座',
     city: '上海 - 徐汇', datingGoal: '认真恋爱，奔结婚',
     education: '硕士', industry: '自由职业', jobTitle: '建筑师', occupation: '自由职业 · 建筑师',
@@ -192,7 +192,7 @@ const HEART_PROFILES = [
   },
   {
     _openid: 'seed-h-x', displayName: 'X 阿建', gender: 'male',
-    seekingGenders: ['female'], birthDate: '1991-12-09',
+    seekingGenders: ['male', 'female'], birthDate: '1991-12-09',
     ageRange: '34 岁 · 射手座',
     city: '上海 - 徐汇', datingGoal: '同城探店，喝酒结伴',
     education: '本科', industry: '自由职业', jobTitle: '独立摄影师', occupation: '自由职业 · 独立摄影师',

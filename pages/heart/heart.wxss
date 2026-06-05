@@ -5,6 +5,164 @@
   padding-bottom: 72px;
 }
 
+.fl-heart-deck--match {
+  margin-top: 4px;
+}
+
+.fl-heart-card--match {
+  border-width: 2px;
+  border-color: var(--fl-yellow);
+  box-shadow:
+    0 0 0 1px rgba(255, 210, 58, 0.38),
+    0 0 28px rgba(242, 193, 46, 0.45),
+    inset 0 0 0 1px rgba(255, 210, 58, 0.42);
+  animation: fl-heart-match-shake 680ms cubic-bezier(0.22, 0.72, 0.2, 1) both;
+}
+
+.fl-heart-card--match .fl-heart-card__overlay {
+  padding-bottom: 14px;
+}
+
+.fl-heart-card--match .fl-heart-card__photo-tint {
+  background:
+    radial-gradient(circle at 50% 38%, rgba(242, 193, 46, 0.12), rgba(0, 0, 0, 0.16) 26%, rgba(0, 0, 0, 0.55) 56%),
+    linear-gradient(180deg, rgba(0,0,0,0.08) 22%, rgba(0,0,0,0.64) 64%, rgba(0,0,0,0.98) 100%);
+}
+
+.fl-heart-match-flash {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 17%;
+  bottom: 33%;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--fl-yellow);
+}
+
+.fl-heart-match-flash__seal {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--fl-yellow);
+  border: 1px solid rgba(0, 0, 0, 0.36);
+  box-shadow: 0 0 24px rgba(242, 193, 46, 0.58);
+  animation: fl-heart-match-pop 520ms cubic-bezier(0.18, 0.82, 0.2, 1.12) both;
+}
+
+.fl-heart-match-flash__title {
+  margin-top: 16px;
+  font-family: var(--fl-font-body);
+  font-size: 31px;
+  font-weight: 800;
+  line-height: 1.02;
+  color: var(--fl-yellow);
+  text-shadow: 0 0 16px rgba(242, 193, 46, 0.52), 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+.fl-heart-match-flash__sub {
+  margin-top: 8px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(242, 193, 46, 0.9);
+  letter-spacing: 0.18em;
+}
+
+.fl-heart-match-flash__spark {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fl-yellow);
+  box-shadow: 0 0 12px rgba(242, 193, 46, 0.72);
+  opacity: 0.92;
+}
+
+.fl-heart-match-flash__spark--a {
+  left: 18%;
+  top: 26%;
+  animation: fl-heart-match-spark-a 760ms ease-out both;
+}
+
+.fl-heart-match-flash__spark--b {
+  right: 17%;
+  bottom: 24%;
+  animation: fl-heart-match-spark-b 760ms ease-out both;
+}
+
+.fl-heart-match-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(242, 193, 46, 0.42);
+}
+
+.fl-heart-match-btn {
+  min-width: 0;
+  height: 48px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.fl-heart-match-btn--detail {
+  color: var(--fl-yellow);
+  border: 1px solid rgba(242, 193, 46, 0.72);
+  background: rgba(0, 0, 0, 0.62);
+}
+
+.fl-heart-match-btn--continue {
+  color: var(--fl-black);
+  border: 1px solid var(--fl-yellow);
+  background: var(--fl-yellow);
+}
+
+.fl-heart-act.is-busy {
+  opacity: 0.72;
+  transform: scale(0.96);
+}
+
+@keyframes fl-heart-match-shake {
+  0% { transform: translateX(0) rotate(0deg); }
+  18% { transform: translateX(-7px) rotate(-1.2deg); }
+  36% { transform: translateX(7px) rotate(1.1deg); }
+  54% { transform: translateX(-4px) rotate(-0.7deg); }
+  72% { transform: translateX(3px) rotate(0.45deg); }
+  100% { transform: translateX(0) rotate(0deg); }
+}
+
+@keyframes fl-heart-match-pop {
+  0% { opacity: 0; transform: scale(0.72); }
+  70% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes fl-heart-match-spark-a {
+  0% { opacity: 0; transform: translate(18px, 22px) scale(0.4); }
+  40% { opacity: 1; }
+  100% { opacity: 0.76; transform: translate(-8px, -10px) scale(1); }
+}
+
+@keyframes fl-heart-match-spark-b {
+  0% { opacity: 0; transform: translate(-18px, -18px) scale(0.4); }
+  40% { opacity: 1; }
+  100% { opacity: 0.76; transform: translate(8px, 10px) scale(1); }
+}
+
 .fl-mine-handle {
   position: fixed;
   left: 0;

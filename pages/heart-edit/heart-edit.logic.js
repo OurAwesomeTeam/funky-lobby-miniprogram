@@ -2,6 +2,7 @@ const api = require('../../utils/api.js');
 const data = require('../../utils/data.js');
 const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
+const heartProfileEvents = require('../../utils/heart-profile-events.js');
 
 const GENDER_VALUES = [''].concat(data.HEART_GENDERS.map((g) => g.value));
 const GENDER_LABELS = [{ value: '', label: '请选择' }].concat(data.HEART_GENDERS);
@@ -422,6 +423,7 @@ module.exports = {
     wx.showLoading({ title: '保存中', mask: true });
     api.upsertHeartProfile(pick(f))
       .then(() => {
+        heartProfileEvents.markChanged();
         wx.hideLoading();
         this.setData({ saving: false });
         overlayRouter.back({ fallbackUrl: '/pages/my-heart/my-heart' });

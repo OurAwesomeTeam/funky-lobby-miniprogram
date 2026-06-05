@@ -287,7 +287,7 @@ docs/FEATURE_DESIGN.md（本文件）
 
 #### F-L1 发起喜欢 / Pass **[云][UI]**
 - **云**：`like` 云函数 `action:'like'|'pass'` 写 `likes`（去重）；若 `like` 且存在反向 active like，返回 `{matched:true, profile}`，不额外写匹配集合。
-- **UI**：`pages/heart/heart.js` 的 `onLike()/onPass()` 当前只 `cycle()` 切下一张——改为调云函数；返回 `matched:true` 时弹匹配横幅（现有 `hasMatch` UI 复用）。
+- **UI**：`pages/heart/heart.js` 的 `onLike()/onPass()` 调云函数；返回 `matched:true` 时保留当前卡片，显示金边庆祝态和「查看详情 / 继续划卡」操作。若 match 从详情页触发，返回划卡页展示同一庆祝态。
 
 #### F-L2 查看收到的喜欢 **[云][UI]**
 - **云**：查 `likes.where({toOpenid: me, action:'like', status:'active'})` 计数与列表。匿名展示时只返回计数（对应当前 `receivedLikeCount`）。

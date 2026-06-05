@@ -8,7 +8,7 @@
       <text class="fl-hero__sub fl-heart-hero__sub">在Funky Lobby 遇见心动的TA</text>
     </view>
 
-    <view wx:if="{{hasMatch && !needsProfile}}" class="fl-heart-meter fl-heart-meter--match" data-testid="heart-match-banner" bindtap="openMatched">
+    <view wx:if="{{hasMatch && !matchCelebrating && !needsProfile}}" class="fl-heart-meter fl-heart-meter--match" data-testid="heart-match-banner" bindtap="openMatched">
       <fl-icon name="heart-filled" size="12" color="#1a1614"></fl-icon>
       <text class="fl-heart-meter__text">
         <text style="font-weight:700;">You got a match!</text>
@@ -60,15 +60,24 @@
       <view class="fl-cta fl-cta--outline" style="width:auto;display:inline-flex;padding:0 22px;height:44px;" data-testid="heart-empty-edit" bindtap="goEdit">编辑我的资料</view>
     </view>
 
-    <view wx:if="{{!empty && !needsProfile}}" class="fl-heart-deck">
-      <view class="fl-heart-card fl-heart-card--back">
+    <view wx:if="{{!empty && !needsProfile}}" class="fl-heart-deck {{matchCelebrating ? 'fl-heart-deck--match' : ''}}" style="height:{{cardHeight}}px; min-height:{{cardHeight}}px;">
+      <view wx:if="{{!matchCelebrating}}" class="fl-heart-card fl-heart-card--back" style="height:{{cardHeight}}px; min-height:{{cardHeight}}px;">
         <image class="fl-heart-card__photo" src="{{next.photo}}" mode="aspectFill"></image>
         <view class="fl-heart-card__photo-tint"></view>
       </view>
 
-      <view class="fl-heart-card fl-heart-card--front" data-testid="heart-current-card" bindtap="openCandidate">
+      <view class="fl-heart-card fl-heart-card--front {{matchCelebrating ? 'fl-heart-card--match' : ''}}" style="height:{{cardHeight}}px; min-height:{{cardHeight}}px;" data-testid="heart-current-card" bindtap="openCandidate">
         <image class="fl-heart-card__photo" src="{{current.photo}}" mode="aspectFill"></image>
         <view class="fl-heart-card__photo-tint"></view>
+        <view wx:if="{{matchCelebrating}}" class="fl-heart-match-flash" data-testid="heart-match-banner" catchtap="openMatched">
+          <view class="fl-heart-match-flash__spark fl-heart-match-flash__spark--a"></view>
+          <view class="fl-heart-match-flash__spark fl-heart-match-flash__spark--b"></view>
+          <view class="fl-heart-match-flash__seal">
+            <fl-icon name="heart-filled" size="30" color="#000000"></fl-icon>
+          </view>
+          <text class="fl-heart-match-flash__title">You got a match!</text>
+          <text class="fl-heart-match-flash__sub">互相心动</text>
+        </view>
         <view class="fl-heart-card__overlay">
           <view class="fl-heart-card__name">
             {{current.displayName}}
@@ -85,14 +94,18 @@
           </view>
           <view class="fl-heart-card__tagline">「{{current.tagline}}」</view>
 
-          <view class="fl-heart-actions">
+          <view wx:if="{{!matchCelebrating}}" class="fl-heart-actions">
             <view class="fl-heart-act fl-heart-act--pass" data-testid="heart-pass-button" catchtap="onPass">
               <fl-icon name="x" size="22" color="#F2C12E" stroke-width="1.8"></fl-icon>
             </view>
             <text class="fl-heart-act-hint">点照片看完整资料</text>
-            <view class="fl-heart-act fl-heart-act--like" data-testid="heart-like-button" catchtap="onLike">
+            <view class="fl-heart-act fl-heart-act--like {{matchActionPending ? 'is-busy' : ''}}" data-testid="heart-like-button" catchtap="onLike">
               <fl-icon name="heart-filled" size="22" color="#000000"></fl-icon>
             </view>
+          </view>
+          <view wx:else class="fl-heart-match-actions">
+            <view class="fl-heart-match-btn fl-heart-match-btn--detail" data-testid="heart-match-detail-button" catchtap="openMatched">查看详情</view>
+            <view class="fl-heart-match-btn fl-heart-match-btn--continue" data-testid="heart-match-continue-button" catchtap="continueAfterMatch">继续划卡</view>
           </view>
         </view>
       </view>

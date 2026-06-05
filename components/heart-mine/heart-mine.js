@@ -5,6 +5,7 @@ const api = require('../../utils/api.js');
 const store = require('../../utils/store.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
+const heartProfileEvents = require('../../utils/heart-profile-events.js');
 
 function normalizeTab(tab) { return tab === 'results' ? 'results' : 'profile'; }
 
@@ -98,7 +99,7 @@ Component({
           if (!r.confirm) return;
           wx.showLoading({ title: '删除中', mask: true });
           api.deleteHeartProfile()
-            .then(() => { wx.hideLoading(); this.load(); })
+            .then(() => { heartProfileEvents.markChanged(); wx.hideLoading(); this.load(); })
             .catch((e) => { wx.hideLoading(); wx.showToast({ title: (e && e.msg) || '删除失败', icon: 'none' }); });
         },
       });
