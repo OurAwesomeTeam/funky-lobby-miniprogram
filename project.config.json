@@ -31,6 +31,46 @@
         "type": "folder"
       },
       {
+        "value": "tmp",
+        "type": "folder"
+      },
+      {
+        "value": "images/e2e_event_open_night.jpg",
+        "type": "file"
+      },
+      {
+        "value": "images/e2e_heart_daisy.jpg",
+        "type": "file"
+      },
+      {
+        "value": "images/e2e_heart_draft.jpg",
+        "type": "file"
+      },
+      {
+        "value": "images/e2e_heart_gender_mismatch.jpg",
+        "type": "file"
+      },
+      {
+        "value": "images/e2e_heart_hidden.jpg",
+        "type": "file"
+      },
+      {
+        "value": "images/e2e_heart_like.jpg",
+        "type": "file"
+      },
+      {
+        "value": "images/e2e_heart_mutual.jpg",
+        "type": "file"
+      },
+      {
+        "value": "images/e2e_heart_pass.jpg",
+        "type": "file"
+      },
+      {
+        "value": "images/e2e_heart_seeking_mismatch.jpg",
+        "type": "file"
+      },
+      {
         "value": "package-lock.json",
         "type": "file"
       },

@@ -38,7 +38,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 | `api ↳ registration` | 报名 create/cancel/listMine/isRegistered/listByEvent（容量事务） | 登录 / 名单限管理员 |
 | `api ↳ heart` | 心动资料 mine/upsert/delete/setVisibility/browse/get/adminList/adminUpdate | 本人 / 管理员 |
 | `api ↳ like` | 喜欢 like/pass/cancel + 基于双向 like 推导互相心动、receivedCount/myMatches/adminRecent/adminSeedLike | 登录 / 管理员 |
-| `seed` | 一次性：建集合 + 种子数据 + 设管理员（幂等） | 一次性 |
+| `seed` | 一次性：建集合 + 示例心动资料 + settings + 设管理员（幂等；不生成活动） | 一次性 |
 | `migrateImages` | 维护工具：把图片引用批量改为云存储 fileID | 管理员 |
 
 ### 云数据库集合（6 个）
@@ -51,7 +51,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 
 ### Phase 0 — 云环境地基 ✅
 - `config.js`（CLOUD_ENV）、`utils/cloud.js`、`app.js` 启动调 `login`
-- `login` / `seed` 云函数；6 集合 + 种子数据 + `settings/venue`；当前微信号设为管理员
+- `login` / `seed` 云函数；6 集合 + 示例心动资料 + `settings/venue`；当前微信号设为管理员
 
 ### Phase 1 — 活动 + 报名 ✅
 | 功能 | 状态 |
@@ -133,8 +133,8 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 - [ ] **匹配后续**：当前匹配后无聊天/联系方式（设计上引导线下见面），可考虑订阅消息通知"有新匹配"
 
 ### B. 工程健壮性
-- [ ] `seedData.js` 里图片仍是 `/images/...` 本地路径；换云环境重新 seed 会显示空白。
-      建议改为占位或 seed 后自动跑 `migrateImages`（fileID 是环境相关的，不能硬编码）
+- [x] `seedData.js` 不再生成虚拟活动；活动图片如需复用，可从云存储
+      `events/seed/` 取 fileID。
 - [ ] 给关键集合配**数据库索引**：清单与控制台步骤已记入 [`../cloudfunctions/README.md`](../cloudfunctions/README.md) 的「数据库索引」节，待在各环境控制台落地
 - [ ] 错误与边界：弱网/超时统一提示、列表分页（活动/资料目前 limit 100/200，量大时要分页）
 

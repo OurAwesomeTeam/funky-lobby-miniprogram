@@ -72,7 +72,7 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
    ```js
    wx.cloud.callFunction({ name: 'seed' })
    ```
-3. `seed` 会把**当前调用者提升为管理员**，写入种子活动、示例心动资料和 `settings/venue`。
+3. `seed` 会把**当前调用者提升为管理员**，写入示例心动资料和 `settings/venue`。活动不再由 seed 生成，真实活动在后台管理里创建。
    - 想换管理员：用目标微信在真机/工具上调用一次 `seed`。
    - 新版心动资料不兼容旧 `heartProfiles`。确认要清旧数据后，可测试调用：
      ```js
@@ -98,7 +98,7 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 | ↳ `domain: registration` | 报名、取消、我的活动、名单 | 登录 / 管理员 |
 | ↳ `domain: heart` | 心动资料 CRUD、按双向性别偏好浏览、管理员复核 | 登录 / 管理员 |
 | ↳ `domain: like` | 喜欢、不喜欢、互相心动统计；写入前校验双向性别偏好 | 登录 / 管理员 |
-| `seed` | 提升调用者为管理员 + 写入种子数据与 settings（幂等，可重复跑） | 一次性 |
+| `seed` | 提升调用者为管理员 + 写入示例心动资料与 settings（幂等，可重复跑；不再生成活动） | 一次性 |
 | `migrateImages` | 把 seed 图片路径迁到云存储 fileID | 管理员 |
 
 > 网关内部结构（**扁平单层**，因为本机版本的微信 CLI `--r` 部署不会递归子目录）：

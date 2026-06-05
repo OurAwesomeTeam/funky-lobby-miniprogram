@@ -1,5 +1,5 @@
-// seed — one-time bootstrap. Promotes the caller to admin and populates the
-// `events`, `heartProfiles`, and required app settings from the inlined seed set.
+// seed — one-time bootstrap. Promotes the caller to admin, ensures required
+// collections exist, and populates demo heart profiles plus app settings.
 //
 // Idempotent: skips inserting docs whose _id / _openid already exist, so it is
 // safe to re-run. Pass { resetHeartData: true } only after confirming that old
@@ -65,6 +65,8 @@ async function clearHeartData() {
 }
 
 async function seedEvents() {
+  // Real events are now managed in the cloud admin UI. Keep this loop for
+  // backward-compatible response shape; seed.EVENTS is intentionally empty.
   const col = db.collection('events');
   let inserted = 0;
   for (const ev of seed.EVENTS) {
