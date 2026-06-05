@@ -1,11 +1,9 @@
-// Login gate helpers. "Logged in" (product sense) = the user has provided their
-// WeChat profile (nickName/avatar); we track that with the `onboarded` flag.
-// app.js bootstrap() establishes the silent openid separately and restores
-// `onboarded` from the cloud user record, so returning users stay logged in.
-const store = require('./store.js');
+// Login gate helpers. Openid only identifies the WeChat user; product login is
+// the cloud user record's `onboarded` flag, mirrored into utils/session.js.
+const session = require('./session.js');
 
 function isLoggedIn() {
-  return !!store.getOnboarded();
+  return session.isLoggedIn();
 }
 
 // Require login before running a gated action. `ctx` is the calling page's `this`;

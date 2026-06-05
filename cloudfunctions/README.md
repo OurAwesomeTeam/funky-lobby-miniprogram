@@ -101,6 +101,11 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 | `seed` | 提升调用者为管理员 + 写入示例心动资料与 settings（幂等，可重复跑；不再生成活动） | 一次性 |
 | `migrateImages` | 把 seed 图片路径迁到云存储 fileID | 管理员 |
 
+> `openid` 只说明云端识别出了微信用户；产品内登录态统一看 `users.onboarded === true`。
+> 用户退出登录时，`login.logout` 会把这个字段写回 `false`。
+> 后台入口和管理权限只看 `users.role === 'admin'`，和普通用户登录态分开。
+> 前端不会把 `role` / `onboarded` 写入本地 storage；每次启动以 `login` 云函数返回为准。
+
 > 网关内部结构（**扁平单层**，因为本机版本的微信 CLI `--r` 部署不会递归子目录）：
 > `index.js`（路由）· `lib-*.js`（db / respond / auth / users / heart / shared 共享件）·
 > `domain-*.js`（login / event / heart / like / registration 业务逻辑）· `constants.js`（domain 契约）。

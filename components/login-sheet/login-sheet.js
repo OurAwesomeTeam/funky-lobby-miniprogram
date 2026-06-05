@@ -4,7 +4,7 @@
 // `login` cloud function and mark the session onboarded so gated actions are
 // unlocked.
 const cloud = require('../../utils/cloud.js');
-const store = require('../../utils/store.js');
+const session = require('../../utils/session.js');
 
 Component({
   options: { styleIsolation: 'apply-shared' },
@@ -51,13 +51,7 @@ Component({
       this._uploadAvatar(localAvatar)
         .then((avatar) => cloud.callFn('login', { profile: { nickName, avatar } }))
         .then((res) => {
-          const app = getApp();
-          app.globalData.cloudReady = true;
-          app.globalData.openid = res.openid;
-          app.globalData.user = res;
-          app.globalData.isAdmin = res.role === 'admin';
-          store.setAdmin(res.role === 'admin');
-          store.setOnboarded(true);
+          session.applyServerUser(res);
           wx.showToast({ title: '已登录', icon: 'success' });
           this.setData({ submitting: false });
           this._finish(true);

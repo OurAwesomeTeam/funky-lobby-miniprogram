@@ -1,9 +1,9 @@
-// Session + persisted state for lightweight local UI flags only.
+// Persisted state for lightweight local UI flags only.
 
-const ADMIN_KEY = 'fl:is-admin';
 const APP_MODE_KEY = 'fl:app-mode';
-const ONBOARD_KEY = 'fl:onboarded';
 const ANON_KEY = 'fl:anon-likes-seen';
+const LEGACY_ADMIN_KEY = 'fl:is-admin';
+const LEGACY_ONBOARD_KEY = 'fl:onboarded';
 const APP_MODE_USER = 'user';
 const APP_MODE_ADMIN = 'admin';
 
@@ -18,9 +18,16 @@ function normalizeAppMode(v) {
   return v === APP_MODE_ADMIN ? APP_MODE_ADMIN : APP_MODE_USER;
 }
 
-// ── Session flags ──
-function getAdmin() { try { return !!wx.getStorageSync(ADMIN_KEY); } catch (e) { return false; } }
-function setAdmin(v) { try { wx.setStorageSync(ADMIN_KEY, !!v); } catch (e) {} setGlobal('isAdmin', !!v); }
+// ── Session mirrors ──
+// Role and onboarded are not persisted. They are filled from the cloud login
+// response during app bootstrap and only live in globalData for this app run.
+function getAdmin() {
+  try {
+    const app = getApp();
+    return !!(app && app.globalData && app.globalData.isAdmin);
+  } catch (e) { return false; }
+}
+function setAdmin(v) { setGlobal('isAdmin', !!v); }
 function getAppMode() {
   try {
     const stored = wx.getStorageSync(APP_MODE_KEY);
@@ -34,14 +41,22 @@ function setAppMode(v) {
   setGlobal('appMode', mode);
   return mode;
 }
-function getOnboarded() { try { return !!wx.getStorageSync(ONBOARD_KEY); } catch (e) { return false; } }
-function setOnboarded(v) { try { wx.setStorageSync(ONBOARD_KEY, !!v); } catch (e) {} setGlobal('onboarded', !!v); }
+function getOnboarded() {
+  try {
+    const app = getApp();
+    return !!(app && app.globalData && app.globalData.onboarded);
+  } catch (e) { return false; }
+}
+function setOnboarded(v) { setGlobal('onboarded', !!v); }
 
 // ── Anonymous likes "seen" counter (results tab) ──
 function getAnonSeen() { try { return Number(wx.getStorageSync(ANON_KEY)) || 0; } catch (e) { return 0; } }
 function setAnonSeen(n) { try { wx.setStorageSync(ANON_KEY, n); } catch (e) {} }
 
-function hydrate() {}
+function hydrate() {
+  try { wx.removeStorageSync(LEGACY_ADMIN_KEY); } catch (e) {}
+  try { wx.removeStorageSync(LEGACY_ONBOARD_KEY); } catch (e) {}
+}
 
 module.exports = {
   getAdmin, setAdmin, getOnboarded, setOnboarded,

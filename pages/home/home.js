@@ -12,6 +12,7 @@ const ADMIN_VIEWS = ['admin', 'admin-heart', 'profile'];
 const ADMIN_ONLY_VIEWS = ['admin', 'admin-heart'];
 const ALL_VIEWS = ['discover', 'heart', 'profile', 'admin', 'admin-heart'];
 const store = require('../../utils/store.js');
+const session = require('../../utils/session.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const OVERLAY_DURATION = 260;
 
@@ -30,7 +31,13 @@ Page({
     } else if (ADMIN_ONLY_VIEWS.indexOf(view) !== -1) {
       store.setAppMode(store.APP_MODE_ADMIN);
     }
-    const admin = store.getAppMode() === store.APP_MODE_ADMIN;
+    this._requestedView = view;
+    this.syncAccessView();
+  },
+
+  syncAccessView() {
+    let view = this._requestedView || this.data.view;
+    const admin = store.getAppMode() === store.APP_MODE_ADMIN && session.isAdmin();
     const set = admin ? ALL_VIEWS : USER_VIEWS;
     if (!view || set.indexOf(view) === -1) view = set[0];
     // One setData so the very first render already has the correct `hidden`
@@ -42,13 +49,20 @@ Page({
   // before child components are attached, so selectComponent would miss them.
   onReady() {
     this._ready = true;
-    this.activateCurrent();
+    const app = getApp();
+    Promise.resolve(app && app.ready).then(() => {
+      this.syncAccessView();
+      this.activateCurrent();
+    });
   },
 
   onShow() {
     // Re-show after returning from a pushed sub-page. onReady handled the very
     // first activation, so only re-activate on subsequent shows.
-    if (this._ready) this.activateCurrent();
+    if (this._ready) {
+      this.syncAccessView();
+      this.activateCurrent();
+    }
   },
 
   // The core fix: target view is already mounted + composited (just `hidden`),
@@ -56,7 +70,9 @@ Page({
   switchView(e) {
     const id = (e && e.detail && e.detail.id) || e;
     if (!id || id === this.data.view) return;
-    this.setData({ view: id }, () => this.activateCurrent());
+    this._requestedView = id;
+    this.syncAccessView();
+    this.activateCurrent();
   },
 
   activateCurrent() {

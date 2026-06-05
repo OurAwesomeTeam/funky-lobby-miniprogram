@@ -21,7 +21,7 @@
     <view class="fl-welcome__secondary" bindtap="bookTable">
       Book a Table · 订座/菜单 <text class="fl-welcome__secondary-arrow">↗</text>
     </view>
-    <view class="fl-welcome__alt" bindtap="goStaff">Staff Entrance · 工作台入口</view>
+    <view wx:if="{{canAdmin}}" class="fl-welcome__alt" bindtap="goStaff">Staff Entrance · 工作台入口</view>
   </view>
 
   <!-- Booking QR sheet: long-press the code to open the venue's Meituan page -->

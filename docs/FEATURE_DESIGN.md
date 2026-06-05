@@ -83,7 +83,7 @@ cloudfunctions/
   login/  event/  registration/  heartProfile/  like/  seed/
 utils/
   cloud.js            → 前端云调用封装（callFn、db、上传文件）
-  store.js            → 保留本地缓存（登录态、当前用户、收藏可继续本地或迁云）
+  store.js            → 只保留本地 UI 模式等轻量状态；登录态和权限以云端为准
 docs/FEATURE_DESIGN.md（本文件）
 ```
 
@@ -105,7 +105,7 @@ docs/FEATURE_DESIGN.md（本文件）
 | `onboarded` | bool | 是否完成引导 |
 | `createdAt` / `updatedAt` | date | |
 
-> 替代当前 `store.getAdmin()` 的本地标志：管理员身份改由 `users.role` 决定（更安全）。本地仍可缓存一份做 UI 快速渲染。
+> 替代当前 `store.getAdmin()` 的本地标志：管理员身份改由 `users.role` 决定。本地不缓存 `role` / `onboarded`，启动后以 `login` 云函数返回为准。
 
 ### 4.2 `events` — 活动
 由 `seed` 初始化，之后以云数据库为准。
@@ -337,7 +337,7 @@ function callFn(name, payload) {
 | 页面 | 当前 | 需改动 |
 |---|---|---|
 | `app.js` | 无云 | `wx.cloud.init`；启动调 `login` 取 role/onboarded |
-| `utils/store.js` | 本地标志位 | admin/onboarded 改由 `users` 决定（本地仅缓存）；收藏可保留本地或迁云 |
+| `utils/store.js` | 本地 UI 状态 | admin/onboarded 改由 `users` 决定，本地不缓存 `role` / `onboarded` |
 | `utils/data.js` | 数据源 | 降级为**枚举常量**（枚举如 `HEART_GENDERS` 仍前端用） |
 | `discover` | 静态活动 | 云端读已发布活动 + 报名态 |
 | `detail` | 内存读 | 云端读单条；报名/收藏接云 |

@@ -41,6 +41,10 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 | `seed` | 一次性：建集合 + 示例心动资料 + settings + 设管理员（幂等；不生成活动） | 一次性 |
 | `migrateImages` | 维护工具：把图片引用批量改为云存储 fileID | 管理员 |
 
+> 登录态规则：`openid` 只表示微信用户身份已经被云端识别；普通用户是否登录统一看云端
+> `users.onboarded === true`。Staff Entrance / 后台权限只看当前 `openid` 对应的 `users.role === 'admin'`，
+> 和普通用户登录态分开。前端通过 `utils/session.js` 镜像本次云端结果，本地 storage 不保存 `role` / `onboarded`。
+
 ### 云数据库集合（6 个）
 `users` · `events` · `registrations` · `heartProfiles` · `likes` · `settings`
 （由 `seed` 自动创建）

@@ -1,6 +1,7 @@
 const api = require('../../utils/api.js');
 const cloud = require('../../utils/cloud.js');
 const overlayRouter = require('../../utils/overlay-router.js');
+const adminGuard = require('../../utils/admin-guard.js');
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -36,9 +37,17 @@ module.exports = {
     isNew: true, saving: false,
     ev: null, form: null, tagsText: '',
     capacity: 0, priceMode: 'free', amount: '88',
+    canAdmin: false,
   },
 
   onLoad(q) {
+    adminGuard.ensurePage(this).then((ok) => {
+      if (!ok) return;
+      this.loadEvent(q || {});
+    });
+  },
+
+  loadEvent(q) {
     if (q.id) {
       this.id = q.id;
       api.getEvent(q.id).then((ev) => {

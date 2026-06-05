@@ -10,8 +10,6 @@ const ADMIN_TABS = [
   { id: 'admin-heart', icon: 'heart-filled', size: 22 },
   { id: 'profile', icon: 'user', size: 24 },
 ];
-const store = require('../../utils/store.js');
-
 Component({
   options: { styleIsolation: 'apply-shared' },
   properties: {
@@ -27,7 +25,7 @@ Component({
   },
   methods: {
     syncItems() {
-      const admin = this.data.admin || store.getAppMode() === store.APP_MODE_ADMIN;
+      const admin = !!this.data.admin;
       this.setData({ items: admin ? ADMIN_TABS : USER_TABS });
     },
     // Tab switching no longer navigates between pages — the 5 tab views live in

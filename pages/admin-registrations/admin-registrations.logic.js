@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js');
+const adminGuard = require('../../utils/admin-guard.js');
 
 function fmt(d) {
   if (!d) return '';
@@ -10,12 +11,15 @@ function fmt(d) {
 }
 
 module.exports = {
-  data: { title: '报名名单', rows: [], count: 0, loading: true },
+  data: { title: '报名名单', rows: [], count: 0, loading: true, canAdmin: false },
 
   onLoad(q) {
+    q = q || {};
     this.eventId = q.id;
     this.setData({ title: q.title ? decodeURIComponent(q.title) : '报名名单' });
-    this.load();
+    adminGuard.ensurePage(this).then((ok) => {
+      if (ok) this.load();
+    });
   },
 
   load() {

@@ -1,5 +1,6 @@
 const api = require('../../utils/api.js');
 const overlayRouter = require('../../utils/overlay-router.js');
+const adminGuard = require('../../utils/admin-guard.js');
 
 const FILTER_META = {
   published: { en: 'Published', zh: '已发布', desc: '面向用户公开的活动' },
@@ -10,13 +11,18 @@ const TAG_LABEL = { published: 'Published', draft: 'Draft', completed: 'Complete
 function statusOf(e) { return e.status || (e.draft ? 'draft' : 'published'); }
 
 module.exports = {
-  data: { meta: FILTER_META.published, rows: [], totalReg: 0, filter: 'published', venue: null, loading: true },
+  data: { meta: FILTER_META.published, rows: [], totalReg: 0, filter: 'published', venue: null, loading: true, canAdmin: false },
 
   onLoad(q) {
+    q = q || {};
     const filter = FILTER_META[q.filter] ? q.filter : 'published';
     this.setData({ filter, meta: FILTER_META[filter] });
+    adminGuard.ensurePage(this).then((ok) => {
+      this._canAdmin = ok;
+      if (ok) this.load();
+    });
   },
-  onShow() { this.load(); },
+  onShow() { if (this._canAdmin) this.load(); },
 
   load() {
     Promise.all([api.listEvents({ status: this.data.filter }), api.getVenueSettings()])

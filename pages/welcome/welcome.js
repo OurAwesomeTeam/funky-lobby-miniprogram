@@ -1,5 +1,6 @@
 const store = require('../../utils/store.js');
 const api = require('../../utils/api.js');
+const session = require('../../utils/session.js');
 
 Page({
   data: {
@@ -8,12 +9,17 @@ Page({
     bookSheet: false,
     bookQr: '',
     bookCaption: '',
+    canAdmin: false,
   },
 
   onLoad() {
     api.getVenueSettings()
       .then((venue) => this.setData({ venue, error: '' }))
       .catch((e) => this.setData({ error: (e && e.msg) || '加载失败' }));
+    const app = getApp();
+    Promise.resolve(app && app.ready).then(() => {
+      this.setData({ canAdmin: session.isAdmin() });
+    });
   },
 
   // Booking/menu entry. Preferred: show the venue's Meituan mini-program QR for
@@ -56,9 +62,11 @@ Page({
   },
 
   goStaff() {
+    if (!session.isAdmin()) {
+      wx.showToast({ title: '无管理员权限', icon: 'none' });
+      return;
+    }
     store.setAppMode(store.APP_MODE_ADMIN);
-    store.setAdmin(true);
-    store.setOnboarded(true);
     wx.reLaunch({ url: '/pages/home/home?view=admin&mode=admin' });
   },
 });

@@ -109,5 +109,5 @@
     <view wx:if="{{!isNew}}" class="fl-admin-actions__danger" data-testid="admin-event-delete" bindtap="remove">Delete Event · 删除活动</view>
   </view>
 
-  <fl-tabbar active="admin" admin="{{true}}"></fl-tabbar>
+  <fl-tabbar active="admin" admin="{{canAdmin}}"></fl-tabbar>
 </view>

@@ -95,5 +95,5 @@
     </view>
   </view>
 
-  <fl-tabbar active="admin-heart" admin="{{true}}"></fl-tabbar>
+  <fl-tabbar active="admin-heart" admin="{{canAdmin}}"></fl-tabbar>
 </view>

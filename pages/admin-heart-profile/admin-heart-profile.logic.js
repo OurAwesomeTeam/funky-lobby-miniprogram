@@ -1,9 +1,16 @@
 const api = require('../../utils/api.js');
 const heartDetail = require('../../utils/heart-detail.js');
+const adminGuard = require('../../utils/admin-guard.js');
 
 module.exports = {
-  data: { c: null, matched: false, genderLabel: '—', seekLabel: '', genderMark: '', photoIndex: 0 },
-  onLoad(q) { this.id = q.id; this.refresh(); },
+  data: { c: null, matched: false, genderLabel: '—', seekLabel: '', genderMark: '', photoIndex: 0, canAdmin: false },
+  onLoad(q) {
+    q = q || {};
+    this.id = q.id;
+    adminGuard.ensurePage(this).then((ok) => {
+      if (ok) this.refresh();
+    });
+  },
 
   refresh() {
     api.getHeartProfile(this.id).then((doc) => {

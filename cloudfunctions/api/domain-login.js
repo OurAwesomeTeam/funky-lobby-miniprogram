@@ -22,10 +22,12 @@ async function login(event, ctx) {
 async function logout(event, ctx) {
   const { OPENID } = ctx;
   if (!OPENID) return fail(401, 'no_openid');
+  const before = await db.collection('users').doc(OPENID).get().catch(() => null);
+  const role = (before && before.data && before.data.role) || 'user';
   await db.collection('users').doc(OPENID).update({
     data: { onboarded: false, updatedAt: db.serverDate() },
   }).catch(() => null);
-  return ok({ onboarded: false });
+  return ok({ openid: OPENID, role, onboarded: false });
 }
 
 module.exports = { actions: { login, logout } };

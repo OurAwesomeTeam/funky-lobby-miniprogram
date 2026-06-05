@@ -2,6 +2,7 @@
 // Recreates the "Funky Lobby Event App" design (black + yellow, Enzia display).
 const store = require('./utils/store.js');
 const cloud = require('./utils/cloud.js');
+const session = require('./utils/session.js');
 
 App({
   globalData: {
@@ -12,9 +13,11 @@ App({
     isAdmin: false,
     appMode: 'user',
     onboarded: false,
-    cloudReady: false, // true once cloud is configured AND login succeeded
+    cloudReady: false, // true once cloud is configured and openid was resolved
     openid: null,
+    role: 'user',
     user: null,
+    sessionVersion: 0,
   },
 
   onLaunch() {
@@ -24,9 +27,7 @@ App({
     } catch (e) {}
 
     // Restore persisted session flags for fast first paint.
-    this.globalData.isAdmin = store.getAdmin();
     this.globalData.appMode = store.getAppMode();
-    this.globalData.onboarded = store.getOnboarded();
     store.hydrate();
 
     // Establish the cloud session. User-visible data requires cloud.
@@ -67,26 +68,20 @@ App({
   // globalData so pages can `await getApp().ready` before reading cloud data.
   bootstrap() {
     if (!cloud.available()) {
-      this.globalData.cloudReady = false;
+      session.clearIdentity();
       this.ready = Promise.resolve(null);
       return this.ready;
     }
     this.ready = cloud
       .callFn('login', {})
       .then((res) => {
-        this.globalData.cloudReady = true;
-        this.globalData.openid = res.openid;
-        this.globalData.user = res;
-        this.globalData.isAdmin = res.role === 'admin';
-        this.globalData.onboarded = !!res.onboarded;
-        store.setAdmin(res.role === 'admin');
-        store.setOnboarded(!!res.onboarded);
+        session.applyServerUser(res);
         return res;
       })
       .catch(() => {
         // Cloud configured but login failed — pages that need cloud data will
         // show their own error states.
-        this.globalData.cloudReady = false;
+        session.clearIdentity();
         return null;
       });
     return this.ready;

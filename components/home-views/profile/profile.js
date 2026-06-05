@@ -1,9 +1,9 @@
 const data = require('../../../utils/data.js');
-const store = require('../../../utils/store.js');
 const auth = require('../../../utils/auth.js');
 const api = require('../../../utils/api.js');
 const myEvents = require('../../../utils/myEvents.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
+const session = require('../../../utils/session.js');
 
 // Converted from a Page to a Component: one of the views hosted by
 // pages/home/home, toggled with `hidden`. profile is shared by both the user
@@ -127,12 +127,9 @@ Component({
     goMyEvents() { overlayRouter.open('/pages/my-events/my-events?view=upcoming'); },
     goPastEvents() { overlayRouter.open('/pages/my-events/my-events?view=past'); },
     signOut() {
-      const finish = () => {
-        store.setAdmin(false);
-        store.setAppMode(store.APP_MODE_USER);
-        store.setOnboarded(false);
-        getApp().globalData.user = null;
-        getApp().globalData.openid = null;
+      const finish = (res) => {
+        if (res && res.openid) session.applyServerUser(res);
+        session.clearLocalSession();
         // Role (admin) is baked into the host's tab set when the host loads, so a
         // plain refresh() would leave the admin tab bar showing. reLaunch the host
         // back to the welcome page, before anonymous browsing starts.
