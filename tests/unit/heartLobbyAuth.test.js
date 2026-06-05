@@ -49,6 +49,7 @@ function loadHeartView(stubs) {
   stubModule(apiPath, stubs.api);
   stubModule(authPath, stubs.auth);
   stubModule(cloudPath, stubs.cloud || { available: () => false });
+  if (stubs.realtime) stubModule(realtimePath, stubs.realtime);
   stubModule(overlayPath, stubs.overlayRouter || { open() {} });
   stubModule(profileEventsPath, stubs.heartProfileEvents || { currentVersion: () => 1 });
   stubModule(matchEventsPath, stubs.heartMatchEvents || { consumePendingMatch: () => null });
@@ -224,6 +225,32 @@ async function testPassContinuesAfterLoginWhenProfileExists() {
   assert.deepStrictEqual(passedIds, ['pass-target']);
   assert.strictEqual(view.data.current.id, 'next-target');
   assert.strictEqual(view.data.needsProfile, false);
+}
+
+async function testSkipAdvancesWithoutWritingPass() {
+  resetGlobals();
+  const passedIds = [];
+  const view = loadHeartView({
+    api: {
+      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+      passProfile(id) {
+        passedIds.push(id);
+        return Promise.resolve({});
+      },
+    },
+    auth: {
+      isLoggedIn: () => true,
+      ensureLogin: () => Promise.resolve(true),
+    },
+  });
+  view.deck = [card('skip-target'), card('next-target')];
+  view.idx = 0;
+  view.setData({ current: view.deck[0], next: view.deck[1], matchCelebrating: false, matchActionPending: false });
+
+  view.onSkip();
+  await flushAll();
+  assert.deepStrictEqual(passedIds, []);
+  assert.strictEqual(view.data.current.id, 'next-target');
 }
 
 async function testMineSheetContinuesAfterLoginWhenProfileExists() {
@@ -428,6 +455,56 @@ async function testProfileWatchRefreshesDeckOnChange() {
   assert.strictEqual(closeCount, 1);
 }
 
+async function testProfileWatchRetriesWhenStartReturnsEmpty() {
+  resetGlobals();
+  const originalSetTimeout = global.setTimeout;
+  const originalClearTimeout = global.clearTimeout;
+  let retry = null;
+  let starts = 0;
+  let closeCount = 0;
+
+  try {
+    global.setTimeout = (cb) => {
+      retry = cb;
+      return 'heart-watch-retry';
+    };
+    global.clearTimeout = () => {};
+
+    const view = loadHeartView({
+      api: {},
+      auth: {
+        isLoggedIn: () => true,
+        ensureLogin: () => Promise.resolve(true),
+      },
+      realtime: {
+        startCollectionWatch() {
+          starts += 1;
+          if (starts === 1) return null;
+          return {
+            close() { closeCount += 1; },
+          };
+        },
+      },
+    });
+    view._active = true;
+
+    view.startHeartProfileWatch();
+    assert.strictEqual(starts, 1);
+    assert.strictEqual(view._heartProfileWatcher, null);
+    assert(retry, 'failed watch start should schedule a retry');
+
+    retry();
+    assert.strictEqual(starts, 2);
+    assert(view._heartProfileWatcher, 'retry should create the watcher');
+
+    view.stopHeartProfileWatch();
+    assert.strictEqual(closeCount, 1);
+  } finally {
+    global.setTimeout = originalSetTimeout;
+    global.clearTimeout = originalClearTimeout;
+  }
+}
+
 function loadHeartDomain(db) {
   const libDbPath = path.join(ROOT, 'cloudfunctions/api/lib-db.js');
   const domainPath = DOMAIN_HEART;
@@ -506,12 +583,14 @@ async function testBrowseReturnsPublicDeckWithoutProfile() {
   await test('未登录点喜欢，登录后已有资料会继续喜欢', testLikeContinuesAfterLoginWhenProfileExists);
   await test('未登录点不喜欢，登录后无资料会提示创建资料', testPassPromptsProfileAfterLoginWhenMissing);
   await test('未登录点不喜欢，登录后已有资料会继续不喜欢', testPassContinuesAfterLoginWhenProfileExists);
+  await test('点跳过会切到下一张但不写入不喜欢', testSkipAdvancesWithoutWritingPass);
   await test('未登录打开我的心动，登录后已有资料会继续打开', testMineSheetContinuesAfterLoginWhenProfileExists);
   await test('未登录打开我的心动，登录后无资料会提示创建资料', testMineSheetPromptsProfileAfterLoginWhenMissing);
   await test('创建资料按钮在登录后无资料时仍进入编辑资料', testCreateProfileButtonStillOpensEditorWhenMissing);
   await test('划完候选后重新进入 Heart Lobby 会刷新候选', testActivateRefreshesExhaustedDeck);
   await test('最后一张不喜欢写入后会补拉新的候选', testPassRefillsExhaustedDeckAfterWrite);
   await test('公开心动资料变化会通过 watch 刷新当前 deck', testProfileWatchRefreshesDeckOnChange);
+  await test('心动资料 watch 首次未启动时会重试', testProfileWatchRetriesWhenStartReturnsEmpty);
   await test('heartProfile.browse 对无资料用户返回公开划卡资料', testBrowseReturnsPublicDeckWithoutProfile);
   resetGlobals();
   console.log('\nheartLobbyAuth: ' + passed + ' passed');

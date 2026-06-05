@@ -48,7 +48,8 @@
 .fl-heart-deck { position: relative; margin: 0 var(--fl-pad-x) 12px; min-height: 540px; }
 .fl-heart-card { position: relative; border-radius: 22px 22px 22px 6px; border: 1px solid var(--fl-screen-rule); background: #0c0806; overflow: hidden; min-height: 540px; }
 .fl-heart-card--back { position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: 1; transform: translate(8px, 18px) rotate(2.2deg); opacity: 0.55; }
-.fl-heart-card--front { position: relative; z-index: 2; }
+.fl-heart-card--front { position: relative; z-index: 2; transition: transform 160ms ease-out; will-change: transform; }
+.fl-heart-card--dragging { transition: none; }
 .fl-fill-img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 .fl-heart-card__photo { position: absolute; left: 0; right: 0; top: 0; bottom: 0; width: 100%; height: 100%; background-color: #1a1410; }
 .fl-heart-card__photo-tint { position: absolute; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.92) 90%, rgba(0,0,0,1) 100%); }
@@ -62,7 +63,12 @@
 .fl-heart-act { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(242,193,46,0.55); background: rgba(0,0,0,0.55); padding: 0; }
 .fl-heart-act::after { border: none; }
 .fl-heart-act--like { background: var(--fl-yellow); border-color: var(--fl-yellow); }
+.fl-heart-actions__mid { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 .fl-heart-act-hint { text-align: center; font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(242,193,46,0.72); }
+.fl-heart-skip { display: inline-flex; align-items: center; justify-content: center; gap: 5px; max-width: 100%; min-height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(242,193,46,0.55); background: rgba(0,0,0,0.42); color: var(--fl-yellow); font-family: var(--fl-font-zh-body); font-size: 12px; font-weight: 700; line-height: 1; box-sizing: border-box; }
+.fl-heart-swipe-cue { position: absolute; top: 26px; z-index: 4; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; font-family: var(--fl-font-zh-body); font-size: 14px; font-weight: 800; letter-spacing: 0.08em; }
+.fl-heart-swipe-cue--like { left: 22px; background: var(--fl-yellow); color: var(--fl-black); border: 1px solid var(--fl-yellow); }
+.fl-heart-swipe-cue--skip { right: 22px; background: rgba(0,0,0,0.62); color: var(--fl-yellow); border: 1px solid rgba(242,193,46,0.72); }
 .fl-heart-deck-foot { padding: 6px var(--fl-pad-x) 22px; text-align: center; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); }
 
 /* candidate */
