@@ -453,6 +453,46 @@ async function clearMyLike(event) {
   return ok({ updated: (found.data || []).length });
 }
 
+async function markMyProfilesSeen(event) {
+  const { OPENID } = cloud.getWXContext();
+  const ids = Array.isArray(event.profileIds) ? event.profileIds.filter(Boolean) : [];
+  if (!ids.length) return fail(400, 'missing_profileIds');
+  let upserted = 0;
+  for (const toProfileId of ids) {
+    const target = await db.collection('heartProfiles').doc(toProfileId).get().catch(() => null);
+    if (!target || !target.data) continue;
+    const existing = await db.collection('likes').where({ _openid: OPENID, toProfileId }).limit(1).get();
+    const data = {
+      fromProfileId: 'e2e-heart-current',
+      toOpenid: target.data._openid,
+      action: 'pass',
+      status: 'active',
+      updatedAt: db.serverDate(),
+    };
+    if (existing.data && existing.data.length) {
+      await db.collection('likes').doc(existing.data[0]._id).update({ data });
+    } else {
+      await addDoc('likes', Object.assign({
+        _openid: OPENID,
+        toProfileId,
+        createdAt: db.serverDate(),
+      }, data));
+    }
+    upserted += 1;
+  }
+  return ok({ upserted });
+}
+
+async function updateHeartProfile(event) {
+  if (!event.profileId) return fail(400, 'missing_profileId');
+  const patch = Object.assign({}, event.patch || {});
+  delete patch._id;
+  delete patch._openid;
+  patch.updatedAt = db.serverDate();
+  await db.collection('heartProfiles').doc(event.profileId).update({ data: patch });
+  return ok({ profileId: event.profileId });
+}
+
 exports.main = async (event) => {
   const blocked = guard(event || {});
   if (blocked) return blocked;
@@ -467,6 +507,8 @@ exports.main = async (event) => {
     }
     if (action === 'clearLikes') return await clearLikes();
     if (action === 'clearMyLike') return await clearMyLike(event);
+    if (action === 'markMyProfilesSeen') return await markMyProfilesSeen(event);
+    if (action === 'updateHeartProfile') return await updateHeartProfile(event);
     return fail(400, 'unknown_action');
   } catch (e) {
     return fail(500, e.message || 'e2e_helper_failed');

@@ -1,5 +1,6 @@
 const api = require('../../../utils/api.js');
 const auth = require('../../../utils/auth.js');
+const cloud = require('../../../utils/cloud.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const heartProfileEvents = require('../../../utils/heart-profile-events.js');
 const heartMatchEvents = require('../../../utils/heart-match-events.js');
@@ -8,6 +9,8 @@ const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元' };
 const CARD_TARGET_HEIGHT = 540;
 const CARD_HANDLE_GAP = 12;
 const BOTTOM_TAB_HEIGHT = 60;
+const EMPTY_DECK_REFRESH_MS = 5000;
+const HEART_PROFILE_WATCH_REFRESH_MS = 350;
 
 function readWindowInfo() {
   return wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
@@ -80,6 +83,11 @@ Component({
         });
       });
     },
+
+    detached() {
+      this.stopEmptyDeckRefresh();
+      this.stopHeartProfileWatch();
+    },
   },
 
   pageLifetimes: {
@@ -93,19 +101,29 @@ Component({
     // Called by the host when this view becomes visible. Fetch only the first
     // time unless the user's heart profile has changed since the last deck load.
     activate() {
+      this._active = true;
       this.syncSheetMetrics();
       this.syncCardMetrics();
+      this.startEmptyDeckRefresh();
+      this.startHeartProfileWatch();
       if (this.data.sheetOpen) this.reloadMine();
       if (this.consumePendingMatch()) return;
       const loggedIn = auth.isLoggedIn();
       const version = heartProfileEvents.currentVersion();
       const profileChanged = this._profileVersionSeen !== undefined && this._profileVersionSeen !== version;
       const loginChanged = this._loggedInSeen !== undefined && this._loggedInSeen !== loggedIn;
-      if (this._loaded && !this.data.needsProfile && !profileChanged && !loginChanged) return;
+      const deckEmpty = this._loaded && !this.data.current && !this.data.loading && !this.data.needsProfile;
+      if (this._loaded && !this.data.needsProfile && !profileChanged && !loginChanged && !deckEmpty) return;
       this._loaded = true;
       this._loggedInSeen = loggedIn;
       this._profileVersionSeen = version;
-      this.load({ refresh: profileChanged || loginChanged });
+      this.load({ refresh: profileChanged || loginChanged || deckEmpty, silent: deckEmpty });
+    },
+
+    deactivate() {
+      this._active = false;
+      this.stopEmptyDeckRefresh();
+      this.stopHeartProfileWatch();
     },
 
     consumePendingMatch() {
@@ -205,13 +223,19 @@ Component({
 
     load(options) {
       const refresh = !!(options && options.refresh);
+      const silent = !!(options && options.silent);
+      if (this._loadingDeck) {
+        this._reloadAfterCurrentLoad = this._reloadAfterCurrentLoad || refresh;
+        return;
+      }
+      this._loadingDeck = true;
       if (!this.deck || refresh) {
         if (refresh) {
           this.deck = [];
           this.idx = 0;
           this.render();
         }
-        this.setData({ loading: true, needsProfile: false });
+        this.setData({ loading: !silent, needsProfile: false });
       }
       api.browseHeartProfiles(30).then((deck) => {
         this.deck = deck || [];
@@ -232,6 +256,14 @@ Component({
           this.render();
         }
         this.setData({ loading: false, needsProfile: false });
+      }).then(() => {
+        this._loadingDeck = false;
+        if (this._reloadAfterCurrentLoad && this._active) {
+          this._reloadAfterCurrentLoad = false;
+          this.load({ refresh: true, silent: true });
+        } else {
+          this._reloadAfterCurrentLoad = false;
+        }
       });
     },
 
@@ -250,6 +282,88 @@ Component({
 
     advance() { this.idx += 1; this.render(); },
 
+    refillDeckIfEmpty() {
+      if (this.data.current || this.data.loading || this.data.needsProfile) return;
+      this.load({ refresh: true, silent: true });
+    },
+
+    refreshDeckFromProfileWatch() {
+      if (!this._active || this.data.loading || this.data.needsProfile || this.data.matchCelebrating) return;
+      this.load({ refresh: true, silent: true });
+    },
+
+    scheduleProfileWatchRefresh() {
+      if (this._profileWatchRefreshTimer) return;
+      this._profileWatchRefreshTimer = setTimeout(() => {
+        this._profileWatchRefreshTimer = null;
+        this._heartProfileWatchRefreshCount = (this._heartProfileWatchRefreshCount || 0) + 1;
+        this.refreshDeckFromProfileWatch();
+      }, HEART_PROFILE_WATCH_REFRESH_MS);
+    },
+
+    startHeartProfileWatch() {
+      if (this._heartProfileWatcher || this._heartProfileWatchStarting || !cloud.available()) return;
+      this._heartProfileWatchStarting = true;
+      try {
+        const db = cloud.db();
+        const where = { visible: true, status: 'published' };
+        const query = db.collection('heartProfiles').where(where);
+        if (!query || !query.watch) {
+          this._heartProfileWatchStarting = false;
+          return;
+        }
+        this._heartProfileWatchReady = false;
+        this._heartProfileWatchChangeCount = 0;
+        this._heartProfileWatchRefreshCount = 0;
+        this._heartProfileWatcher = query.watch({
+          onChange: (snapshot) => {
+            this._heartProfileWatchChangeCount = (this._heartProfileWatchChangeCount || 0) + 1;
+            if (!this._heartProfileWatchReady) {
+              this._heartProfileWatchReady = true;
+              return;
+            }
+            this.scheduleProfileWatchRefresh();
+          },
+          onError: () => {
+            this.stopHeartProfileWatch();
+          },
+        });
+      } catch (e) {
+        this.stopHeartProfileWatch();
+      }
+      this._heartProfileWatchStarting = false;
+    },
+
+    stopHeartProfileWatch() {
+      if (this._profileWatchRefreshTimer) {
+        clearTimeout(this._profileWatchRefreshTimer);
+        this._profileWatchRefreshTimer = null;
+      }
+      if (this._heartProfileWatcher && this._heartProfileWatcher.close) {
+        try {
+          this._heartProfileWatcher.close();
+        } catch (e) {}
+      }
+      this._heartProfileWatcher = null;
+      this._heartProfileWatchReady = false;
+      this._heartProfileWatchStarting = false;
+    },
+
+    startEmptyDeckRefresh() {
+      if (this._emptyDeckRefreshTimer) return;
+      this._emptyDeckRefreshTimer = setInterval(() => {
+        if (!this._active) return;
+        if (this.data.current || this.data.loading || this.data.needsProfile || this.data.matchCelebrating) return;
+        this.load({ refresh: true, silent: true });
+      }, EMPTY_DECK_REFRESH_MS);
+    },
+
+    stopEmptyDeckRefresh() {
+      if (!this._emptyDeckRefreshTimer) return;
+      clearInterval(this._emptyDeckRefreshTimer);
+      this._emptyDeckRefreshTimer = null;
+    },
+
     onPass() {
       const cur = this.data.current;
       if (!cur) return;
@@ -264,7 +378,7 @@ Component({
     passCurrent(cur) {
       const id = cur.id;
       this.advance();
-      api.passProfile(id).catch(() => {});
+      api.passProfile(id).then(() => this.refillDeckIfEmpty()).catch(() => {});
     },
 
     onLike() {
@@ -286,6 +400,7 @@ Component({
         else {
           this.setData({ matchActionPending: false });
           this.advance();
+          this.refillDeckIfEmpty();
         }
       }).catch((e) => {
         this.setData({ matchActionPending: false });
@@ -425,7 +540,10 @@ Component({
       this.matched = null;
       this.setData({ hasMatch: false, matchCelebrating: false, matchActionPending: false });
       if (!this.deck) this.load({ refresh: true });
-      else this.advance();
+      else {
+        this.advance();
+        this.refillDeckIfEmpty();
+      }
     },
     dismissMatch() { this.continueAfterMatch(); },
     goEdit() {

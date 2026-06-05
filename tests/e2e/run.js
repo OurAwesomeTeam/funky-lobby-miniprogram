@@ -41,6 +41,7 @@ const CASES = [
   { suite: 'heart', name: '心动资料 CRUD', fn: testHeartProfileCrud },
   { suite: 'heart', name: '个人中心心动入口显隐', fn: testProfileHeartLobbyVisibility },
   { suite: 'heart', name: '心动候选可见性', fn: testHeartCandidateVisibility },
+  { suite: 'heart', name: '心动空 deck 收到资料更新后显示新卡', fn: testHeartRealtimeProfileUpdateRefillsEmptyDeck },
   { suite: 'heart', name: '心动未登录操作门禁', fn: testHeartLoginGateActions },
   { suite: 'heart', name: '喜欢、不喜欢与互相心动', fn: testHeartActions },
   { suite: 'heart', name: '管理员心动管理可见互相心动', fn: testAdminHeartMatches },
@@ -638,6 +639,46 @@ async function readHeartDeckIds(miniProgram) {
   });
 }
 
+async function waitForHeartWatchReady(miniProgram, timeout) {
+  const deadline = Date.now() + (timeout || 8000);
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await readHeartWatchState(miniProgram);
+    if (last && last.hasWatcher && last.ready && last.active) return last;
+    await sleep(300);
+  }
+  throw new Error(`心动资料 watch 未就绪：${JSON.stringify(last)}`);
+}
+
+async function readHeartWatchState(miniProgram) {
+  return miniProgram.evaluate(() => {
+    const pages = getCurrentPages();
+    const page = pages[pages.length - 1];
+    const heart = (page && page.selectComponent && page.selectComponent('#view-heart')) || page;
+    return {
+      hasWatcher: !!(heart && heart._heartProfileWatcher),
+      ready: !!(heart && heart._heartProfileWatchReady),
+      active: !!(heart && heart._active),
+      changeCount: (heart && heart._heartProfileWatchChangeCount) || 0,
+      refreshCount: (heart && heart._heartProfileWatchRefreshCount) || 0,
+      loading: !!(heart && heart.data && heart.data.loading),
+      empty: !!(heart && heart.data && heart.data.empty),
+      currentId: heart && heart.data && heart.data.current && (heart.data.current.id || heart.data.current._id),
+    };
+  });
+}
+
+async function waitForHeartWatchChange(miniProgram, minChangeCount, timeout) {
+  const deadline = Date.now() + (timeout || 10000);
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await readHeartWatchState(miniProgram);
+    if (last && last.changeCount >= minChangeCount) return last;
+    await sleep(300);
+  }
+  throw new Error(`心动资料 watch 没收到更新：${JSON.stringify(last)}`);
+}
+
 async function testHeartCandidateVisibility(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
 
@@ -659,6 +700,53 @@ async function testHeartCandidateVisibility(miniProgram, envId) {
     id: HEART.seekingMismatchTargetId,
   });
   assert.strictEqual(blocked && blocked.code, 403, '普通用户不应能读取不符合双向性别偏好的候选详情');
+}
+
+async function testHeartRealtimeProfileUpdateRefillsEmptyDeck(miniProgram, envId) {
+  await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
+  await helper(miniProgram, envId, 'markMyProfilesSeen', {
+    profileIds: [HEART.passTargetId, HEART.likeTargetId, HEART.mutualTargetId],
+  });
+
+  const page = await relaunch(miniProgram, '/pages/heart/heart');
+  await waitForData(
+    page,
+    (d) => d.loading === false && d.needsProfile === false && d.empty === true && !d.current,
+    '已划完所有可见心动候选',
+  );
+  const before = await readHeartDeckIds(miniProgram);
+  assert.strictEqual((before.deckIds || []).length, 0, '准备空 deck 失败，仍有可划候选');
+  await waitForHeartWatchReady(miniProgram);
+  await miniProgram.evaluate(() => {
+    const pages = getCurrentPages();
+    const host = pages[pages.length - 1];
+    const heart = host && host.selectComponent && host.selectComponent('#view-heart');
+    if (heart && heart.stopEmptyDeckRefresh) heart.stopEmptyDeckRefresh();
+  });
+
+  await helper(miniProgram, envId, 'updateHeartProfile', {
+    profileId: HEART.seekingMismatchTargetId,
+    patch: {
+      seekingGenders: ['female'],
+      displayName: 'E2E Realtime Target',
+      tagline: '资料更新后进入当前划卡窗口。',
+    },
+  });
+  const snap = await snapshot(miniProgram, envId);
+  const updated = (snap.heartProfiles || []).find((p) => p._id === HEART.seekingMismatchTargetId);
+  assert(updated, '更新资料后云端快照里找不到目标资料');
+  assert.strictEqual(updated.displayName, 'E2E Realtime Target', '测试 helper 没有更新目标资料昵称');
+  assert.deepStrictEqual(updated.seekingGenders, ['female'], '测试 helper 没有更新目标资料择偶标准');
+  await waitForHeartWatchChange(miniProgram, 2, 10000);
+
+  const data = await waitForData(
+    page,
+    (d) => d.loading === false && d.current && (d.current.id || d.current._id) === HEART.seekingMismatchTargetId,
+    '收到心动资料更新后刷新出新候选',
+    10000,
+  );
+  assert.strictEqual(data.empty, false, '收到资料更新后页面仍停在空 deck');
+  assert.strictEqual(data.current.displayName, 'E2E Realtime Target', '新出现的卡片不是更新后的资料');
 }
 
 async function testHeartLoginGateActions(miniProgram, envId) {

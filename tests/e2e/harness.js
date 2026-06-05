@@ -161,13 +161,29 @@ async function callCloudRaw(miniProgram, name, data) {
     payload = Object.assign({ domain }, payload);
   }
   const res = await miniProgram.evaluate((input) => new Promise((resolve) => {
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish({
+      ok: false,
+      error: { errMsg: `cloud function timeout: ${input.functionName}` },
+    }), input.timeoutMs);
     wx.cloud.callFunction({
       name: input.functionName,
       data: input.payload,
-      success: (r) => resolve({ ok: true, result: r.result }),
-      fail: (e) => resolve({ ok: false, error: e }),
+      success: (r) => {
+        clearTimeout(timer);
+        finish({ ok: true, result: r.result });
+      },
+      fail: (e) => {
+        clearTimeout(timer);
+        finish({ ok: false, error: e });
+      },
     });
-  }), { functionName, payload });
+  }), { functionName, payload, timeoutMs: 20000 });
 
   if (!res || !res.ok) {
     throw new Error(`云函数 ${name} 调用失败：${JSON.stringify(res && res.error)}`);

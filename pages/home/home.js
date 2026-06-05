@@ -65,11 +65,16 @@ Page({
     }
   },
 
+  onHide() {
+    this.deactivateCurrent();
+  },
+
   // The core fix: target view is already mounted + composited (just `hidden`),
   // so this is a pure setData — no navigation, no webview re-show, no flash.
   switchView(e) {
     const id = (e && e.detail && e.detail.id) || e;
     if (!id || id === this.data.view) return;
+    this.deactivateCurrent();
     this._requestedView = id;
     this.syncAccessView();
     this.activateCurrent();
@@ -78,6 +83,11 @@ Page({
   activateCurrent() {
     const el = this.selectComponent('#view-' + this.data.view);
     if (el && el.activate) el.activate();
+  },
+
+  deactivateCurrent() {
+    const el = this.selectComponent('#view-' + this.data.view);
+    if (el && el.deactivate) el.deactivate();
   },
 
   buildOverlay(url) {

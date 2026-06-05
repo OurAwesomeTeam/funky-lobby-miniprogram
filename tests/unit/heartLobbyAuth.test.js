@@ -39,13 +39,15 @@ function clearModule(absPath) {
 function loadHeartView(stubs) {
   const apiPath = path.join(ROOT, 'utils/api.js');
   const authPath = path.join(ROOT, 'utils/auth.js');
+  const cloudPath = path.join(ROOT, 'utils/cloud.js');
   const overlayPath = path.join(ROOT, 'utils/overlay-router.js');
   const profileEventsPath = path.join(ROOT, 'utils/heart-profile-events.js');
   const matchEventsPath = path.join(ROOT, 'utils/heart-match-events.js');
 
-  [HEART_VIEW, apiPath, authPath, overlayPath, profileEventsPath, matchEventsPath].forEach(clearModule);
+  [HEART_VIEW, apiPath, authPath, cloudPath, overlayPath, profileEventsPath, matchEventsPath].forEach(clearModule);
   stubModule(apiPath, stubs.api);
   stubModule(authPath, stubs.auth);
+  stubModule(cloudPath, stubs.cloud || { available: () => false });
   stubModule(overlayPath, stubs.overlayRouter || { open() {} });
   stubModule(profileEventsPath, stubs.heartProfileEvents || { currentVersion: () => 1 });
   stubModule(matchEventsPath, stubs.heartMatchEvents || { consumePendingMatch: () => null });
@@ -58,7 +60,7 @@ function loadHeartView(stubs) {
     getSystemInfoSync() { return { windowHeight: 640, screenHeight: 640, safeArea: { bottom: 640 }, statusBarHeight: 0 }; },
     getMenuButtonBoundingClientRect() { return { bottom: 0 }; },
   };
-  global.getApp = () => ({ globalData: {} });
+  global.getApp = () => ({ globalData: stubs.globalData || {} });
 
   let definition = null;
   global.Component = (def) => { definition = def; };
@@ -183,7 +185,7 @@ async function testPassPromptsProfileAfterLoginWhenMissing() {
   });
   view.deck = [card('pass-target')];
   view.idx = 0;
-  view.setData({ current: view.deck[0], matchCelebrating: false, matchActionPending: false });
+  view.setData({ current: view.deck[0], loading: false, needsProfile: false, matchCelebrating: false, matchActionPending: false });
 
   view.onPass();
   await flushAll();
@@ -301,6 +303,130 @@ async function testCreateProfileButtonStillOpensEditorWhenMissing() {
   assert.deepStrictEqual(opened, ['/pages/heart-edit/heart-edit']);
 }
 
+async function testActivateRefreshesExhaustedDeck() {
+  resetGlobals();
+  const calls = [];
+  const view = loadHeartView({
+    api: {
+      browseHeartProfiles(limit) {
+        calls.push(['browse', limit]);
+        return Promise.resolve([card('fresh-target')]);
+      },
+    },
+    auth: {
+      isLoggedIn: () => true,
+      ensureLogin: () => Promise.resolve(true),
+    },
+  });
+  view._loaded = true;
+  view.deck = [];
+  view.idx = 0;
+  view.setData({ current: null, empty: true, loading: false, needsProfile: false });
+
+  view.activate();
+  await flushAll();
+  view.deactivate();
+
+  assert.deepStrictEqual(calls, [['browse', 30]]);
+  assert.strictEqual(view.data.current.id, 'fresh-target');
+  assert.strictEqual(view.data.empty, false);
+}
+
+async function testPassRefillsExhaustedDeckAfterWrite() {
+  resetGlobals();
+  const calls = [];
+  const view = loadHeartView({
+    api: {
+      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+      passProfile(id) {
+        calls.push(['pass', id]);
+        return Promise.resolve({});
+      },
+      browseHeartProfiles(limit) {
+        calls.push(['browse', limit]);
+        return Promise.resolve([card('fresh-target')]);
+      },
+    },
+    auth: {
+      isLoggedIn: () => true,
+      ensureLogin: () => Promise.resolve(true),
+    },
+  });
+  view.deck = [card('pass-target')];
+  view.idx = 0;
+  view.setData({ current: view.deck[0], loading: false, needsProfile: false, matchCelebrating: false, matchActionPending: false });
+
+  view.onPass();
+  await flushAll();
+
+  assert.deepStrictEqual(calls, [['pass', 'pass-target'], ['browse', 30]]);
+  assert.strictEqual(view.data.current.id, 'fresh-target');
+  assert.strictEqual(view.data.empty, false);
+}
+
+async function testProfileWatchRefreshesDeckOnChange() {
+  resetGlobals();
+  let watchHandlers = null;
+  let closeCount = 0;
+  let browseCount = 0;
+  const capturedWhere = [];
+  const view = loadHeartView({
+    globalData: { openid: 'current-openid' },
+    api: {
+      browseHeartProfiles(limit) {
+        browseCount += 1;
+        const id = browseCount === 1 ? 'initial-target' : 'fresh-target';
+        return Promise.resolve([card(id)]);
+      },
+    },
+    auth: {
+      isLoggedIn: () => true,
+      ensureLogin: () => Promise.resolve(true),
+    },
+    cloud: {
+      available: () => true,
+      command: () => ({ neq: (value) => ({ $neq: value }) }),
+      db: () => ({
+        collection(name) {
+          assert.strictEqual(name, 'heartProfiles');
+          return {
+            where(query) {
+              capturedWhere.push(query);
+              return {
+                watch(handlers) {
+                  watchHandlers = handlers;
+                  return {
+                    close() { closeCount += 1; },
+                  };
+                },
+              };
+            },
+          };
+        },
+      }),
+    },
+  });
+
+  view.activate();
+  await flushAll();
+  assert(watchHandlers, 'heartProfiles watch should be started');
+  assert.deepStrictEqual(capturedWhere[0], { visible: true, status: 'published' });
+  assert.strictEqual(view.data.current.id, 'initial-target');
+
+  watchHandlers.onChange({ type: 'init' });
+  await flushAll();
+  assert.strictEqual(browseCount, 1, 'watch init should not trigger an extra refresh');
+
+  watchHandlers.onChange({ type: 'update' });
+  await new Promise((resolve) => setTimeout(resolve, 380));
+  await flushAll();
+  assert.strictEqual(browseCount, 2);
+  assert.strictEqual(view.data.current.id, 'fresh-target');
+
+  view.deactivate();
+  assert.strictEqual(closeCount, 1);
+}
+
 function loadHeartDomain(db) {
   const libDbPath = path.join(ROOT, 'cloudfunctions/api/lib-db.js');
   const domainPath = DOMAIN_HEART;
@@ -382,6 +508,9 @@ async function testBrowseReturnsPublicDeckWithoutProfile() {
   await test('未登录打开我的心动，登录后已有资料会继续打开', testMineSheetContinuesAfterLoginWhenProfileExists);
   await test('未登录打开我的心动，登录后无资料会提示创建资料', testMineSheetPromptsProfileAfterLoginWhenMissing);
   await test('创建资料按钮在登录后无资料时仍进入编辑资料', testCreateProfileButtonStillOpensEditorWhenMissing);
+  await test('划完候选后重新进入 Heart Lobby 会刷新候选', testActivateRefreshesExhaustedDeck);
+  await test('最后一张不喜欢写入后会补拉新的候选', testPassRefillsExhaustedDeckAfterWrite);
+  await test('公开心动资料变化会通过 watch 刷新当前 deck', testProfileWatchRefreshesDeckOnChange);
   await test('heartProfile.browse 对无资料用户返回公开划卡资料', testBrowseReturnsPublicDeckWithoutProfile);
   resetGlobals();
   console.log('\nheartLobbyAuth: ' + passed + ' passed');

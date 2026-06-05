@@ -8,6 +8,7 @@
 - 不要使用发布环境 `funky-lobby-release-env-d3a9637e` 跑 e2e；测试脚本和 helper 都会拦截这个环境。
 - 在测试环境部署业务网关 `api`（内含 login/event/registration/heart/like 全部 domain）。测试按旧函数名调用，`utils/contract.js` 的 `DOMAIN_OF` 会自动路由到 `api`。
 - 在测试环境额外部署 `cloudfunctions/e2eTestHelper`。这个函数会清空测试集合，只能放在测试环境（它不走网关，仍按原名直连）。
+- 测试环境的 `heartProfiles` 集合需要配置客户端可读规则：`{"read":"doc.visible == true || doc._openid == auth.openid","write":"doc._openid == auth.openid"}`。心动空 deck 实时补卡用例会通过客户端 `watch` 验证资料更新推送。
 - 微信开发者工具需要开启自动化端口。常见做法是在工具里打开安全设置里的 CLI/HTTP 服务。
 
 ## 环境变量
@@ -52,7 +53,7 @@ npm run test:e2e -- --case=管理员心动管理可见互相心动
 
 - `events`：活动 CRUD、收藏/报名/撤销、过往活动、详情页取消报名。
 - `profile`：个人中心统计区。
-- `heart`：心动资料、入口显隐、候选可见性、未登录操作门禁、喜欢/不喜欢/互相心动、管理员心动管理、上滑打开我的心动。
+- `heart`：心动资料、入口显隐、候选可见性、空 deck 收到资料更新后补卡、未登录操作门禁、喜欢/不喜欢/互相心动、管理员心动管理、上滑打开我的心动。
 - `ui`：主要页面避开状态栏、灵动岛、微信右上角胶囊和底部安全区。
 - `visual`：关键页面和状态的截图快照，包括欢迎页、发现页、活动详情、报名确认、报名成功、个人中心、心动 Lobby、我的心动结果、管理员心动管理、无心动资料公开划卡页。
 
