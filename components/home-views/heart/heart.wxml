@@ -61,11 +61,6 @@
     </view>
 
     <view wx:if="{{!empty && !needsProfile}}" class="fl-heart-deck {{matchCelebrating ? 'fl-heart-deck--match' : ''}}" style="height:{{cardHeight}}px; min-height:{{cardHeight}}px;">
-      <view wx:if="{{!matchCelebrating}}" class="fl-heart-card fl-heart-card--back" style="height:{{cardHeight}}px; min-height:{{cardHeight}}px;">
-        <image class="fl-heart-card__photo" src="{{next.photo}}" mode="aspectFill"></image>
-        <view class="fl-heart-card__photo-tint"></view>
-      </view>
-
       <view
         class="fl-heart-card fl-heart-card--front {{matchCelebrating ? 'fl-heart-card--match' : ''}} {{cardDragging ? 'fl-heart-card--dragging' : ''}}"
         style="height:{{cardHeight}}px; min-height:{{cardHeight}}px; transform: translate3d({{cardDragX}}px, {{cardDragY}}px, 0) rotate({{cardDragRotation}}deg);"
@@ -107,16 +102,10 @@
           <view class="fl-heart-card__tagline">「{{current.tagline}}」</view>
 
           <view wx:if="{{!matchCelebrating}}" class="fl-heart-actions">
-            <view class="fl-heart-act fl-heart-act--pass" data-testid="heart-pass-button" catchtap="onPass">
+            <view class="fl-heart-act fl-heart-act--skip" data-testid="heart-skip-x-button" catchtap="onSkip">
               <fl-icon name="x" size="22" color="#F2C12E" stroke-width="1.8"></fl-icon>
             </view>
-            <view class="fl-heart-actions__mid">
-              <text class="fl-heart-act-hint">点照片看完整资料</text>
-              <view class="fl-heart-skip" data-testid="heart-skip-button" catchtap="onSkip">
-                <fl-icon name="arrow-right" size="13" color="#F2C12E" stroke-width="1.8"></fl-icon>
-                <text>跳过</text>
-              </view>
-            </view>
+            <text class="fl-heart-act-hint">点照片看完整资料</text>
             <view class="fl-heart-act fl-heart-act--like {{matchActionPending ? 'is-busy' : ''}}" data-testid="heart-like-button" catchtap="onLike">
               <fl-icon name="heart-filled" size="22" color="#000000"></fl-icon>
             </view>

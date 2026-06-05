@@ -152,7 +152,7 @@ async function testLikeContinuesAfterLoginWhenProfileExists() {
       },
     },
   });
-  view.deck = [card('like-target')];
+  view.deck = [card('like-target'), card('next-target')];
   view.idx = 0;
   view.setData({ current: view.deck[0], matchCelebrating: false, matchActionPending: false });
 
@@ -161,80 +161,19 @@ async function testLikeContinuesAfterLoginWhenProfileExists() {
   assert.deepStrictEqual(liked, ['like-target']);
   assert.strictEqual(view.data.matchActionPending, false);
   assert.strictEqual(view.data.needsProfile, false);
-}
-
-async function testPassPromptsProfileAfterLoginWhenMissing() {
-  resetGlobals();
-  let loggedIn = false;
-  const passedIds = [];
-  const toasts = [];
-  const view = loadHeartView({
-    toasts,
-    api: {
-      myHeartProfile: () => Promise.resolve(null),
-      passProfile(id) {
-        passedIds.push(id);
-        return Promise.resolve({});
-      },
-    },
-    auth: {
-      isLoggedIn: () => loggedIn,
-      ensureLogin: () => {
-        loggedIn = true;
-        return Promise.resolve(true);
-      },
-    },
-  });
-  view.deck = [card('pass-target')];
-  view.idx = 0;
-  view.setData({ current: view.deck[0], loading: false, needsProfile: false, matchCelebrating: false, matchActionPending: false });
-
-  view.onPass();
-  await flushAll();
-  assert.deepStrictEqual(passedIds, []);
-  assert.strictEqual(view.data.needsProfile, true);
-  assert.strictEqual(toasts[toasts.length - 1].title, '请先创建资料');
-}
-
-async function testPassContinuesAfterLoginWhenProfileExists() {
-  resetGlobals();
-  let loggedIn = false;
-  const passedIds = [];
-  const view = loadHeartView({
-    api: {
-      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-      passProfile(id) {
-        passedIds.push(id);
-        return Promise.resolve({});
-      },
-    },
-    auth: {
-      isLoggedIn: () => loggedIn,
-      ensureLogin: () => {
-        loggedIn = true;
-        return Promise.resolve(true);
-      },
-    },
-  });
-  view.deck = [card('pass-target'), card('next-target')];
-  view.idx = 0;
-  view.setData({ current: view.deck[0], next: view.deck[1], matchCelebrating: false, matchActionPending: false });
-
-  view.onPass();
-  await flushAll();
-  assert.deepStrictEqual(passedIds, ['pass-target']);
+  assert.deepStrictEqual(view.deck.map((item) => item.id), ['next-target']);
+  assert.strictEqual(view.idx, 0);
   assert.strictEqual(view.data.current.id, 'next-target');
-  assert.strictEqual(view.data.needsProfile, false);
 }
 
-async function testSkipAdvancesWithoutWritingPass() {
+async function testSkipAdvancesWithoutWritingBlock() {
   resetGlobals();
-  const passedIds = [];
+  const blockedIds = [];
   const view = loadHeartView({
     api: {
       myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-      passProfile(id) {
-        passedIds.push(id);
+      blockProfile(id) {
+        blockedIds.push(id);
         return Promise.resolve({});
       },
     },
@@ -243,14 +182,70 @@ async function testSkipAdvancesWithoutWritingPass() {
       ensureLogin: () => Promise.resolve(true),
     },
   });
-  view.deck = [card('skip-target'), card('next-target')];
+  view.deck = [card('skip-target'), card('next-target'), card('third-target')];
   view.idx = 0;
-  view.setData({ current: view.deck[0], next: view.deck[1], matchCelebrating: false, matchActionPending: false });
+  view.setData({ current: view.deck[0], matchCelebrating: false, matchActionPending: false });
 
   view.onSkip();
   await flushAll();
-  assert.deepStrictEqual(passedIds, []);
+  assert.deepStrictEqual(blockedIds, []);
   assert.strictEqual(view.data.current.id, 'next-target');
+  assert.deepStrictEqual(view.deck.map((item) => item.id), ['skip-target', 'next-target', 'third-target']);
+  assert.strictEqual(view.idx, 1);
+}
+
+async function testSkipLastCardWrapsToDeckStart() {
+  resetGlobals();
+  const view = loadHeartView({
+    api: {
+      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+    },
+    auth: {
+      isLoggedIn: () => true,
+      ensureLogin: () => Promise.resolve(true),
+    },
+  });
+  view.deck = [card('first-target'), card('last-target')];
+  view.idx = 1;
+  view.setData({ current: view.deck[1], matchCelebrating: false, matchActionPending: false });
+
+  view.onSkip();
+  await flushAll();
+  assert.deepStrictEqual(view.deck.map((item) => item.id), ['first-target', 'last-target']);
+  assert.strictEqual(view.idx, 0);
+  assert.strictEqual(view.data.current.id, 'first-target');
+}
+
+async function testLikeLastCardRefillsDeckAfterRemovingCurrent() {
+  resetGlobals();
+  const calls = [];
+  const view = loadHeartView({
+    api: {
+      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+      likeProfile(id) {
+        calls.push(['like', id]);
+        return Promise.resolve({ matched: false });
+      },
+      browseHeartProfiles(limit) {
+        calls.push(['browse', limit]);
+        return Promise.resolve([card('fresh-target')]);
+      },
+    },
+    auth: {
+      isLoggedIn: () => true,
+      ensureLogin: () => Promise.resolve(true),
+    },
+  });
+  view.deck = [card('like-target')];
+  view.idx = 0;
+  view.setData({ current: view.deck[0], loading: false, needsProfile: false, matchCelebrating: false, matchActionPending: false });
+
+  view.onLike();
+  await flushAll();
+  assert.deepStrictEqual(calls, [['like', 'like-target'], ['browse', 30]]);
+  assert.deepStrictEqual(view.deck.map((item) => item.id), ['fresh-target']);
+  assert.strictEqual(view.idx, 0);
+  assert.strictEqual(view.data.current.id, 'fresh-target');
 }
 
 async function testMineSheetContinuesAfterLoginWhenProfileExists() {
@@ -356,38 +351,6 @@ async function testActivateRefreshesExhaustedDeck() {
   view.deactivate();
 
   assert.deepStrictEqual(calls, [['browse', 30]]);
-  assert.strictEqual(view.data.current.id, 'fresh-target');
-  assert.strictEqual(view.data.empty, false);
-}
-
-async function testPassRefillsExhaustedDeckAfterWrite() {
-  resetGlobals();
-  const calls = [];
-  const view = loadHeartView({
-    api: {
-      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-      passProfile(id) {
-        calls.push(['pass', id]);
-        return Promise.resolve({});
-      },
-      browseHeartProfiles(limit) {
-        calls.push(['browse', limit]);
-        return Promise.resolve([card('fresh-target')]);
-      },
-    },
-    auth: {
-      isLoggedIn: () => true,
-      ensureLogin: () => Promise.resolve(true),
-    },
-  });
-  view.deck = [card('pass-target')];
-  view.idx = 0;
-  view.setData({ current: view.deck[0], loading: false, needsProfile: false, matchCelebrating: false, matchActionPending: false });
-
-  view.onPass();
-  await flushAll();
-
-  assert.deepStrictEqual(calls, [['pass', 'pass-target'], ['browse', 30]]);
   assert.strictEqual(view.data.current.id, 'fresh-target');
   assert.strictEqual(view.data.empty, false);
 }
@@ -581,14 +544,13 @@ async function testBrowseReturnsPublicDeckWithoutProfile() {
 (async () => {
   await test('未登录进入 Heart Lobby 也会加载划卡资料', testAnonymousLoadShowsDeck);
   await test('未登录点喜欢，登录后已有资料会继续喜欢', testLikeContinuesAfterLoginWhenProfileExists);
-  await test('未登录点不喜欢，登录后无资料会提示创建资料', testPassPromptsProfileAfterLoginWhenMissing);
-  await test('未登录点不喜欢，登录后已有资料会继续不喜欢', testPassContinuesAfterLoginWhenProfileExists);
-  await test('点跳过会切到下一张但不写入不喜欢', testSkipAdvancesWithoutWritingPass);
+  await test('点跳过会切到下一张但不写入屏蔽', testSkipAdvancesWithoutWritingBlock);
+  await test('点跳过最后一张会回到 deck 开头', testSkipLastCardWrapsToDeckStart);
+  await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeckAfterRemovingCurrent);
   await test('未登录打开我的心动，登录后已有资料会继续打开', testMineSheetContinuesAfterLoginWhenProfileExists);
   await test('未登录打开我的心动，登录后无资料会提示创建资料', testMineSheetPromptsProfileAfterLoginWhenMissing);
   await test('创建资料按钮在登录后无资料时仍进入编辑资料', testCreateProfileButtonStillOpensEditorWhenMissing);
   await test('划完候选后重新进入 Heart Lobby 会刷新候选', testActivateRefreshesExhaustedDeck);
-  await test('最后一张不喜欢写入后会补拉新的候选', testPassRefillsExhaustedDeckAfterWrite);
   await test('公开心动资料变化会通过 watch 刷新当前 deck', testProfileWatchRefreshesDeckOnChange);
   await test('心动资料 watch 首次未启动时会重试', testProfileWatchRetriesWhenStartReturnsEmpty);
   await test('heartProfile.browse 对无资料用户返回公开划卡资料', testBrowseReturnsPublicDeckWithoutProfile);

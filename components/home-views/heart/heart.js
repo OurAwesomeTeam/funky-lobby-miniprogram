@@ -68,7 +68,7 @@ function sheetLayout(rectHeight) {
 Component({
   options: { styleIsolation: 'apply-shared' },
   data: {
-    current: null, next: null, seekLabel: '',
+    current: null, seekLabel: '',
     hasMatch: false, loading: true, empty: false, needsProfile: false,
     matchCelebrating: false, matchActionPending: false,
     cardDragging: false, cardDragX: 0, cardDragY: 0, cardDragRotation: 0, cardSwipeIntent: '',
@@ -172,7 +172,6 @@ Component({
       const seekLabel = (matchCard.seekingGenders || []).map((v) => SEEK[v] || v).join(' · ');
       this.setData({
         current: matchCard,
-        next: this.data.next,
         seekLabel,
         hasMatch: true,
         matchCelebrating: true,
@@ -278,9 +277,8 @@ Component({
     render() {
       const c = this.deck || [];
       const cur = c[this.idx] || null;
-      const nxt = c[this.idx + 1] || null;
       this.setData({
-        current: cur, next: nxt, empty: !cur,
+        current: cur, empty: !cur,
         matchCelebrating: false,
         seekLabel: cur ? (cur.seekingGenders || []).map((v) => SEEK[v] || v).join(' · ') : '',
       }, () => {
@@ -288,7 +286,36 @@ Component({
       });
     },
 
-    advance() { this.idx += 1; this.render(); },
+    cycleToNextCard() {
+      const deck = this.deck || [];
+      if (!deck.length) {
+        this.render();
+        return;
+      }
+      this.idx = (this.idx + 1) % deck.length;
+      this.render();
+    },
+
+    removeCardFromDeck(card) {
+      const deck = this.deck || [];
+      if (!deck.length) {
+        this.render();
+        return;
+      }
+      const target = card || this.data.current;
+      const targetId = target && (target.id || target._id);
+      let index = deck.findIndex((item) => item && (item.id || item._id) === targetId);
+      if (index < 0) index = Math.max(0, Math.min(this.idx || 0, deck.length - 1));
+      deck.splice(index, 1);
+      if (!deck.length) {
+        this.idx = 0;
+      } else if (index < this.idx) {
+        this.idx -= 1;
+      } else if (this.idx >= deck.length) {
+        this.idx = 0;
+      }
+      this.render();
+    },
 
     refillDeckIfEmpty() {
       if (this.data.current || this.data.loading || this.data.needsProfile) return;
@@ -388,17 +415,6 @@ Component({
       this._emptyDeckRefreshTimer = null;
     },
 
-    onPass() {
-      const cur = this.data.current;
-      if (!cur) return;
-      if (this.data.matchCelebrating || this.data.matchActionPending) return;
-      if (!auth.isLoggedIn()) {
-        this.runProfileActionAfterLogin(() => this.passCurrent(cur));
-        return;
-      }
-      this.runProfileAction(() => this.passCurrent(cur));
-    },
-
     onSkip() {
       this.skipCurrent();
     },
@@ -407,15 +423,7 @@ Component({
       if (!this.data.current) return;
       if (this.data.matchCelebrating || this.data.matchActionPending) return;
       this.resetCardDrag();
-      this.advance();
-      this.refillDeckIfEmpty();
-    },
-
-    passCurrent(cur) {
-      const id = cur.id;
-      this.resetCardDrag();
-      this.advance();
-      api.passProfile(id).then(() => this.refillDeckIfEmpty()).catch(() => {});
+      this.cycleToNextCard();
     },
 
     onLike() {
@@ -436,7 +444,7 @@ Component({
         if (r && r.matched) this.showMatchCelebration(cur, r.profile);
         else {
           this.setData({ matchActionPending: false });
-          this.advance();
+          this.removeCardFromDeck(cur);
           this.refillDeckIfEmpty();
         }
       }).catch((e) => {
@@ -538,7 +546,6 @@ Component({
       this.idx = 0;
       this.setData({
         current: null,
-        next: null,
         seekLabel: '',
         hasMatch: false,
         matchCelebrating: false,
@@ -654,7 +661,7 @@ Component({
       this.setData({ hasMatch: false, matchCelebrating: false, matchActionPending: false });
       if (!this.deck) this.load({ refresh: true });
       else {
-        this.advance();
+        this.removeCardFromDeck(this.data.current);
         this.refillDeckIfEmpty();
       }
     },
