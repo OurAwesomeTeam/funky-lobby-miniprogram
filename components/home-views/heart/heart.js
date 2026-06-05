@@ -1,6 +1,6 @@
 const api = require('../../../utils/api.js');
 const auth = require('../../../utils/auth.js');
-const cloud = require('../../../utils/cloud.js');
+const realtime = require('../../../utils/realtime.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const heartProfileEvents = require('../../../utils/heart-profile-events.js');
 const heartMatchEvents = require('../../../utils/heart-match-events.js');
@@ -292,53 +292,34 @@ Component({
       this.load({ refresh: true, silent: true });
     },
 
-    scheduleProfileWatchRefresh() {
-      if (this._profileWatchRefreshTimer) return;
-      this._profileWatchRefreshTimer = setTimeout(() => {
-        this._profileWatchRefreshTimer = null;
-        this._heartProfileWatchRefreshCount = (this._heartProfileWatchRefreshCount || 0) + 1;
-        this.refreshDeckFromProfileWatch();
-      }, HEART_PROFILE_WATCH_REFRESH_MS);
-    },
-
     startHeartProfileWatch() {
-      if (this._heartProfileWatcher || this._heartProfileWatchStarting || !cloud.available()) return;
+      if (this._heartProfileWatcher || this._heartProfileWatchStarting) return;
       this._heartProfileWatchStarting = true;
-      try {
-        const db = cloud.db();
-        const where = { visible: true, status: 'published' };
-        const query = db.collection('heartProfiles').where(where);
-        if (!query || !query.watch) {
-          this._heartProfileWatchStarting = false;
-          return;
-        }
-        this._heartProfileWatchReady = false;
-        this._heartProfileWatchChangeCount = 0;
-        this._heartProfileWatchRefreshCount = 0;
-        this._heartProfileWatcher = query.watch({
-          onChange: (snapshot) => {
-            this._heartProfileWatchChangeCount = (this._heartProfileWatchChangeCount || 0) + 1;
-            if (!this._heartProfileWatchReady) {
-              this._heartProfileWatchReady = true;
-              return;
-            }
-            this.scheduleProfileWatchRefresh();
-          },
-          onError: () => {
-            this.stopHeartProfileWatch();
-          },
-        });
-      } catch (e) {
-        this.stopHeartProfileWatch();
-      }
+      this._heartProfileWatchReady = false;
+      this._heartProfileWatchChangeCount = 0;
+      this._heartProfileWatchRefreshCount = 0;
+      this._heartProfileWatcher = realtime.startCollectionWatch({
+        collection: 'heartProfiles',
+        where: { visible: true, status: 'published' },
+        debounceMs: HEART_PROFILE_WATCH_REFRESH_MS,
+        onChange: () => {
+          this._heartProfileWatchChangeCount = (this._heartProfileWatchChangeCount || 0) + 1;
+        },
+        onReady: () => {
+          this._heartProfileWatchReady = true;
+        },
+        onRefresh: () => {
+          this._heartProfileWatchRefreshCount = (this._heartProfileWatchRefreshCount || 0) + 1;
+          this.refreshDeckFromProfileWatch();
+        },
+        onError: () => {
+          this.stopHeartProfileWatch();
+        },
+      });
       this._heartProfileWatchStarting = false;
     },
 
     stopHeartProfileWatch() {
-      if (this._profileWatchRefreshTimer) {
-        clearTimeout(this._profileWatchRefreshTimer);
-        this._profileWatchRefreshTimer = null;
-      }
       if (this._heartProfileWatcher && this._heartProfileWatcher.close) {
         try {
           this._heartProfileWatcher.close();

@@ -1,5 +1,6 @@
 const api = require('../../../utils/api.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
+const realtime = require('../../../utils/realtime.js');
 
 const KIND_GLYPH = { signup: '✓', full: '!', draft: '✎', cancel: '×', system: '✻' };
 const TAG_LABEL = { published: 'Published', draft: 'Draft', completed: 'Completed' };
@@ -18,7 +19,16 @@ Component({
     // Called by the host when this view becomes visible. Refresh each time (as
     // the old onShow did); load() sets data only after the fetch resolves, so it
     // never blanks the list — switching back keeps the rendered rows on screen.
-    activate() { this.load(); },
+    activate() {
+      this._active = true;
+      this.load();
+      this.startEventsWatch();
+    },
+
+    deactivate() {
+      this._active = false;
+      this.stopEventsWatch();
+    },
 
     load() {
       api.adminDashboard().then((d) => {
@@ -47,6 +57,30 @@ Component({
       const id = e.currentTarget.dataset.id;
       const messages = this.data.messages.filter((m) => m.id !== id);
       this.setData({ messages, unread: messages.filter((m) => m.unread).length });
+    },
+
+    startEventsWatch() {
+      if (this._eventsWatcher) return;
+      this._eventsWatcher = realtime.startCollectionWatch({
+        collection: 'events',
+        where: { status: 'published' },
+        debounceMs: 350,
+        onRefresh: () => {
+          if (this._active) this.load();
+        },
+        onError: () => this.stopEventsWatch(),
+      });
+    },
+
+    stopEventsWatch() {
+      if (this._eventsWatcher && this._eventsWatcher.close) this._eventsWatcher.close();
+      this._eventsWatcher = null;
+    },
+  },
+
+  lifetimes: {
+    detached() {
+      this.stopEventsWatch();
     },
   },
 });

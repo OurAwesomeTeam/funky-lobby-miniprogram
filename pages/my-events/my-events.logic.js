@@ -2,6 +2,7 @@ const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const myEvents = require('../../utils/myEvents.js');
+const realtime = require('../../utils/realtime.js');
 
 const COPY = {
   upcoming: {
@@ -39,11 +40,17 @@ module.exports = {
     this.setData({ view, isPastView: view === 'past', copy: COPY[view] });
   },
 
-  onShow() { this.load(); },
+  onShow() {
+    this.load();
+    this.startEventsWatch();
+  },
+  onHide() { this.stopEventsWatch(); },
+  onUnload() { this.stopEventsWatch(); },
 
   load() {
     this.setData({ loading: true });
     if (!auth.isLoggedIn()) {
+      this.stopEventsWatch();
       this.setData({ events: [], loading: false });
       return Promise.resolve();
     }
@@ -65,5 +72,21 @@ module.exports = {
     this.setData({
       events: this.data.events.filter((ev) => ev.id !== detail.id || ev.registered),
     });
+  },
+
+  startEventsWatch() {
+    if (this._eventsWatcher) return;
+    this._eventsWatcher = realtime.startCollectionWatch({
+      collection: 'events',
+      where: { status: 'published' },
+      debounceMs: 350,
+      onRefresh: () => this.load(),
+      onError: () => this.stopEventsWatch(),
+    });
+  },
+
+  stopEventsWatch() {
+    if (this._eventsWatcher && this._eventsWatcher.close) this._eventsWatcher.close();
+    this._eventsWatcher = null;
   },
 };

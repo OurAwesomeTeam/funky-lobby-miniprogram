@@ -1,5 +1,6 @@
 const api = require('../../../utils/api.js');
 const auth = require('../../../utils/auth.js');
+const realtime = require('../../../utils/realtime.js');
 
 function errorText(e) {
   return (e && (e.msg || e.errMsg || e.message)) || '加载失败';
@@ -17,9 +18,17 @@ Component({
     // time this view opens; switching back later does NOT re-fetch — a tab
     // return does no work, so it can't flash.
     activate() {
-      if (this._loaded) return;
-      this._loaded = true;
-      this.load();
+      this._active = true;
+      if (!this._loaded) {
+        this._loaded = true;
+        this.load();
+      }
+      this.startEventsWatch();
+    },
+
+    deactivate() {
+      this._active = false;
+      this.stopEventsWatch();
     },
 
     load() {
@@ -91,6 +100,34 @@ Component({
         ev.id === id ? Object.assign({}, ev, { isFav }) : ev
       ));
       this.refresh();
+    },
+
+    startEventsWatch() {
+      if (this._eventsWatcher) return;
+      this._eventsWatcher = realtime.startCollectionWatch({
+        collection: 'events',
+        where: { status: 'published' },
+        debounceMs: 350,
+        onRefresh: () => {
+          if (this._active) this.load();
+        },
+        onError: () => {
+          this.stopEventsWatch();
+        },
+      });
+    },
+
+    stopEventsWatch() {
+      if (this._eventsWatcher && this._eventsWatcher.close) {
+        this._eventsWatcher.close();
+      }
+      this._eventsWatcher = null;
+    },
+  },
+
+  lifetimes: {
+    detached() {
+      this.stopEventsWatch();
     },
   },
 });

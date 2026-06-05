@@ -3,6 +3,7 @@ const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
 const heartMatchEvents = require('../../utils/heart-match-events.js');
+const realtime = require('../../utils/realtime.js');
 
 module.exports = {
   data: { c: null, matched: false, genderLabel: '', seekLabel: '', genderMark: '', photoIndex: 0 },
@@ -11,7 +12,11 @@ module.exports = {
     this.id = q.id;
     this.matchedFlag = q.matched === '1';
     this.load();
+    this.startHeartProfileWatch();
   },
+  onShow() { this.startHeartProfileWatch(); },
+  onHide() { this.stopHeartProfileWatch(); },
+  onUnload() { this.stopHeartProfileWatch(); },
 
   load() {
     api.getHeartProfile(this.id).then((doc) => {
@@ -75,4 +80,20 @@ module.exports = {
   },
 
   back() { overlayRouter.back({ fallbackUrl: '/pages/home/home?view=heart' }); },
+
+  startHeartProfileWatch() {
+    if (this._heartProfileWatcher || !this.id) return;
+    this._heartProfileWatcher = realtime.startCollectionWatch({
+      collection: 'heartProfiles',
+      where: { _id: this.id, visible: true, status: 'published' },
+      debounceMs: 350,
+      onRefresh: () => this.load(),
+      onError: () => this.stopHeartProfileWatch(),
+    });
+  },
+
+  stopHeartProfileWatch() {
+    if (this._heartProfileWatcher && this._heartProfileWatcher.close) this._heartProfileWatcher.close();
+    this._heartProfileWatcher = null;
+  },
 };

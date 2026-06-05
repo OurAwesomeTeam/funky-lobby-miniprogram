@@ -7,6 +7,7 @@ const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
 const heartProfileEvents = require('../../utils/heart-profile-events.js');
+const realtime = require('../../utils/realtime.js');
 
 function normalizeTab(tab) { return tab === 'results' ? 'results' : 'profile'; }
 function signedOutState() {
@@ -50,6 +51,10 @@ Component({
     attached() {
       this.setData({ tab: normalizeTab(this.data.initTab) });
     },
+
+    detached() {
+      this.stopMyHeartProfileWatch();
+    },
   },
 
   pageLifetimes: {
@@ -57,6 +62,7 @@ Component({
     // standalone page) always refresh; the Lobby sheet only refreshes once it
     // has been opened at least once.
     show() { if (this.data.auto || this._everLoaded) this.reload(); },
+    hide() { this.stopMyHeartProfileWatch(); },
   },
 
   methods: {
@@ -71,9 +77,11 @@ Component({
       const seq = (this._loadSeq || 0) + 1;
       this._loadSeq = seq;
       if (!auth.isLoggedIn()) {
+        this.stopMyHeartProfileWatch();
         this.setData(signedOutState());
         return;
       }
+      this.startMyHeartProfileWatch();
       this.setData({ loading: true });
       api.myHeartProfile().then((doc) => {
         if (this._loadSeq !== seq || !auth.isLoggedIn()) return;
@@ -134,6 +142,31 @@ Component({
     dismissAnon() {
       store.setAnonSeen(this.data.stats.receivedLikeCount);
       this.setData({ anonShow: false });
+    },
+
+    startMyHeartProfileWatch() {
+      const g = getApp().globalData || {};
+      const openid = g.openid;
+      if (!openid) {
+        this.stopMyHeartProfileWatch();
+        return;
+      }
+      if (this._heartProfileWatcher && this._heartProfileWatchOpenid === openid) return;
+      this.stopMyHeartProfileWatch();
+      this._heartProfileWatchOpenid = openid;
+      this._heartProfileWatcher = realtime.startCollectionWatch({
+        collection: 'heartProfiles',
+        where: { _openid: openid },
+        debounceMs: 350,
+        onRefresh: () => this.load(),
+        onError: () => this.stopMyHeartProfileWatch(),
+      });
+    },
+
+    stopMyHeartProfileWatch() {
+      if (this._heartProfileWatcher && this._heartProfileWatcher.close) this._heartProfileWatcher.close();
+      this._heartProfileWatcher = null;
+      this._heartProfileWatchOpenid = null;
     },
   },
 });

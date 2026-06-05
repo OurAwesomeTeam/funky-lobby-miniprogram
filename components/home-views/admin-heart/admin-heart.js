@@ -1,6 +1,7 @@
 const api = require('../../../utils/api.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const heartDetail = require('../../../utils/heart-detail.js');
+const realtime = require('../../../utils/realtime.js');
 
 // Converted from a Page to a Component: one of the views hosted by
 // pages/home/home, toggled with `hidden`.
@@ -15,7 +16,16 @@ Component({
     // Called by the host when this view becomes visible. Refresh each time (as
     // the old onShow did); load() sets data only after the fetch resolves and
     // the list uses a stable wx:key, so switching back does not blank or flash.
-    activate() { this.load(); },
+    activate() {
+      this._active = true;
+      this.load();
+      this.startHeartProfilesWatch();
+    },
+
+    deactivate() {
+      this._active = false;
+      this.stopHeartProfilesWatch();
+    },
 
     load() {
       Promise.all([
@@ -45,5 +55,29 @@ Component({
     },
 
     openProfile(e) { overlayRouter.open('/pages/admin-heart-profile/admin-heart-profile?id=' + e.currentTarget.dataset.id); },
+
+    startHeartProfilesWatch() {
+      if (this._heartProfilesWatcher) return;
+      this._heartProfilesWatcher = realtime.startCollectionWatch({
+        collection: 'heartProfiles',
+        where: { visible: true, status: 'published' },
+        debounceMs: 350,
+        onRefresh: () => {
+          if (this._active) this.load();
+        },
+        onError: () => this.stopHeartProfilesWatch(),
+      });
+    },
+
+    stopHeartProfilesWatch() {
+      if (this._heartProfilesWatcher && this._heartProfilesWatcher.close) this._heartProfilesWatcher.close();
+      this._heartProfilesWatcher = null;
+    },
+  },
+
+  lifetimes: {
+    detached() {
+      this.stopHeartProfilesWatch();
+    },
   },
 });

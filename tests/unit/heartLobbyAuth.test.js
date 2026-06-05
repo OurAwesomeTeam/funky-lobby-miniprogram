@@ -40,11 +40,12 @@ function loadHeartView(stubs) {
   const apiPath = path.join(ROOT, 'utils/api.js');
   const authPath = path.join(ROOT, 'utils/auth.js');
   const cloudPath = path.join(ROOT, 'utils/cloud.js');
+  const realtimePath = path.join(ROOT, 'utils/realtime.js');
   const overlayPath = path.join(ROOT, 'utils/overlay-router.js');
   const profileEventsPath = path.join(ROOT, 'utils/heart-profile-events.js');
   const matchEventsPath = path.join(ROOT, 'utils/heart-match-events.js');
 
-  [HEART_VIEW, apiPath, authPath, cloudPath, overlayPath, profileEventsPath, matchEventsPath].forEach(clearModule);
+  [HEART_VIEW, apiPath, authPath, cloudPath, realtimePath, overlayPath, profileEventsPath, matchEventsPath].forEach(clearModule);
   stubModule(apiPath, stubs.api);
   stubModule(authPath, stubs.auth);
   stubModule(cloudPath, stubs.cloud || { available: () => false });

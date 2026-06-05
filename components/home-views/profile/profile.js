@@ -4,6 +4,7 @@ const api = require('../../../utils/api.js');
 const myEvents = require('../../../utils/myEvents.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const session = require('../../../utils/session.js');
+const realtime = require('../../../utils/realtime.js');
 
 // Converted from a Page to a Component: one of the views hosted by
 // pages/home/home, toggled with `hidden`. profile is shared by both the user
@@ -25,9 +26,18 @@ Component({
     // time; login() / signOut() refresh directly, so those still update; a plain
     // tab return does no work.
     activate() {
-      if (this._loaded) return;
-      this._loaded = true;
-      this.refresh();
+      this._active = true;
+      if (!this._loaded) {
+        this._loaded = true;
+        this.refresh();
+        return;
+      }
+      this.startRealtimeWatches();
+    },
+
+    deactivate() {
+      this._active = false;
+      this.stopRealtimeWatches();
     },
 
     refresh() {
@@ -102,6 +112,8 @@ Component({
             }
           });
       }
+      if (loggedIn) this.startRealtimeWatches();
+      else this.stopRealtimeWatches();
     },
 
     refreshEventStats(loggedIn) {
@@ -136,6 +148,75 @@ Component({
         wx.reLaunch({ url: '/pages/welcome/welcome' });
       };
       api.logout().catch(() => null).then(finish);
+    },
+
+    startRealtimeWatches() {
+      if (!auth.isLoggedIn()) {
+        this.stopRealtimeWatches();
+        return;
+      }
+      this.startEventsWatch();
+      this.startMyHeartProfileWatch();
+    },
+
+    startEventsWatch() {
+      if (this._eventsWatcher) return;
+      this._eventsWatcher = realtime.startCollectionWatch({
+        collection: 'events',
+        where: { status: 'published' },
+        debounceMs: 350,
+        onRefresh: () => {
+          if (this._active) this.refreshEventStats(auth.isLoggedIn());
+        },
+        onError: () => {
+          this.stopEventsWatch();
+        },
+      });
+    },
+
+    stopEventsWatch() {
+      if (this._eventsWatcher && this._eventsWatcher.close) this._eventsWatcher.close();
+      this._eventsWatcher = null;
+    },
+
+    startMyHeartProfileWatch() {
+      const g = getApp().globalData || {};
+      const openid = g.openid;
+      if (!openid) {
+        this.stopMyHeartProfileWatch();
+        return;
+      }
+      if (this._heartProfileWatcher && this._heartProfileWatchOpenid === openid) return;
+      this.stopMyHeartProfileWatch();
+      this._heartProfileWatchOpenid = openid;
+      this._heartProfileWatcher = realtime.startCollectionWatch({
+        collection: 'heartProfiles',
+        where: { _openid: openid },
+        debounceMs: 350,
+        onRefresh: () => {
+          if (this._active) this.refresh();
+        },
+        onError: () => {
+          this.stopMyHeartProfileWatch();
+        },
+      });
+    },
+
+    stopMyHeartProfileWatch() {
+      if (this._heartProfileWatcher && this._heartProfileWatcher.close) this._heartProfileWatcher.close();
+      this._heartProfileWatcher = null;
+      this._heartProfileWatchOpenid = null;
+    },
+
+    stopRealtimeWatches() {
+      this.stopEventsWatch();
+      this.stopMyHeartProfileWatch();
+    },
+  },
+
+  lifetimes: {
+    detached() {
+      this.stopRealtimeWatches();
     },
   },
 });

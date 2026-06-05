@@ -1,6 +1,7 @@
 const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
+const realtime = require('../../utils/realtime.js');
 
 const FUNKY_LOBBY_LOCATION = {
   latitude: 31.207995,
@@ -47,7 +48,12 @@ module.exports = {
   onLoad(q) {
     this.eventId = q.id;
   },
-  onShow() { this.refresh(); },
+  onShow() {
+    this.refresh();
+    this.scheduleEventWatch();
+  },
+  onHide() { this.stopEventWatch(); },
+  onUnload() { this.stopEventWatch(); },
 
   refresh() {
     const eventReq = api.getEvent(this.eventId);
@@ -71,6 +77,7 @@ module.exports = {
       .catch(() => wx.showToast({ title: '收藏失败', icon: 'none' }));
   },
   goRegister() {
+    this.stopEventWatch();
     overlayRouter.open('/pages/register/register?id=' + this.data.ev.id);
   },
   openVenueMap() {
@@ -99,6 +106,7 @@ module.exports = {
       success: (r) => {
         if (!r.confirm) return;
         wx.showLoading({ title: '处理中', mask: true });
+        this.stopEventWatch();
         api.cancelRegistration(ev.id)
           .then(() => {
             wx.hideLoading();
@@ -107,5 +115,33 @@ module.exports = {
           .catch((e) => { wx.hideLoading(); wx.showToast({ title: (e && e.msg) || '取消失败', icon: 'none' }); });
       },
     });
+  },
+
+  startEventWatch() {
+    if (this._eventWatcher || !this.eventId) return;
+    this._eventWatcher = realtime.startCollectionWatch({
+      collection: 'events',
+      where: { _id: this.eventId, status: 'published' },
+      debounceMs: 350,
+      onRefresh: () => this.refresh(),
+      onError: () => this.stopEventWatch(),
+    });
+  },
+
+  scheduleEventWatch() {
+    if (this._eventWatchStartTimer || this._eventWatcher) return;
+    this._eventWatchStartTimer = setTimeout(() => {
+      this._eventWatchStartTimer = null;
+      this.startEventWatch();
+    }, 0);
+  },
+
+  stopEventWatch() {
+    if (this._eventWatchStartTimer) {
+      clearTimeout(this._eventWatchStartTimer);
+      this._eventWatchStartTimer = null;
+    }
+    if (this._eventWatcher && this._eventWatcher.close) this._eventWatcher.close();
+    this._eventWatcher = null;
   },
 };

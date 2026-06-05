@@ -1,6 +1,7 @@
 const api = require('../../utils/api.js');
 const heartDetail = require('../../utils/heart-detail.js');
 const adminGuard = require('../../utils/admin-guard.js');
+const realtime = require('../../utils/realtime.js');
 
 module.exports = {
   data: { c: null, matched: false, genderLabel: '—', seekLabel: '', genderMark: '', photoIndex: 0, canAdmin: false },
@@ -11,6 +12,9 @@ module.exports = {
       if (ok) this.refresh();
     });
   },
+  onShow() { this.startHeartProfileWatch(); },
+  onHide() { this.stopHeartProfileWatch(); },
+  onUnload() { this.stopHeartProfileWatch(); },
 
   refresh() {
     api.getHeartProfile(this.id).then((doc) => {
@@ -23,6 +27,7 @@ module.exports = {
         genderMark: c.genderMark || '',
         photoIndex: c.photoIndex || 0,
       });
+      this.startHeartProfileWatch();
     });
   },
 
@@ -52,5 +57,21 @@ module.exports = {
     api.adminUpdateHeartProfile(this.id, { visible: !c.visible })
       .then(() => { wx.hideLoading(); this.refresh(); })
       .catch((e) => { wx.hideLoading(); wx.showToast({ title: (e && e.msg) || '操作失败', icon: 'none' }); });
+  },
+
+  startHeartProfileWatch() {
+    if (this._heartProfileWatcher || !this.id) return;
+    this._heartProfileWatcher = realtime.startCollectionWatch({
+      collection: 'heartProfiles',
+      where: { _id: this.id, visible: true, status: 'published' },
+      debounceMs: 350,
+      onRefresh: () => this.refresh(),
+      onError: () => this.stopHeartProfileWatch(),
+    });
+  },
+
+  stopHeartProfileWatch() {
+    if (this._heartProfileWatcher && this._heartProfileWatcher.close) this._heartProfileWatcher.close();
+    this._heartProfileWatcher = null;
   },
 };
