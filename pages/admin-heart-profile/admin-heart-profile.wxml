@@ -41,7 +41,9 @@
     <view class="fl-heart-cand-headline">
       <view class="fl-heart-cand-name">
         {{c.displayName}}
-        <text class="fl-gender-mark">{{genderMark}}</text>
+        <view class="fl-gender-mark">
+          <fl-icon class="fl-gender-mark__icon" name="{{c.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon>
+        </view>
       </view>
       <view class="fl-heart-cand-age">{{c.ageRange}} · {{c.city}}</view>
     </view>

@@ -1,7 +1,6 @@
 const api = require('../../utils/api.js');
 const overlayRouter = require('../../utils/overlay-router.js');
-
-function mark(g) { return g === 'male' ? '♂' : (g === 'female' ? '♀' : '⚥'); }
+const heartDetail = require('../../utils/heart-detail.js');
 
 // Converted from a Page to a Component: one of the views hosted by
 // pages/home/home, toggled with `hidden`.
@@ -26,8 +25,8 @@ Component({
         const matchByProfileId = {};
         const pairs = (r.matchPairs || []).map((m) => ({
           id: m.id, when: m.when,
-          a: Object.assign({}, m.a, { mark: mark(m.a.gender) }),
-          b: Object.assign({}, m.b, { mark: mark(m.b.gender) }),
+          a: Object.assign({}, m.a, { icon: heartDetail.genderIcon(m.a.gender) }),
+          b: Object.assign({}, m.b, { icon: heartDetail.genderIcon(m.b.gender) }),
         }));
         pairs.forEach((m) => {
           matchByProfileId[m.a.profileId] = (matchByProfileId[m.a.profileId] || 0) + 1;
@@ -35,7 +34,7 @@ Component({
         });
         const profiles = (list || []).map((p) => ({
           id: p.id, photo: (p.photos && p.photos[0]) || '',
-          displayName: p.displayName, mark: mark(p.gender), city: p.city,
+          displayName: p.displayName, gender: p.gender, icon: heartDetail.genderIcon(p.gender), city: p.city,
           receivedLikes: p.receivedLikes || 0, matches: matchByProfileId[p.id] || 0,
           visible: p.visible, flag: p.flag,
         }));

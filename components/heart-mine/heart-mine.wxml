@@ -33,7 +33,12 @@
 
         <view class="fl-heart-me-head">
           <view>
-            <view class="fl-heart-me-name" data-testid="heart-profile-name">{{me.displayName}}<text class="fl-gender-mark">{{genderMark}}</text></view>
+            <view class="fl-heart-me-name" data-testid="heart-profile-name">
+              {{me.displayName}}
+              <view class="fl-gender-mark">
+                <fl-icon class="fl-gender-mark__icon" name="{{me.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon>
+              </view>
+            </view>
             <view class="fl-heart-me-age">{{me.basicLine}}</view>
           </view>
           <view class="fl-heart-status-tag"><view class="dot"></view>PUBLISHED · 已发布</view>
@@ -105,7 +110,12 @@
         </view>
         <view class="fl-match-card__body">
           <view class="fl-match-card__head">
-            <view class="fl-match-card__name">{{item.displayName}}<text class="fl-gender-mark">{{item.gender === 'male' ? '♂' : (item.gender === 'female' ? '♀' : '⚥')}}</text></view>
+            <view class="fl-match-card__name">
+              {{item.displayName}}
+              <view class="fl-gender-mark">
+                <fl-icon class="fl-gender-mark__icon" name="{{item.gender === 'male' ? 'gender-male' : (item.gender === 'female' ? 'gender-female' : 'gender-non-binary')}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon>
+              </view>
+            </view>
             <text class="fl-match-card__when">{{item.matchedAt}}</text>
           </view>
           <text class="fl-match-card__meta">{{item.ageRange}} · {{item.city}}<text wx:if="{{item.incomeRange}}"> · ¥ {{item.incomeRange}}</text></text>

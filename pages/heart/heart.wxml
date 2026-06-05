@@ -72,7 +72,9 @@
         <view class="fl-heart-card__overlay">
           <view class="fl-heart-card__name">
             {{current.displayName}}
-            <text class="fl-gender-mark">{{current.gender === 'male' ? '♂' : (current.gender === 'female' ? '♀' : '⚥')}}</text>
+            <view class="fl-gender-mark">
+              <fl-icon class="fl-gender-mark__icon" name="{{current.gender === 'male' ? 'gender-male' : (current.gender === 'female' ? 'gender-female' : 'gender-non-binary')}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon>
+            </view>
           </view>
           <view class="fl-heart-card__meta">
             <text>{{current.city}}</text>

@@ -8,6 +8,13 @@ function genderMark(gender) {
   return '';
 }
 
+function genderIcon(gender) {
+  if (gender === 'male') return 'gender-male';
+  if (gender === 'female') return 'gender-female';
+  if (gender === 'non_binary_or_other') return 'gender-non-binary';
+  return 'info';
+}
+
 function compact(values) {
   return (values || []).filter((value) => value !== undefined && value !== null && String(value).trim() !== '');
 }
@@ -64,6 +71,7 @@ function decorateProfile(doc) {
   c.schoolName = schoolLine;
   c.genderLabel = genderLabel;
   c.genderMark = genderMark(c.gender);
+  c.genderIcon = genderIcon(c.gender);
   c.seekingLabel = seekingLabel;
   c.basicLine = join([ageLine, cityLine]);
   c.workLine = join([educationLine, occupationLine, c.mbti]);
@@ -126,5 +134,6 @@ function decorateProfile(doc) {
 module.exports = {
   decorateProfile,
   genderMark,
+  genderIcon,
   withPhotoIndex,
 };
