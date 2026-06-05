@@ -97,12 +97,15 @@ Component({
       this.syncCardMetrics();
       if (this.data.sheetOpen) this.reloadMine();
       if (this.consumePendingMatch()) return;
+      const loggedIn = auth.isLoggedIn();
       const version = heartProfileEvents.currentVersion();
       const profileChanged = this._profileVersionSeen !== undefined && this._profileVersionSeen !== version;
-      if (this._loaded && !this.data.needsProfile && !profileChanged) return;
+      const loginChanged = this._loggedInSeen !== undefined && this._loggedInSeen !== loggedIn;
+      if (this._loaded && !this.data.needsProfile && !profileChanged && !loginChanged) return;
       this._loaded = true;
+      this._loggedInSeen = loggedIn;
       this._profileVersionSeen = version;
-      this.load({ refresh: profileChanged });
+      this.load({ refresh: profileChanged || loginChanged });
     },
 
     consumePendingMatch() {
@@ -202,6 +205,11 @@ Component({
 
     load(options) {
       const refresh = !!(options && options.refresh);
+      if (!auth.isLoggedIn()) {
+        this.showProfileRequired();
+        this._profileVersionSeen = heartProfileEvents.currentVersion();
+        return;
+      }
       if (!this.deck || refresh) {
         if (refresh) {
           this.deck = [];
@@ -217,7 +225,7 @@ Component({
         this.render();
         this.setData({ loading: false, needsProfile: false });
       }).catch((e) => {
-        if (e && e.msg === 'no_profile') {
+        if (e && (e.msg === 'no_profile' || e.msg === 'logged_out')) {
           this.showProfileRequired();
           return;
         }
