@@ -2,8 +2,21 @@
   <fl-topbar back="{{true}}" logo="{{true}}" caption="Funky Lobby" title="{{c.displayName}}"></fl-topbar>
 
   <scroll-view class="screen-scroll" scroll-y>
-    <view class="fl-heart-cand-photo">
-      <image src="{{c.photo}}" mode="aspectFill"></image>
+    <view
+      class="fl-heart-cand-photo"
+      data-testid="candidate-photo"
+    >
+      <swiper
+        class="fl-heart-cand-photo__swiper"
+        data-testid="candidate-photo-swiper"
+        current="{{photoIndex}}"
+        circular="{{c.hasMultiplePhotos}}"
+        bindchange="onPhotoSwiperChange"
+      >
+        <swiper-item wx:for="{{c.photoItems}}" wx:key="*this" class="fl-heart-cand-photo__slide">
+          <image src="{{item}}" mode="aspectFill"></image>
+        </swiper-item>
+      </swiper>
       <view class="fl-heart-card__photo-tint"></view>
 
       <view wx:if="{{matched}}" class="fl-heart-stamp" data-testid="candidate-mutual-stamp">
@@ -14,10 +27,14 @@
         <text class="fl-heart-stamp__sub">MUTUAL ♥</text>
       </view>
 
-      <view class="fl-heart-cand-photo__dots">
-        <view class="pd pd-active"></view>
-        <view class="pd"></view>
-        <view class="pd"></view>
+      <view wx:if="{{c.hasMultiplePhotos}}" class="fl-heart-cand-photo__dots">
+        <view
+          wx:for="{{c.photoItems}}"
+          wx:key="*this"
+          class="pd {{index === photoIndex ? 'pd-active' : ''}}"
+          data-index="{{index}}"
+          bindtap="selectPhoto"
+        ></view>
       </view>
     </view>
 

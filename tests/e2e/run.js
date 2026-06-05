@@ -192,6 +192,11 @@ async function waitForText(page, selector, expected, label, timeout) {
   throw new Error(`${label || selector} 等待文本超时：期望 ${expected}，实际 ${last}`);
 }
 
+async function changeCandidatePhotoBySwiper(page, index) {
+  const photo = await waitForSelector(page, '[data-testid="candidate-photo-swiper"]', '候选详情照片 swiper');
+  await photo.swipeTo(index);
+}
+
 // The 我的心动 UI now lives in the shared <heart-mine> component, so its data
 // and buttons are read/tapped through the component element rather than the
 // hosting page.
@@ -581,6 +586,19 @@ async function testHeartActions(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, incomingLike: true });
 
   let page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.passTargetId}`);
+  let data = await waitForData(
+    page,
+    (d) => d.c && d.c.hasMultiplePhotos && d.c.photoIndex === 0,
+    '候选详情多照片加载',
+  );
+  const secondPhoto = data.c.photoItems[1];
+  await changeCandidatePhotoBySwiper(page, 1);
+  data = await waitForData(
+    page,
+    (d) => d.c && d.c.photoIndex === 1 && d.c.photo === secondPhoto,
+    '候选详情照片 swiper 切换',
+  );
+  assert.strictEqual(data.c.photo, secondPhoto, '候选详情 swiper 切换后没有显示第二张照片');
   await tap(page, '[data-testid="candidate-pass-button"]');
   await sleep(1000);
   let snap = await snapshot(miniProgram, envId);
@@ -605,7 +623,7 @@ async function testHeartActions(miniProgram, envId) {
   });
   await tap(page, '[data-testid="heart-like-button"]');
   await sleep(1200);
-  let data = await dataOf(page);
+  data = await dataOf(page);
   assert.strictEqual(data.hasMatch, true, '互相心动后页面没有显示匹配提示');
 
   page = await relaunch(miniProgram, '/pages/my-heart/my-heart');

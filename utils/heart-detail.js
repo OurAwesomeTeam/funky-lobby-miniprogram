@@ -26,6 +26,25 @@ function section(title, rows) {
   return visibleRows.length ? { title, rows: visibleRows } : null;
 }
 
+function normalizePhotoIndex(count, index) {
+  if (!count) return 0;
+  const n = Number(index);
+  if (!Number.isFinite(n)) return 0;
+  return ((Math.trunc(n) % count) + count) % count;
+}
+
+function withPhotoIndex(profile, index) {
+  const c = Object.assign({}, profile || {});
+  const photoItems = compact(c.photos).map((value) => String(value));
+  if (!photoItems.length && c.photo) photoItems.push(c.photo);
+  const photoIndex = normalizePhotoIndex(photoItems.length, index);
+  c.photoItems = photoItems;
+  c.photoIndex = photoIndex;
+  c.photo = photoItems[photoIndex] || c.photo || '';
+  c.hasMultiplePhotos = photoItems.length > 1;
+  return c;
+}
+
 function decorateProfile(doc) {
   const c = Object.assign({}, doc || {});
   const genderLabel = GENDER[c.gender] || '';
@@ -101,10 +120,11 @@ function decorateProfile(doc) {
       row('openers', '开场白', c.openersText),
     ]),
   ].filter(Boolean);
-  return c;
+  return withPhotoIndex(c, 0);
 }
 
 module.exports = {
   decorateProfile,
   genderMark,
+  withPhotoIndex,
 };
