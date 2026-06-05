@@ -381,8 +381,8 @@ function FL_AdminHeartProfileScreen({ profileId }) {
           </div>
         </div>
 
-        <FL_Section caption="About · 介绍" />
-        <p className="fl-admin-hp-bio">{p.bio}</p>
+        <FL_HeartDetailFacts profile={p} />
+        <FL_HeartDetailSections profile={p} />
 
         {/* Visibility control card — the only place this can be flipped */}
         <FL_Section caption="Visibility · 资料可见性" title="管理员开关" />

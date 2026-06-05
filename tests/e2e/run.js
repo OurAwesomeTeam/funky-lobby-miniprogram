@@ -178,6 +178,20 @@ async function waitForSelector(page, selector, label, timeout) {
   throw new Error(`${label || selector} 等待超时`);
 }
 
+async function waitForText(page, selector, expected, label, timeout) {
+  const deadline = Date.now() + (timeout || 8000);
+  let last = '';
+  while (Date.now() < deadline) {
+    const el = await page.$(selector);
+    if (el) {
+      last = await el.text();
+      if (last.indexOf(expected) !== -1) return last;
+    }
+    await sleep(300);
+  }
+  throw new Error(`${label || selector} 等待文本超时：期望 ${expected}，实际 ${last}`);
+}
+
 // The 我的心动 UI now lives in the shared <heart-mine> component, so its data
 // and buttons are read/tapped through the component element rather than the
 // hosting page.
@@ -650,15 +664,10 @@ async function testAdminHeartMatches(miniProgram, envId) {
     (d) => (d.overlayStack || []).some((item) => item.route === 'pages/admin-heart-profile/admin-heart-profile'),
     '管理员心动资料详情弹层',
   );
-  const detail = await waitForSelector(host, '[data-testid="admin-heart-profile-page"]', '管理员心动资料详情页');
-  const detailText = await detail.text();
-  assert(detailText.includes('E2E Mutual Target'), '管理员心动资料详情没有显示用户昵称');
-  const facts = await waitForSelector(host, '[data-testid="admin-heart-profile-facts"]', '管理员心动资料详情事实区');
-  assert((await facts.text()).includes('互联网 · 测试候选人'), '管理员心动资料详情没有显示普通详情页的职业字段');
-  const tagline = await waitForSelector(host, '[data-testid="admin-heart-profile-tagline"]', '管理员心动资料详情一句话介绍');
-  assert((await tagline.text()).includes('这是一张自动化测试候选卡。'), '管理员心动资料详情没有显示普通详情页的一句话介绍');
-  const bio = await waitForSelector(host, '[data-testid="admin-heart-profile-bio"]', '管理员心动资料详情用户介绍');
-  assert((await bio.text()).includes('用于验证喜欢、不喜欢和互相心动结果。'), '管理员心动资料详情没有显示用户介绍');
+  await waitForText(host, '[data-testid="admin-heart-profile-page"]', 'E2E Mutual Target', '管理员心动资料详情昵称');
+  await waitForText(host, '[data-testid="admin-heart-profile-fact-work"]', '互联网 · 测试候选人', '管理员心动资料详情职业字段');
+  await waitForText(host, '[data-testid="admin-heart-profile-tagline"]', '这是一张自动化测试候选卡。', '管理员心动资料详情一句话介绍');
+  await waitForText(host, '[data-testid="admin-heart-profile-row-bio"]', '用于验证喜欢、不喜欢和互相心动结果。', '管理员心动资料详情用户介绍');
   assert(await host.$('[data-testid="admin-heart-profile-toggle"]'), '管理员心动资料详情缺少显示/隐藏按钮');
 }
 

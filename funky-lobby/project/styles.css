@@ -2530,11 +2530,11 @@ body {
 }
 [data-palette="cream"] .fl-heart-cand-tagline { border-left-color: var(--fl-wine); }
 
-.fl-heart-cand-facts {
+.fl-heart-profile-facts {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1px;
-  margin: 0 var(--fl-pad-x);
+  margin: 10px var(--fl-pad-x) 0;
   border: 1px solid var(--fl-screen-rule);
   border-radius: 12px;
   overflow: hidden;
@@ -2558,13 +2558,41 @@ body {
   font-size: 13px;
   color: var(--fl-screen-fg);
 }
-.fl-heart-cand-bio {
-  margin: 0;
-  padding: 0 var(--fl-pad-x) 16px;
+.fl-heart-profile-section {
+  margin: 16px var(--fl-pad-x) 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--fl-screen-faint);
+}
+.fl-heart-profile-section__title {
+  margin-bottom: 10px;
+  font-family: var(--fl-font-body);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+}
+.fl-heart-profile-row {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px dashed color-mix(in oklch, var(--fl-screen-fg) 16%, transparent);
+}
+.fl-heart-profile-row:last-child { border-bottom: 0; }
+.fl-heart-profile-row span:first-child {
+  font-family: var(--fl-font-body);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+}
+.fl-heart-profile-row span:last-child {
+  min-width: 0;
   font-family: var(--fl-font-zh-body);
   font-size: 13px;
-  line-height: 1.65;
-  color: var(--fl-screen-soft);
+  line-height: 1.5;
+  color: var(--fl-screen-fg);
+  word-break: break-word;
 }
 
 /* Decorative guest-card stub at bottom of candidate page */
@@ -4067,14 +4095,6 @@ body {
   align-self: stretch;
   background: var(--fl-screen-faint);
   width: 1px;
-}
-
-.fl-admin-hp-bio {
-  margin: 0 var(--fl-pad-x) 8px;
-  font-family: var(--fl-font-zh-body);
-  font-size: 13px;
-  line-height: 1.65;
-  color: var(--fl-screen-fg);
 }
 
 /* Visibility-toggle card on screen 12b */

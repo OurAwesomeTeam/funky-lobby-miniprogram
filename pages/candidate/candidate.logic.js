@@ -1,9 +1,7 @@
 const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
-
-const GENDER = { male: '男', female: '女', non_binary_or_other: '非二元/其他' };
-const SEEK = { male: '男', female: '女', non_binary_or_other: '非二元' };
+const heartDetail = require('../../utils/heart-detail.js');
 
 module.exports = {
   data: { c: null, matched: false, genderLabel: '', seekLabel: '', genderMark: '' },
@@ -17,12 +15,12 @@ module.exports = {
   load() {
     api.getHeartProfile(this.id).then((doc) => {
       if (!doc) return;
-      const c = Object.assign({}, doc, { photo: (doc.photos && doc.photos[0]) || '' });
+      const c = heartDetail.decorateProfile(doc);
       this.setData({
         c, matched: this.matchedFlag,
-        genderLabel: GENDER[doc.gender] || '—',
-        seekLabel: (doc.seekingGenders || []).map((v) => SEEK[v] || v).join(' · '),
-        genderMark: doc.gender === 'male' ? '♂' : (doc.gender === 'female' ? '♀' : '⚥'),
+        genderLabel: c.genderLabel || '—',
+        seekLabel: c.seekingLabel || '',
+        genderMark: c.genderMark || '',
       });
     }).catch((e) => {
       if (e && e.msg === 'no_profile') this.promptCreate();

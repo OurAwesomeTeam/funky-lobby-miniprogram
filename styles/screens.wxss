@@ -77,11 +77,17 @@
 .fl-heart-cand-name { font-weight: 700; font-size: 28px; color: var(--fl-screen-fg); margin: 0 0 4px; display: flex; align-items: center; }
 .fl-heart-cand-age { font-family: var(--fl-font-zh-body); font-size: 13px; color: var(--fl-screen-soft); letter-spacing: 0.06em; margin: 0; }
 .fl-heart-cand-tagline { margin: 6px var(--fl-pad-x) 16px; padding: 10px 12px; border-left: 2px solid var(--fl-yellow); font-family: var(--fl-font-zh-body); font-size: 14px; line-height: 1.55; color: var(--fl-screen-fg); font-style: italic; }
-.fl-heart-cand-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 0 var(--fl-pad-x); border: 1px solid var(--fl-screen-rule); border-radius: 12px; overflow: hidden; background: var(--fl-screen-rule); }
+.fl-heart-profile-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 10px var(--fl-pad-x) 0; border: 1px solid var(--fl-screen-rule); border-radius: 12px; overflow: hidden; background: var(--fl-screen-rule); }
 .fl-heart-fact { background: var(--fl-screen-bg); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
 .fl-heart-fact__label { font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); }
 .fl-heart-fact__value { font-family: var(--fl-font-zh-body); font-weight: 600; font-size: 13px; color: var(--fl-screen-fg); }
-.fl-heart-cand-bio { margin: 0; padding: 0 var(--fl-pad-x) 16px; font-family: var(--fl-font-zh-body); font-size: 13px; line-height: 1.65; color: var(--fl-screen-soft); }
+.fl-heart-profile-section { margin: 16px var(--fl-pad-x) 0; padding-top: 14px; border-top: 1rpx solid var(--fl-screen-faint); }
+.fl-heart-profile-section__title { margin-bottom: 10px; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); }
+.fl-heart-profile-row { display: grid; grid-template-columns: 72px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1rpx dashed rgba(242, 193, 46, 0.16); }
+.fl-heart-profile-row:last-child { border-bottom: 0; }
+.fl-heart-profile-row text:first-child { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--fl-screen-mute); }
+.fl-heart-profile-row text:last-child { min-width: 0; font-family: var(--fl-font-zh-body); font-size: 13px; line-height: 1.5; color: var(--fl-screen-fg); word-break: break-word; }
+.fl-heart-profile-privacy { margin: 14px var(--fl-pad-x) 0; padding: 10px 12px; border: 1rpx solid rgba(242, 193, 46, 0.24); border-radius: 8px; display: flex; align-items: center; gap: 8px; font-family: var(--fl-font-zh-body); font-size: 12px; color: var(--fl-screen-soft); }
 
 /* mutual stamp (yellow heart) */
 .fl-heart-stamp { position: absolute; z-index: 3; top: 28px; right: 18px; width: 124px; height: 114px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 2px; color: var(--fl-yellow); }
@@ -279,7 +285,6 @@
 .fl-admin-hp-stat__num { font-size: 22px; color: var(--fl-screen-fg); line-height: 1; }
 .fl-admin-hp-stat__label { font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fl-screen-soft); }
 .fl-admin-hp-stats__sep { align-self: stretch; background: var(--fl-screen-faint); width: 1px; }
-.fl-admin-hp-bio { margin: 0 var(--fl-pad-x) 8px; font-family: var(--fl-font-zh-body); font-size: 13px; line-height: 1.65; color: var(--fl-screen-fg); }
 .fl-vis-card { margin: 4px var(--fl-pad-x) 16px; padding: 14px; border-radius: 12px; border: 1px solid var(--fl-screen-rule); background: var(--fl-screen-elev); display: flex; flex-direction: column; gap: 12px; }
 .fl-vis-card__head { display: flex; align-items: center; gap: 10px; }
 .fl-vis-card__pip { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }

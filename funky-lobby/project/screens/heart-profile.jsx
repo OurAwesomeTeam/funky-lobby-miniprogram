@@ -6,7 +6,6 @@ function FL_HeartProfileScreen({ tab = 'profile' }) {
   const me = window.FL_HEART_ME;
   const stats = window.FL_HEART_STATS;
   const matches = window.FL_HEART_MATCHES;
-  const genderLabel = (window.FL_HEART_GENDERS.find((g) => g.value === me.gender) || {}).label || '—';
   const nav = window.useNav ? window.useNav() : null;
   const live = !!(nav && nav.isLive);
   const switchTab = (t) => live ? () => nav.replace(t === 'profile' ? 'my-heart-profile' : 'my-heart-results') : undefined;
@@ -28,7 +27,7 @@ function FL_HeartProfileScreen({ tab = 'profile' }) {
       </div>
 
       <div className="screen-scroll">
-        {tab === 'profile' ? <ProfileTab me={me} genderLabel={genderLabel} /> : <ResultsTab stats={stats} matches={matches} />}
+        {tab === 'profile' ? <ProfileTab me={me} /> : <ResultsTab stats={stats} matches={matches} />}
       </div>
       <FL_TabBar active="heart" />
     </div>);
@@ -38,7 +37,7 @@ function FL_HeartProfileScreen({ tab = 'profile' }) {
 // ────────────────────────────────────────────
 // Profile tab — view mode (per spec, default when profile exists)
 // ────────────────────────────────────────────
-function ProfileTab({ me, genderLabel }) {
+function ProfileTab({ me }) {
   return (
     <React.Fragment>
       {/* Photo carousel — 3 photos in a horizontal scroll-like strip */}
@@ -67,28 +66,8 @@ function ProfileTab({ me, genderLabel }) {
 
       <p className="fl-heart-me-tagline">「{me.tagline}」</p>
 
-      <div className="fl-heart-cand-facts">
-        <div className="fl-heart-fact">
-          <span className="fl-heart-fact__label">职业 · Job</span>
-          <span className="fl-heart-fact__value">{me.occupation}</span>
-        </div>
-        <div className="fl-heart-fact">
-          <span className="fl-heart-fact__label">本人性别 · Gender</span>
-          <span className="fl-heart-fact__value">{genderLabel}</span>
-        </div>
-        <div className="fl-heart-fact">
-          <span className="fl-heart-fact__label">想认识 · Seeking</span>
-          <span className="fl-heart-fact__value">{me.seekingLabel}</span>
-        </div>
-        <div className="fl-heart-fact">
-          <span className="fl-heart-fact__label">收入 · Income</span>
-          <span className="fl-heart-fact__value">¥ {me.incomeRange}</span>
-        </div>
-      </div>
-
-      <FL_Section caption="About · 自我介绍">
-        <p className="fl-heart-cand-bio">{me.bio}</p>
-      </FL_Section>
+      <FL_HeartDetailFacts profile={me} />
+      <FL_HeartDetailSections profile={me} />
 
       <div className="fl-heart-me-actions">
         <button type="button" className="fl-cta fl-cta--outline">

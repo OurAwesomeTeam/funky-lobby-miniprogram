@@ -41,7 +41,7 @@
 
         <view wx:if="{{me.tagline}}" class="fl-heart-me-tagline">「{{me.tagline}}」</view>
 
-        <view wx:if="{{me.factRows && me.factRows.length}}" class="fl-heart-cand-facts fl-heart-profile-facts">
+        <view wx:if="{{me.factRows && me.factRows.length}}" class="fl-heart-profile-facts">
           <view wx:for="{{me.factRows}}" wx:key="key" class="fl-heart-fact">
             <text class="fl-heart-fact__label">{{item.label}}</text>
             <text class="fl-heart-fact__value">{{item.value}}</text>

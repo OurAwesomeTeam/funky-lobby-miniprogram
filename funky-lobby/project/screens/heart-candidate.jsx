@@ -4,9 +4,6 @@
 
 function FL_HeartCandidateScreen({ candidate, matched = false, stampStyle = 'yellow' }) {
   const c = candidate || window.FL_HEART_CANDIDATES[0];
-  const genderLabel = {
-    male: '男', female: '女', non_binary_or_other: '非二元/其他', private: '暂不公开',
-  }[c.gender] || '—';
   const photoClass = `fl-heart-cand-photo${matched && stampStyle === 'duotone' ? ' fl-heart-cand-photo--duotone' : ''}`;
   const nav = window.useNav ? window.useNav() : null;
   const live = !!(nav && nav.isLive);
@@ -37,30 +34,8 @@ function FL_HeartCandidateScreen({ candidate, matched = false, stampStyle = 'yel
 
         <p className="fl-heart-cand-tagline">「{c.tagline}」</p>
 
-        <div className="fl-heart-cand-facts">
-          <div className="fl-heart-fact">
-            <span className="fl-heart-fact__label">职业 · Job</span>
-            <span className="fl-heart-fact__value">{c.occupation}</span>
-          </div>
-          <div className="fl-heart-fact">
-            <span className="fl-heart-fact__label">性别 · Gender</span>
-            <span className="fl-heart-fact__value">{genderLabel}</span>
-          </div>
-          <div className="fl-heart-fact">
-            <span className="fl-heart-fact__label">想认识 · Seeking</span>
-            <span className="fl-heart-fact__value">{labelSeeking(c.seekingGenders)}</span>
-          </div>
-          {c.incomeRange && (
-            <div className="fl-heart-fact">
-              <span className="fl-heart-fact__label">收入 · Income</span>
-              <span className="fl-heart-fact__value">¥ {c.incomeRange}</span>
-            </div>
-          )}
-        </div>
-
-        <FL_Section caption="About · 介绍">
-          <p className="fl-heart-cand-bio">{c.bio}</p>
-        </FL_Section>
+        <FL_HeartDetailFacts profile={c} />
+        <FL_HeartDetailSections profile={c} />
 
         <div style={{ height: 24 }} />
       </div>
@@ -90,6 +65,117 @@ function FL_HeartCandidateScreen({ candidate, matched = false, stampStyle = 'yel
       }
       <FL_TabBar active="heart" />
     </div>
+  );
+}
+
+function flCompact(values) {
+  return (values || []).filter((value) => value !== undefined && value !== null && String(value).trim() !== '');
+}
+
+function flJoin(values) {
+  return flCompact(values).join(' · ');
+}
+
+function flRow(key, label, value) {
+  const text = flJoin(Array.isArray(value) ? value : [value]);
+  return text ? { key, label, value: text } : null;
+}
+
+function flSection(title, rows) {
+  const visibleRows = (rows || []).filter(Boolean);
+  return visibleRows.length ? { title, rows: visibleRows } : null;
+}
+
+function flGenderLabel(gender) {
+  return {
+    male: '男',
+    female: '女',
+    non_binary_or_other: '非二元/其他',
+    private: '暂不公开',
+  }[gender] || '—';
+}
+
+function flBuildHeartDetail(profile) {
+  const p = profile || {};
+  const workLine = flJoin([p.education, p.occupation, p.mbti]);
+  return {
+    factRows: [
+      flRow('gender', '本人性别 · Gender', flGenderLabel(p.gender)),
+      flRow('seeking', '想认识 · Seeking', labelSeeking(p.seekingGenders)),
+      flRow('goal', '交友目标 · Goal', p.datingGoal),
+      flRow('work', '学历职业 · Work', workLine),
+    ].filter(Boolean),
+    profileSections: [
+      flSection('More · 补充资料', [
+        flRow('height', '身高', p.heightCm ? `${p.heightCm}cm` : ''),
+        flRow('hometown', '户籍地', p.hometown),
+        flRow('living', '居住', p.livingStyle),
+        flRow('relationship', '状态', p.relationshipStatus),
+        flRow('children', '子女', p.childrenStatus),
+      ]),
+      flSection('Income · 经济信息', [
+        flRow('income', '收入', p.incomeRange),
+        flRow('company', '公司', p.companyName),
+        flRow('school', '院校', p.schoolName),
+      ]),
+      flSection('Funky Lobby · 门店', [
+        flRow('visit', '到店', p.storeVisitFrequency),
+        flRow('time', '时间', p.storeTimeSlots),
+      ]),
+      flSection('Habits · 生活习惯', [
+        flRow('smoking', '抽烟', p.smoking),
+        flRow('drinking', '饮酒', p.drinking),
+        flRow('fitness', '健身', p.fitness),
+        flRow('pets', '宠物', p.pets),
+        flRow('languages', '语言', p.languages),
+      ]),
+      flSection('Relationship · 婚恋规划', [
+        flRow('marriage', '规划', p.marriagePlan),
+        flRow('qualities', '看重', p.partnerQualities),
+      ]),
+      flSection('Interests · 兴趣', [
+        flRow('interests', '标签', p.interestTags),
+        flRow('music', '音乐', p.favoriteSinger),
+      ]),
+      flSection('About · 自我介绍', [
+        flRow('bio', '介绍', p.bio),
+        flRow('openers', '开场白', p.openers),
+      ]),
+    ].filter(Boolean),
+  };
+}
+
+function FL_HeartDetailFacts({ profile }) {
+  const detail = flBuildHeartDetail(profile);
+  if (!detail.factRows.length) return null;
+  return (
+    <div className="fl-heart-profile-facts">
+      {detail.factRows.map((row) => (
+        <div key={row.key} className="fl-heart-fact">
+          <span className="fl-heart-fact__label">{row.label}</span>
+          <span className="fl-heart-fact__value">{row.value}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function FL_HeartDetailSections({ profile }) {
+  const detail = flBuildHeartDetail(profile);
+  return (
+    <React.Fragment>
+      {detail.profileSections.map((section) => (
+        <div key={section.title} className="fl-heart-profile-section">
+          <div className="fl-heart-profile-section__title">{section.title}</div>
+          {section.rows.map((row) => (
+            <div key={row.key} className="fl-heart-profile-row">
+              <span>{row.label}</span>
+              <span>{row.value}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </React.Fragment>
   );
 }
 
@@ -165,4 +251,10 @@ function MatchStamp({ style = 'yellow' }) {
   );
 }
 
-Object.assign(window, { FL_HeartCandidateScreen, MatchStamp });
+Object.assign(window, {
+  FL_HeartCandidateScreen,
+  FL_HeartDetailFacts,
+  FL_HeartDetailSections,
+  MatchStamp,
+  flBuildHeartDetail,
+});

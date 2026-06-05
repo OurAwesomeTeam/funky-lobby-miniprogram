@@ -31,32 +31,30 @@
 
     <view class="fl-heart-cand-tagline">「{{c.tagline}}」</view>
 
-    <view class="fl-heart-cand-facts">
-      <view class="fl-heart-fact">
-        <text class="fl-heart-fact__label">职业 · Job</text>
-        <text class="fl-heart-fact__value">{{c.occupation}}</text>
-      </view>
-      <view class="fl-heart-fact">
-        <text class="fl-heart-fact__label">性别 · Gender</text>
-        <text class="fl-heart-fact__value">{{genderLabel}}</text>
-      </view>
-      <view class="fl-heart-fact">
-        <text class="fl-heart-fact__label">想认识 · Seeking</text>
-        <text class="fl-heart-fact__value">{{seekLabel}}</text>
-      </view>
-      <view wx:if="{{c.incomeRange}}" class="fl-heart-fact">
-        <text class="fl-heart-fact__label">收入 · Income</text>
-        <text class="fl-heart-fact__value">¥ {{c.incomeRange}}</text>
+    <view wx:if="{{c.factRows && c.factRows.length}}" class="fl-heart-profile-facts" data-testid="candidate-profile-facts">
+      <view wx:for="{{c.factRows}}" wx:key="key" class="fl-heart-fact" data-testid="candidate-fact-{{item.key}}">
+        <text class="fl-heart-fact__label">{{item.label}}</text>
+        <text class="fl-heart-fact__value">{{item.value}}</text>
       </view>
     </view>
 
-    <view class="fl-section">
-      <view class="fl-section__rule"></view>
-      <view class="fl-section__head">
-        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
-        <view class="fl-section__head-col"><text class="fl-section__label">About · 介绍</text></view>
+    <view wx:for="{{c.profileSections}}" wx:key="title" wx:for-item="section" class="fl-heart-profile-section" data-testid="candidate-section">
+      <view class="fl-heart-profile-section__title">{{section.title}}</view>
+      <view
+        wx:for="{{section.rows}}"
+        wx:key="key"
+        wx:for-item="row"
+        class="fl-heart-profile-row"
+        data-testid="candidate-row-{{row.key}}"
+      >
+        <text>{{row.label}}</text>
+        <text>{{row.value}}</text>
       </view>
-      <view class="fl-heart-cand-bio">{{c.bio}}</view>
+    </view>
+
+    <view wx:if="{{c.hasPrivacy}}" class="fl-heart-profile-privacy">
+      <fl-icon name="info" size="13" color="#F2C12E"></fl-icon>
+      <text>对方开启了部分展示隐藏设置</text>
     </view>
 
     <view style="height:24px;"></view>
