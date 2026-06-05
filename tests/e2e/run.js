@@ -41,6 +41,7 @@ const CASES = [
   { suite: 'heart', name: '心动资料 CRUD', fn: testHeartProfileCrud },
   { suite: 'heart', name: '个人中心心动入口显隐', fn: testProfileHeartLobbyVisibility },
   { suite: 'heart', name: '心动候选可见性', fn: testHeartCandidateVisibility },
+  { suite: 'heart', name: '心动未登录操作门禁', fn: testHeartLoginGateActions },
   { suite: 'heart', name: '喜欢、不喜欢与互相心动', fn: testHeartActions },
   { suite: 'heart', name: '管理员心动管理可见互相心动', fn: testAdminHeartMatches },
   { suite: 'heart', name: '上滑打开我的心动', fn: testHeartSwipeToMine },
@@ -246,6 +247,65 @@ async function waitForMine(page, predicate, label, timeout) {
     await sleep(300);
   }
   throw new Error(`${label || '我的心动面板'} 等待超时：${JSON.stringify(last)}`);
+}
+
+async function waitForSnapshot(miniProgram, envId, predicate, label, timeout) {
+  const deadline = Date.now() + (timeout || 10000);
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await snapshot(miniProgram, envId);
+    if (predicate(last)) return last;
+    await sleep(500);
+  }
+  throw new Error(`${label || '云端快照'} 等待超时：${JSON.stringify(last)}`);
+}
+
+async function signOutCurrentUser(miniProgram) {
+  const loggedOut = await callCloudRaw(miniProgram, 'login', { action: 'logout' });
+  assert.strictEqual(loggedOut && loggedOut.code, 0, '测试用户登出失败');
+  await miniProgram.evaluate(() => new Promise((resolve) => {
+    const app = getApp();
+    if (!app || !app.bootstrap) {
+      resolve(null);
+      return;
+    }
+    Promise.resolve(app.bootstrap()).then(resolve).catch(resolve);
+  }));
+}
+
+async function heartLoginSheetData(miniProgram) {
+  return miniProgram.evaluate(() => {
+    const pages = getCurrentPages();
+    const page = pages[pages.length - 1];
+    const heart = (page && page.selectComponent && page.selectComponent('#view-heart')) || page;
+    const login = heart && heart.selectComponent && heart.selectComponent('#login');
+    return login ? login.data : null;
+  });
+}
+
+async function waitForHeartLoginSheet(miniProgram, open, label, timeout) {
+  const deadline = Date.now() + (timeout || 8000);
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await heartLoginSheetData(miniProgram);
+    if (last && last.open === open) return last;
+    await sleep(300);
+  }
+  throw new Error(`${label || '登录弹层'} 等待超时：${JSON.stringify(last)}`);
+}
+
+async function completeHeartLogin(miniProgram, nickName) {
+  const ok = await miniProgram.evaluate((name) => {
+    const pages = getCurrentPages();
+    const page = pages[pages.length - 1];
+    const heart = (page && page.selectComponent && page.selectComponent('#view-heart')) || page;
+    const login = heart && heart.selectComponent && heart.selectComponent('#login');
+    if (!login) return false;
+    login.setData({ nickName: name, avatarUrl: '' });
+    login.confirm();
+    return true;
+  }, nickName || 'E2E Login');
+  assert.strictEqual(ok, true, '找不到 Heart Lobby 登录弹层');
 }
 
 async function testEventCrud(miniProgram, envId) {
@@ -601,6 +661,68 @@ async function testHeartCandidateVisibility(miniProgram, envId) {
   assert.strictEqual(blocked && blocked.code, 403, '普通用户不应能读取不符合双向性别偏好的候选详情');
 }
 
+async function testHeartLoginGateActions(miniProgram, envId) {
+  await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
+  await signOutCurrentUser(miniProgram);
+
+  let page = await relaunch(miniProgram, '/pages/heart/heart');
+  let data = await waitForData(
+    page,
+    (d) => d.loading === false && d.needsProfile === false && d.current,
+    '未登录有资料用户心动 deck 加载',
+  );
+  assert.strictEqual(data.needsProfile, false, '未登录用户进入心动页不应直接显示创建资料提示');
+  const likeTargetId = data.current.id || data.current._id;
+  await tap(page, '[data-testid="heart-like-button"]');
+  await waitForHeartLoginSheet(miniProgram, true, '点击喜欢后登录弹层打开');
+  await completeHeartLogin(miniProgram, 'E2E Gate Login');
+  await waitForHeartLoginSheet(miniProgram, false, '点击喜欢后登录弹层关闭');
+  let snap = await waitForSnapshot(
+    miniProgram,
+    envId,
+    (s) => s.likes.some((l) => l.toProfileId === likeTargetId && l.action === 'like' && l.status === 'active'),
+    '登录后已有资料继续执行喜欢动作',
+  );
+  assert(snap.likes.some((l) => l.toProfileId === likeTargetId && l.action === 'like' && l.status === 'active'), '登录后已有资料时没有继续执行喜欢动作');
+
+  await resetData(miniProgram, envId, { userRole: 'user' });
+  await signOutCurrentUser(miniProgram);
+  page = await relaunch(miniProgram, '/pages/heart/heart');
+  data = await waitForData(
+    page,
+    (d) => d.loading === false && d.needsProfile === false && d.current,
+    '未登录无资料用户心动 deck 加载',
+  );
+  const blockedLikeTargetId = data.current.id || data.current._id;
+  await tap(page, '[data-testid="heart-like-button"]');
+  await waitForHeartLoginSheet(miniProgram, true, '无资料用户点击喜欢后登录弹层打开');
+  await completeHeartLogin(miniProgram, 'E2E Needs Profile');
+  await waitForData(page, (d) => d.loading === false && d.needsProfile === true, '登录后无资料提示创建资料');
+  snap = await snapshot(miniProgram, envId);
+  assert(
+    !snap.likes.some((l) => l.toProfileId === blockedLikeTargetId && l._openid === snap.openid && l.status === 'active'),
+    '登录后无资料时不应写入喜欢记录',
+  );
+
+  await resetData(miniProgram, envId, { userRole: 'user' });
+  await signOutCurrentUser(miniProgram);
+  page = await relaunch(miniProgram, '/pages/heart/heart');
+  await waitForData(page, (d) => d.loading === false && d.needsProfile === false && d.current, '我的心动门禁前 deck 加载');
+  const handle = await page.$('[data-testid="heart-mine-handle"]');
+  assert(handle, '心动 Lobby 缺少“我的心动”上滑手柄');
+  await handle.touchstart({ touches: [{ clientY: 760 }] });
+  await handle.touchmove({ touches: [{ clientY: 120 }] });
+  await handle.touchend({});
+  await waitForHeartLoginSheet(miniProgram, true, '上滑我的心动后登录弹层打开');
+  await completeHeartLogin(miniProgram, 'E2E Sheet Gate');
+  data = await waitForData(
+    page,
+    (d) => d.loading === false && d.needsProfile === true && d.sheetOpen === false,
+    '无资料登录后我的心动不打开并提示创建资料',
+  );
+  assert.strictEqual(data.sheetOpen, false, '无资料用户不应打开我的心动面板');
+}
+
 async function testHeartActions(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, incomingLike: true });
 
@@ -909,17 +1031,17 @@ async function testVisualSnapshots(miniProgram, envId, options) {
   }
 
   await resetData(miniProgram, envId, { userRole: 'user' });
-  process.stdout.write('\n  capture heart-profile-required... ');
-  const emptyHeart = await relaunch(miniProgram, '/pages/heart/heart');
+  process.stdout.write('\n  capture heart-public-deck-no-profile... ');
+  const publicHeart = await relaunch(miniProgram, '/pages/heart/heart');
   await waitForData(
-    emptyHeart,
-    (d) => d.loading === false && d.needsProfile === true,
-    '无心动资料空态视觉加载',
+    publicHeart,
+    (d) => d.loading === false && d.needsProfile === false && d.current,
+    '无心动资料公开 deck 视觉加载',
   );
   await sleep(500);
-  const emptyResult = await captureVisualSnapshot(miniProgram, 'heart-profile-required', visual);
-  results.push(emptyResult);
-  process.stdout.write(`${emptyResult.status}`);
+  const publicDeckResult = await captureVisualSnapshot(miniProgram, 'heart-public-deck-no-profile', visual);
+  results.push(publicDeckResult);
+  process.stdout.write(`${publicDeckResult.status}`);
 
   console.log(`\n  ${summarizeVisualResults(results, visual)}`);
 }

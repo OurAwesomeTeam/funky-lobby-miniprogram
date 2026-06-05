@@ -164,12 +164,12 @@ async function setVisibility(event, ctx) {
 }
 
 async function browse(event, ctx) {
-  const loggedOut = await requireOnboarded(ctx.OPENID);
-  if (loggedOut) return loggedOut;
   const limit = Math.min(event.limit || 20, 50);
   const me = await myProfile(ctx.OPENID);
-  if (!me) return fail(409, 'no_profile');
-  if (!Array.isArray(me.seekingGenders) || !me.seekingGenders.length) return ok([]);
+  if (!me) return ok(await browsePublicProfiles(limit, ctx.OPENID));
+  if (!Array.isArray(me.seekingGenders) || !me.seekingGenders.length) {
+    return ok(await browsePublicProfiles(limit, ctx.OPENID));
+  }
 
   const seen = await db.collection('likes')
     .where({ _openid: ctx.OPENID, status: 'active' }).limit(500).get();
@@ -195,6 +195,27 @@ async function browse(event, ctx) {
     });
   }
   return ok(candidates.map(publicProfile));
+}
+
+async function browsePublicProfiles(limit, openid) {
+  const where = {
+    visible: true,
+    status: 'published',
+  };
+  if (openid) where._openid = _.neq(openid);
+
+  const candidates = [];
+  let scanned = 0;
+  while (candidates.length < limit) {
+    const r = await col.where(where).skip(scanned).limit(50).get();
+    const docs = r.data || [];
+    if (!docs.length) break;
+    scanned += docs.length;
+    docs.forEach((doc) => {
+      if (candidates.length < limit) candidates.push(doc);
+    });
+  }
+  return candidates.map(publicProfile);
 }
 
 async function get(event, ctx) {

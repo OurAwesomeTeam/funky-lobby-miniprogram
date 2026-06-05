@@ -1,0 +1,392 @@
+const assert = require('assert');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '../..');
+const HEART_VIEW = path.join(ROOT, 'components/home-views/heart/heart.js');
+const DOMAIN_HEART = path.join(ROOT, 'cloudfunctions/api/domain-heart.js');
+
+let passed = 0;
+
+async function test(name, fn) {
+  await fn();
+  passed += 1;
+  console.log('  ✓ ' + name);
+}
+
+function flush() {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+function resetGlobals() {
+  delete global.Component;
+  delete global.wx;
+  delete global.getApp;
+}
+
+function stubModule(absPath, exportsValue) {
+  require.cache[absPath] = {
+    id: absPath,
+    filename: absPath,
+    loaded: true,
+    exports: exportsValue,
+  };
+}
+
+function clearModule(absPath) {
+  delete require.cache[absPath];
+}
+
+function loadHeartView(stubs) {
+  const apiPath = path.join(ROOT, 'utils/api.js');
+  const authPath = path.join(ROOT, 'utils/auth.js');
+  const overlayPath = path.join(ROOT, 'utils/overlay-router.js');
+  const profileEventsPath = path.join(ROOT, 'utils/heart-profile-events.js');
+  const matchEventsPath = path.join(ROOT, 'utils/heart-match-events.js');
+
+  [HEART_VIEW, apiPath, authPath, overlayPath, profileEventsPath, matchEventsPath].forEach(clearModule);
+  stubModule(apiPath, stubs.api);
+  stubModule(authPath, stubs.auth);
+  stubModule(overlayPath, stubs.overlayRouter || { open() {} });
+  stubModule(profileEventsPath, stubs.heartProfileEvents || { currentVersion: () => 1 });
+  stubModule(matchEventsPath, stubs.heartMatchEvents || { consumePendingMatch: () => null });
+
+  const toasts = stubs.toasts || [];
+  global.wx = {
+    nextTick(cb) { if (cb) cb(); },
+    showToast(opts) { toasts.push(opts); },
+    getWindowInfo() { return { windowHeight: 640, screenHeight: 640, safeArea: { bottom: 640 }, statusBarHeight: 0 }; },
+    getSystemInfoSync() { return { windowHeight: 640, screenHeight: 640, safeArea: { bottom: 640 }, statusBarHeight: 0 }; },
+    getMenuButtonBoundingClientRect() { return { bottom: 0 }; },
+  };
+  global.getApp = () => ({ globalData: {} });
+
+  let definition = null;
+  global.Component = (def) => { definition = def; };
+  require(HEART_VIEW);
+  assert(definition, 'heart view component should register');
+
+  const instance = {
+    data: JSON.parse(JSON.stringify(definition.data)),
+    deck: null,
+    idx: 0,
+    setData(patch, cb) {
+      Object.keys(patch || {}).forEach((key) => {
+        this.data[key] = patch[key];
+      });
+      if (cb) cb();
+    },
+    selectComponent(selector) {
+      if (selector === '#heartMine') return stubs.heartMine || null;
+      if (selector === '#login') return stubs.loginSheet || null;
+      return null;
+    },
+  };
+  Object.keys(definition.methods).forEach((key) => {
+    instance[key] = definition.methods[key].bind(instance);
+  });
+  return instance;
+}
+
+async function flushAll() {
+  await flush();
+  await flush();
+  await flush();
+  await flush();
+}
+
+function card(id) {
+  return {
+    id,
+    displayName: id,
+    gender: 'female',
+    seekingGenders: ['male'],
+    photo: '/x.jpg',
+  };
+}
+
+async function testAnonymousLoadShowsDeck() {
+  resetGlobals();
+  const calls = [];
+  const view = loadHeartView({
+    api: {
+      browseHeartProfiles(limit) {
+        calls.push(['browse', limit]);
+        return Promise.resolve([card('a'), card('b')]);
+      },
+    },
+    auth: {
+      isLoggedIn: () => false,
+      ensureLogin: () => Promise.resolve(false),
+    },
+  });
+
+  view.load();
+  await flushAll();
+  assert.deepStrictEqual(calls, [['browse', 30]]);
+  assert.strictEqual(view.data.needsProfile, false);
+  assert.strictEqual(view.data.empty, false);
+  assert.strictEqual(view.data.current.id, 'a');
+}
+
+async function testLikeContinuesAfterLoginWhenProfileExists() {
+  resetGlobals();
+  let loggedIn = false;
+  const liked = [];
+  const view = loadHeartView({
+    api: {
+      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+      likeProfile(id) {
+        liked.push(id);
+        return Promise.resolve({ matched: false });
+      },
+    },
+    auth: {
+      isLoggedIn: () => loggedIn,
+      ensureLogin: () => {
+        loggedIn = true;
+        return Promise.resolve(true);
+      },
+    },
+  });
+  view.deck = [card('like-target')];
+  view.idx = 0;
+  view.setData({ current: view.deck[0], matchCelebrating: false, matchActionPending: false });
+
+  view.onLike();
+  await flushAll();
+  assert.deepStrictEqual(liked, ['like-target']);
+  assert.strictEqual(view.data.matchActionPending, false);
+  assert.strictEqual(view.data.needsProfile, false);
+}
+
+async function testPassPromptsProfileAfterLoginWhenMissing() {
+  resetGlobals();
+  let loggedIn = false;
+  const passedIds = [];
+  const toasts = [];
+  const view = loadHeartView({
+    toasts,
+    api: {
+      myHeartProfile: () => Promise.resolve(null),
+      passProfile(id) {
+        passedIds.push(id);
+        return Promise.resolve({});
+      },
+    },
+    auth: {
+      isLoggedIn: () => loggedIn,
+      ensureLogin: () => {
+        loggedIn = true;
+        return Promise.resolve(true);
+      },
+    },
+  });
+  view.deck = [card('pass-target')];
+  view.idx = 0;
+  view.setData({ current: view.deck[0], matchCelebrating: false, matchActionPending: false });
+
+  view.onPass();
+  await flushAll();
+  assert.deepStrictEqual(passedIds, []);
+  assert.strictEqual(view.data.needsProfile, true);
+  assert.strictEqual(toasts[toasts.length - 1].title, '请先创建资料');
+}
+
+async function testPassContinuesAfterLoginWhenProfileExists() {
+  resetGlobals();
+  let loggedIn = false;
+  const passedIds = [];
+  const view = loadHeartView({
+    api: {
+      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+      passProfile(id) {
+        passedIds.push(id);
+        return Promise.resolve({});
+      },
+    },
+    auth: {
+      isLoggedIn: () => loggedIn,
+      ensureLogin: () => {
+        loggedIn = true;
+        return Promise.resolve(true);
+      },
+    },
+  });
+  view.deck = [card('pass-target'), card('next-target')];
+  view.idx = 0;
+  view.setData({ current: view.deck[0], next: view.deck[1], matchCelebrating: false, matchActionPending: false });
+
+  view.onPass();
+  await flushAll();
+  assert.deepStrictEqual(passedIds, ['pass-target']);
+  assert.strictEqual(view.data.current.id, 'next-target');
+  assert.strictEqual(view.data.needsProfile, false);
+}
+
+async function testMineSheetContinuesAfterLoginWhenProfileExists() {
+  resetGlobals();
+  let loggedIn = false;
+  let reloads = 0;
+  const view = loadHeartView({
+    heartMine: { reload() { reloads += 1; } },
+    api: {
+      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+    },
+    auth: {
+      isLoggedIn: () => loggedIn,
+      ensureLogin: () => {
+        loggedIn = true;
+        return Promise.resolve(true);
+      },
+    },
+  });
+
+  view.openSheet();
+  await flushAll();
+  assert.strictEqual(view.data.sheetOpen, true);
+  assert.strictEqual(view.data.sheetVisible, true);
+  assert.strictEqual(reloads, 1);
+}
+
+async function testMineSheetPromptsProfileAfterLoginWhenMissing() {
+  resetGlobals();
+  let loggedIn = false;
+  let reloads = 0;
+  const toasts = [];
+  const view = loadHeartView({
+    toasts,
+    heartMine: { reload() { reloads += 1; } },
+    api: {
+      myHeartProfile: () => Promise.resolve(null),
+    },
+    auth: {
+      isLoggedIn: () => loggedIn,
+      ensureLogin: () => {
+        loggedIn = true;
+        return Promise.resolve(true);
+      },
+    },
+  });
+
+  view.openSheet();
+  await flushAll();
+  assert.strictEqual(view.data.sheetOpen, false);
+  assert.strictEqual(reloads, 0);
+  assert.strictEqual(view.data.needsProfile, true);
+  assert.strictEqual(toasts[toasts.length - 1].title, '请先创建资料');
+}
+
+async function testCreateProfileButtonStillOpensEditorWhenMissing() {
+  resetGlobals();
+  let loggedIn = false;
+  const opened = [];
+  const view = loadHeartView({
+    api: {
+      myHeartProfile: () => Promise.resolve(null),
+    },
+    auth: {
+      isLoggedIn: () => loggedIn,
+      ensureLogin: () => {
+        loggedIn = true;
+        return Promise.resolve(true);
+      },
+    },
+    overlayRouter: {
+      open(url) { opened.push(url); },
+    },
+  });
+
+  view.goEdit();
+  await flushAll();
+  assert.deepStrictEqual(opened, ['/pages/heart-edit/heart-edit']);
+}
+
+function loadHeartDomain(db) {
+  const libDbPath = path.join(ROOT, 'cloudfunctions/api/lib-db.js');
+  const domainPath = DOMAIN_HEART;
+  const libHeartPath = path.join(ROOT, 'cloudfunctions/api/lib-heart.js');
+  const libAuthPath = path.join(ROOT, 'cloudfunctions/api/lib-auth.js');
+
+  [domainPath, libDbPath, libHeartPath, libAuthPath].forEach(clearModule);
+  stubModule(libDbPath, {
+    db,
+    _: {
+      neq: (value) => ({ $neq: value }),
+      in: (value) => ({ $in: value }),
+      nin: (value) => ({ $nin: value }),
+    },
+  });
+  stubModule(libAuthPath, {
+    getRole: async () => 'user',
+    requireAdmin: async () => null,
+    requireOnboarded: async () => ({ code: 401, msg: 'logged_out' }),
+  });
+  return require(domainPath);
+}
+
+async function testBrowseReturnsPublicDeckWithoutProfile() {
+  const captured = [];
+  let browseCalls = 0;
+  const publicDocs = [
+    { _id: 'public-a', _openid: 'other-a', visible: true, status: 'published', photos: ['/a.jpg'] },
+    { _id: 'public-b', _openid: 'other-b', visible: true, status: 'published', photos: ['/b.jpg'] },
+  ];
+  const db = {
+    serverDate: () => 'now',
+    collection(name) {
+      assert.strictEqual(name, 'heartProfiles');
+      return {
+        where(query) {
+          captured.push(query);
+          const isMineLookup = query && query._openid === 'anon-openid';
+          return {
+            limit() {
+              return {
+                get: async () => ({ data: isMineLookup ? [] : publicDocs }),
+              };
+            },
+            skip() {
+              return {
+                limit() {
+                  return {
+                    get: async () => {
+                      browseCalls += 1;
+                      return { data: browseCalls === 1 ? publicDocs : [] };
+                    },
+                  };
+                },
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+  const domain = loadHeartDomain(db);
+
+  const res = await domain.actions.browse({ limit: 2 }, { OPENID: 'anon-openid' });
+  assert.strictEqual(res.code, 0);
+  assert.deepStrictEqual(res.data.map((p) => p._id), ['public-a', 'public-b']);
+  assert.deepStrictEqual(captured[1], {
+    visible: true,
+    status: 'published',
+    _openid: { $neq: 'anon-openid' },
+  });
+}
+
+(async () => {
+  await test('未登录进入 Heart Lobby 也会加载划卡资料', testAnonymousLoadShowsDeck);
+  await test('未登录点喜欢，登录后已有资料会继续喜欢', testLikeContinuesAfterLoginWhenProfileExists);
+  await test('未登录点不喜欢，登录后无资料会提示创建资料', testPassPromptsProfileAfterLoginWhenMissing);
+  await test('未登录点不喜欢，登录后已有资料会继续不喜欢', testPassContinuesAfterLoginWhenProfileExists);
+  await test('未登录打开我的心动，登录后已有资料会继续打开', testMineSheetContinuesAfterLoginWhenProfileExists);
+  await test('未登录打开我的心动，登录后无资料会提示创建资料', testMineSheetPromptsProfileAfterLoginWhenMissing);
+  await test('创建资料按钮在登录后无资料时仍进入编辑资料', testCreateProfileButtonStillOpensEditorWhenMissing);
+  await test('heartProfile.browse 对无资料用户返回公开划卡资料', testBrowseReturnsPublicDeckWithoutProfile);
+  resetGlobals();
+  console.log('\nheartLobbyAuth: ' + passed + ' passed');
+})().catch((err) => {
+  resetGlobals();
+  console.error(err);
+  process.exit(1);
+});

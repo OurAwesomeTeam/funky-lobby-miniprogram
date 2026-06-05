@@ -205,11 +205,6 @@ Component({
 
     load(options) {
       const refresh = !!(options && options.refresh);
-      if (!auth.isLoggedIn()) {
-        this.showProfileRequired();
-        this._profileVersionSeen = heartProfileEvents.currentVersion();
-        return;
-      }
       if (!this.deck || refresh) {
         if (refresh) {
           this.deck = [];
@@ -259,7 +254,14 @@ Component({
       const cur = this.data.current;
       if (!cur) return;
       if (this.data.matchCelebrating || this.data.matchActionPending) return;
-      if (!auth.isLoggedIn()) { auth.ensureLogin(this); return; }
+      if (!auth.isLoggedIn()) {
+        this.runProfileActionAfterLogin(() => this.passCurrent(cur));
+        return;
+      }
+      this.runProfileAction(() => this.passCurrent(cur));
+    },
+
+    passCurrent(cur) {
       const id = cur.id;
       this.advance();
       api.passProfile(id).catch(() => {});
@@ -269,7 +271,14 @@ Component({
       const cur = this.data.current;
       if (!cur) return;
       if (this.data.matchCelebrating || this.data.matchActionPending) return;
-      if (!auth.isLoggedIn()) { auth.ensureLogin(this); return; }
+      if (!auth.isLoggedIn()) {
+        this.runProfileActionAfterLogin(() => this.likeCurrent(cur));
+        return;
+      }
+      this.runProfileAction(() => this.likeCurrent(cur));
+    },
+
+    likeCurrent(cur) {
       const id = cur.id;
       this.setData({ matchActionPending: true });
       api.likeProfile(id).then((r) => {
@@ -281,6 +290,28 @@ Component({
       }).catch((e) => {
         this.setData({ matchActionPending: false });
         if (e && e.msg === 'no_profile') this.showProfileRequired();
+      });
+    },
+
+    runProfileActionAfterLogin(action) {
+      auth.ensureLogin(this).then((ok) => {
+        if (ok) this.runProfileAction(action);
+      });
+    },
+
+    runProfileAction(action) {
+      if (this._profileActionPending) return;
+      this._profileActionPending = true;
+      api.myHeartProfile().then((profile) => {
+        this._profileActionPending = false;
+        if (!profile) {
+          this.showCreateProfileRequired();
+          return;
+        }
+        action();
+      }).catch(() => {
+        this._profileActionPending = false;
+        wx.showToast({ title: '资料检查失败，请重试', icon: 'none' });
       });
     },
 
@@ -298,6 +329,11 @@ Component({
         empty: true,
         needsProfile: true,
       });
+    },
+
+    showCreateProfileRequired() {
+      wx.showToast({ title: '请先创建资料', icon: 'none' });
+      this.showProfileRequired();
     },
 
     // ---- 我的心动 panel: swipe up on the handle to open it full screen ----
@@ -359,11 +395,13 @@ Component({
 
     openSheet() {
       if (!auth.isLoggedIn()) {
-        auth.ensureLogin(this).then((ok) => {
-          if (ok) this.openSheet();
-        });
+        this.runProfileActionAfterLogin(() => this.openMineSheet());
         return;
       }
+      this.runProfileAction(() => this.openMineSheet());
+    },
+
+    openMineSheet() {
       this.syncSheetMetrics();
       this.setData({ sheetDragging: false, sheetVisible: true, sheetY: 0, sheetOpen: true });
       this.reloadMine();
@@ -393,11 +431,26 @@ Component({
     goEdit() {
       if (!auth.isLoggedIn()) {
         auth.ensureLogin(this).then((ok) => {
-          if (ok) overlayRouter.open('/pages/heart-edit/heart-edit');
+          if (ok) this.openCreateProfileAfterLogin();
         });
         return;
       }
       overlayRouter.open('/pages/heart-edit/heart-edit');
+    },
+
+    openCreateProfileAfterLogin() {
+      api.myHeartProfile().then((profile) => {
+        if (!profile) {
+          overlayRouter.open('/pages/heart-edit/heart-edit');
+          return;
+        }
+        wx.showToast({ title: '登录成功', icon: 'success' });
+        this._loggedInSeen = auth.isLoggedIn();
+        this.load({ refresh: true });
+      }).catch(() => {
+        wx.showToast({ title: '资料检查失败，请重试', icon: 'none' });
+        this.load({ refresh: true });
+      });
     },
   },
 });
