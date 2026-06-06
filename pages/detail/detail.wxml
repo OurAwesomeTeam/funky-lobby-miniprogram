@@ -14,7 +14,7 @@
   <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <!-- Cover -->
     <view class="fl-detail-cover">
-      <image class="fl-detail-cover__img" src="{{ev.cover}}" mode="aspectFill" lazy-load="true"></image>
+      <image class="fl-detail-cover__img" src="{{ev.cover}}" mode="aspectFill"></image>
       <view class="fl-detail-cover__chip">
         <view class="fl-room-tag"><small>{{ev.weekday}}</small>{{dateChip}}</view>
       </view>

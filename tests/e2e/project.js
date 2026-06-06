@@ -6,6 +6,7 @@ const { E2E_CLOUD_ENV, PROD_ENV } = require('./fixtures');
 const ROOT = path.resolve(__dirname, '../..');
 const TMP_ROOT = path.join(ROOT, '.e2e-tmp');
 const TMP_PROJECT = path.join(TMP_ROOT, 'project');
+const E2E_LIB_VERSION = process.env.E2E_LIB_VERSION || '3.15.2';
 
 const EXCLUDED = new Set([
   '.git',
@@ -31,6 +32,7 @@ function copyProject() {
   fs.rmSync(TMP_PROJECT, { recursive: true, force: true });
   fs.mkdirSync(TMP_PROJECT, { recursive: true });
   copyDir(ROOT, TMP_PROJECT);
+  pinDevtoolsLibVersion(TMP_PROJECT);
   fs.writeFileSync(
     path.join(TMP_PROJECT, 'config.js'),
     [
@@ -42,6 +44,23 @@ function copyProject() {
     ].join(os.EOL),
   );
   return TMP_PROJECT;
+}
+
+function pinDevtoolsLibVersion(projectPath) {
+  const configPath = path.join(projectPath, 'project.config.json');
+  const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  config.libVersion = E2E_LIB_VERSION;
+  if (config.packOptions && Array.isArray(config.packOptions.ignore)) {
+    config.packOptions.ignore = config.packOptions.ignore.filter((item) => {
+      const value = item && item.value;
+      return !(item && item.type === 'file' && /^images\/e2e_/.test(String(value || '')));
+    });
+  }
+  fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + os.EOL);
+  fs.writeFileSync(
+    path.join(projectPath, 'project.private.config.json'),
+    JSON.stringify({ libVersion: E2E_LIB_VERSION }, null, 2) + os.EOL,
+  );
 }
 
 function copyDir(src, dest) {

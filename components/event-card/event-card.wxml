@@ -1,6 +1,6 @@
 <view class="fl-event-card" data-testid="event-card" data-event-id="{{event.id}}" bindtap="onOpen">
   <view class="fl-event-cover">
-    <image class="fl-event-cover__img" src="{{event.cover}}" mode="aspectFill" lazy-load="true"></image>
+    <image class="fl-event-cover__img" src="{{event.cover}}" mode="aspectFill"></image>
     <view class="fl-event-cover__grad"></view>
 
     <view class="fl-cover-bar">

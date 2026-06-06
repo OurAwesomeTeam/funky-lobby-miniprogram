@@ -193,6 +193,19 @@ function missingRequired(form) {
   return missing;
 }
 
+function completionPatch(form) {
+  const missing = missingRequired(form || {});
+  const total = 11;
+  return {
+    missingRequired: missing,
+    completionReady: missing.length === 0,
+    completionText: missing.length
+      ? '必填还差 ' + missing.length + ' 项：' + missing.slice(0, 2).join('、')
+      : '必填已完成，可以发布',
+    completionRatio: Math.max(0, Math.round(((total - missing.length) / total) * 100)),
+  };
+}
+
 module.exports = {
   data: {
     isNew: true,
@@ -291,16 +304,7 @@ module.exports = {
 
   updateCompletion() {
     if (!this.data.form) return;
-    const missing = missingRequired(this.data.form);
-    const total = 11;
-    this.setData({
-      missingRequired: missing,
-      completionReady: missing.length === 0,
-      completionText: missing.length
-        ? '必填还差 ' + missing.length + ' 项：' + missing.slice(0, 2).join('、')
-        : '必填已完成，可以发布',
-      completionRatio: Math.max(0, Math.round(((total - missing.length) / total) * 100)),
-    });
+    this.setData(completionPatch(this.data.form));
   },
 
   patchForm(patch) {
@@ -415,6 +419,7 @@ module.exports = {
     if (this.data.saving) return;
     const f = normalizeForm(this.data.form || {});
     const missing = missingRequired(f);
+    this.setData(Object.assign({ form: f }, completionPatch(f)));
     if (missing.length) {
       wx.showToast({ title: '请补充：' + missing[0], icon: 'none' });
       return;
@@ -426,7 +431,7 @@ module.exports = {
         heartProfileEvents.markChanged();
         wx.hideLoading();
         this.setData({ saving: false });
-        overlayRouter.back({ fallbackUrl: '/pages/my-heart/my-heart' });
+        overlayRouter.replaceAll('/pages/my-heart/my-heart');
       })
       .catch((e) => {
         wx.hideLoading();

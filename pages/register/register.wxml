@@ -19,7 +19,7 @@
     <!-- ticket -->
     <view class="fl-checkin-card">
       <view class="fl-checkin-card__row">
-        <view class="fl-checkin-card__cover"><image src="{{ev.cover}}" mode="aspectFill" lazy-load="true"></image></view>
+        <view class="fl-checkin-card__cover"><image src="{{ev.cover}}" mode="aspectFill"></image></view>
         <view style="flex:1;min-width:0;">
           <view class="fl-reg-date">{{ev.shortDate}} · {{ev.weekday}}</view>
           <view class="fl-reg-title">{{ev.title}}</view>

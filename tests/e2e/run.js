@@ -68,6 +68,7 @@ async function main() {
   const envId = assertEnv();
   const projectPath = copyProject();
   const miniProgram = await launch(projectPath);
+  attachDebugLogs(miniProgram);
   try {
     console.log(`E2E cases: ${selected.map((c) => c.name).join(' / ')}`);
     for (const testCase of selected) {
@@ -79,6 +80,16 @@ async function main() {
   } finally {
     await miniProgram.close();
   }
+}
+
+function attachDebugLogs(miniProgram) {
+  if (!process.env.E2E_DEBUG_LOGS || !miniProgram || !miniProgram.on) return;
+  miniProgram.on('console', (msg) => {
+    console.log('[mp:console]', JSON.stringify(msg));
+  });
+  miniProgram.on('exception', (err) => {
+    console.log('[mp:exception]', JSON.stringify(err));
+  });
 }
 
 function parseArgs(args) {
@@ -632,9 +643,12 @@ async function readHeartDeckIds(miniProgram) {
     const pages = getCurrentPages();
     const page = pages[pages.length - 1];
     const heart = (page && page.selectComponent && page.selectComponent('#view-heart')) || page;
+    const sessionState = heart && heart._session && heart._session.getDebugState
+      ? heart._session.getDebugState()
+      : {};
     return {
       currentId: heart && heart.data && heart.data.current && (heart.data.current.id || heart.data.current._id),
-      deckIds: ((heart && heart.deck) || []).map((p) => p.id || p._id),
+      deckIds: ((sessionState && sessionState.deck) || []).map((p) => p.id || p._id),
     };
   });
 }
@@ -655,12 +669,15 @@ async function readHeartWatchState(miniProgram) {
     const pages = getCurrentPages();
     const page = pages[pages.length - 1];
     const heart = (page && page.selectComponent && page.selectComponent('#view-heart')) || page;
+    const sessionState = heart && heart._session && heart._session.getDebugState
+      ? heart._session.getDebugState()
+      : {};
     return {
-      hasWatcher: !!(heart && heart._heartProfileWatcher),
-      ready: !!(heart && heart._heartProfileWatchReady),
-      active: !!(heart && heart._active),
-      changeCount: (heart && heart._heartProfileWatchChangeCount) || 0,
-      refreshCount: (heart && heart._heartProfileWatchRefreshCount) || 0,
+      hasWatcher: !!sessionState.heartProfileWatcher,
+      ready: !!sessionState.heartProfileWatchReady,
+      active: !!sessionState.active,
+      changeCount: sessionState.heartProfileWatchChangeCount || 0,
+      refreshCount: sessionState.heartProfileWatchRefreshCount || 0,
       loading: !!(heart && heart.data && heart.data.loading),
       empty: !!(heart && heart.data && heart.data.empty),
       currentId: heart && heart.data && heart.data.current && (heart.data.current.id || heart.data.current._id),

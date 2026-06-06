@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test:unit": "node tests/unit/myEvents.test.js && node tests/unit/realtime.test.js && node tests/unit/heartLobbyAuth.test.js",
+    "test:unit": "node tests/unit/myEvents.test.js && node tests/unit/realtime.test.js && node tests/unit/heartLobbySession.test.js && node tests/unit/heartLobbyAuth.test.js",
     "test:e2e": "node tests/e2e/run.js",
     "test:e2e:events": "node tests/e2e/run.js --suite=events",
     "test:e2e:heart": "node tests/e2e/run.js --suite=heart",

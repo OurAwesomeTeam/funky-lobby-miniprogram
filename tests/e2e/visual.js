@@ -1,4 +1,5 @@
 const assert = require('assert');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const Jimp = require('jimp');
@@ -11,12 +12,15 @@ const DIFF_DIR = path.join(RESULT_DIR, 'diff');
 
 const DEFAULT_PIXEL_THRESHOLD = 0.12;
 const DEFAULT_MAX_DIFF_PERCENT = 0.01;
+const DEVTOOLS_BUNDLE_ID = process.env.WECHAT_DEVTOOLS_BUNDLE_ID || 'com.tencent.webplusdevtools';
+const DEFAULT_SCREENSHOT_TIMEOUT_MS = 15000;
 
 function prepareVisualRun(options) {
   const updateBaseline = !!(options && options.updateBaseline);
   const requireBaseline = process.env.E2E_VISUAL_REQUIRE_BASELINE === '1';
   const pixelThreshold = numberFromEnv('E2E_VISUAL_PIXEL_THRESHOLD', DEFAULT_PIXEL_THRESHOLD);
   const maxDiffPercent = numberFromEnv('E2E_VISUAL_MAX_DIFF_PERCENT', DEFAULT_MAX_DIFF_PERCENT);
+  const screenshotTimeoutMsValue = screenshotTimeoutMs();
 
   fs.rmSync(CURRENT_DIR, { recursive: true, force: true });
   fs.rmSync(DIFF_DIR, { recursive: true, force: true });
@@ -29,6 +33,7 @@ function prepareVisualRun(options) {
     requireBaseline,
     pixelThreshold,
     maxDiffPercent,
+    screenshotTimeoutMs: screenshotTimeoutMsValue,
     baselineDir: BASELINE_DIR,
     currentDir: CURRENT_DIR,
     diffDir: DIFF_DIR,
@@ -41,7 +46,16 @@ async function captureVisualSnapshot(miniProgram, name, context) {
   const baselinePath = path.join(context.baselineDir, fileName);
   const diffPath = path.join(context.diffDir, fileName);
 
-  await miniProgram.screenshot({ path: currentPath });
+  const frontmostAppId = focusDevtoolsForScreenshot();
+  try {
+    await withTimeout(
+      miniProgram.screenshot({ path: currentPath }),
+      context.screenshotTimeoutMs,
+      `视觉快照 ${name} 截图超时`,
+    );
+  } finally {
+    restoreFrontmostApp(frontmostAppId);
+  }
   const current = await Jimp.read(currentPath);
   assertUsefulImage(current, name);
 
@@ -101,6 +115,53 @@ function numberFromEnv(name, fallback) {
   if (raw === undefined || raw === '') return fallback;
   const n = Number(raw);
   return Number.isFinite(n) ? n : fallback;
+}
+
+function screenshotTimeoutMs() {
+  return numberFromEnv('E2E_VISUAL_SCREENSHOT_TIMEOUT_MS', DEFAULT_SCREENSHOT_TIMEOUT_MS);
+}
+
+function shouldFocusDevtools() {
+  return process.platform === 'darwin' && process.env.E2E_VISUAL_FOCUS_DEVTOOLS !== '0';
+}
+
+function runAppleScript(script) {
+  return execFileSync('osascript', ['-e', script], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  }).trim();
+}
+
+function focusDevtoolsForScreenshot() {
+  if (!shouldFocusDevtools()) return '';
+  try {
+    const frontmostAppId = runAppleScript(
+      'tell application "System Events" to get bundle identifier of first application process whose frontmost is true',
+    );
+    runAppleScript(`tell application id "${DEVTOOLS_BUNDLE_ID}" to activate`);
+    return frontmostAppId;
+  } catch (e) {
+    return '';
+  }
+}
+
+function restoreFrontmostApp(frontmostAppId) {
+  if (!shouldFocusDevtools() || !frontmostAppId || frontmostAppId === DEVTOOLS_BUNDLE_ID) return;
+  try {
+    runAppleScript(`tell application id "${frontmostAppId}" to activate`);
+  } catch (e) {}
+}
+
+function withTimeout(promise, timeoutMs, label) {
+  let timer = null;
+  return Promise.race([
+    promise,
+    new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error(`${label}：${timeoutMs}ms`)), timeoutMs);
+    }),
+  ]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
 }
 
 function slug(name) {

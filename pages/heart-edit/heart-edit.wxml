@@ -323,7 +323,7 @@
   </scroll-view>
 
   <view class="fl-cta-bar">
-    <view class="fl-cta {{completionReady ? '' : 'fl-cta--outline'}}" data-testid="heart-profile-save" bindtap="save">{{saving ? '保存中' : (isNew ? '创建并发布' : '保存资料')}}</view>
+    <button class="fl-cta {{completionReady ? '' : 'fl-cta--outline'}}" data-testid="heart-profile-save" bindtap="save" hover-class="none">{{saving ? '保存中' : (isNew ? '创建并发布' : '保存资料')}}</button>
   </view>
 
   <fl-tabbar active="heart"></fl-tabbar>
