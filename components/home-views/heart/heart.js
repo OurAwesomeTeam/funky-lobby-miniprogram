@@ -128,7 +128,6 @@ Component({
         },
         resetCardDrag: () => this.resetCardDrag(),
         openMineSheet: () => this.openMineSheet(),
-        reloadMine: () => this.reloadMine(),
         openEditor: () => overlayRouter.open('/pages/heart-edit/heart-edit'),
         showToast: (opts) => wx.showToast(opts),
       });
@@ -139,6 +138,7 @@ Component({
     // time unless the user's heart profile has changed since the last deck load.
     activate() {
       const session = this.ensureSession();
+      // Home view components stay mounted while hidden; clear transient sheet state on re-entry.
       this.resetSheetState();
       this.syncSheetMetrics();
       this.syncCardMetrics();

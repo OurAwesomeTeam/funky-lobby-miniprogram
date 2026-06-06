@@ -1,4 +1,4 @@
-// like domain — 谁喜欢谁 / 互相心动. Records likes/passes. A mutual match is
+// like domain — 谁喜欢谁 / 互相心动. Records active likes. A mutual match is
 // derived from active likes in both directions (no separate matches collection).
 const { db } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
@@ -91,38 +91,35 @@ async function profileById(id) {
   return r && r.data ? r.data : null;
 }
 
-function likeOrPass(actionName) {
-  return async function handle(event, ctx) {
-    const loggedOut = await requireOnboarded(ctx.OPENID);
-    if (loggedOut) return loggedOut;
-    const toProfileId = event.toProfileId;
-    if (!toProfileId) return fail(400, 'missing_toProfileId');
-    const me = await myProfile(ctx.OPENID);
-    if (!me) return fail(409, 'no_profile');
-    const toDoc = await db.collection('heartProfiles').doc(toProfileId).get().catch(() => null);
-    if (!toDoc || !toDoc.data) return fail(404, 'target_not_found');
-    const to = toDoc.data;
-    if (!canActOnProfile(me, to, { requireVisible: true })) return fail(403, 'forbidden');
+async function like(event, ctx) {
+  const loggedOut = await requireOnboarded(ctx.OPENID);
+  if (loggedOut) return loggedOut;
+  const toProfileId = event.toProfileId;
+  if (!toProfileId) return fail(400, 'missing_toProfileId');
+  const me = await myProfile(ctx.OPENID);
+  if (!me) return fail(409, 'no_profile');
+  const toDoc = await db.collection('heartProfiles').doc(toProfileId).get().catch(() => null);
+  if (!toDoc || !toDoc.data) return fail(404, 'target_not_found');
+  const to = toDoc.data;
+  if (!canActOnProfile(me, to, { requireVisible: true })) return fail(403, 'forbidden');
 
-    const existing = await likes.where({ _openid: ctx.OPENID, toProfileId }).limit(1).get();
-    if (existing.data.length) {
-      await likes.doc(existing.data[0]._id).update({ data: {
-        fromProfileId: me._id, toOpenid: to._openid, action: actionName, status: 'active', updatedAt: db.serverDate(),
-      } });
-    } else {
-      await likes.add({ data: {
-        _openid: ctx.OPENID, fromProfileId: me._id, toProfileId, toOpenid: to._openid,
-        action: actionName, status: 'active', createdAt: db.serverDate(),
-      } });
-    }
-    if (actionName === 'pass') return ok({ matched: false });
+  const existing = await likes.where({ _openid: ctx.OPENID, toProfileId }).limit(1).get();
+  if (existing.data.length) {
+    await likes.doc(existing.data[0]._id).update({ data: {
+      fromProfileId: me._id, toOpenid: to._openid, action: 'like', status: 'active', updatedAt: db.serverDate(),
+    } });
+  } else {
+    await likes.add({ data: {
+      _openid: ctx.OPENID, fromProfileId: me._id, toProfileId, toOpenid: to._openid,
+      action: 'like', status: 'active', createdAt: db.serverDate(),
+    } });
+  }
 
-    const recip = await likes.where({
-      _openid: to._openid, toProfileId: me._id, action: 'like', status: 'active',
-    }).limit(1).get();
-    if (!recip.data.length) return ok({ matched: false });
-    return ok({ matched: true, profile: snap(to) });
-  };
+  const recip = await likes.where({
+    _openid: to._openid, toProfileId: me._id, action: 'like', status: 'active',
+  }).limit(1).get();
+  if (!recip.data.length) return ok({ matched: false });
+  return ok({ matched: true, profile: snap(to) });
 }
 
 async function cancel(event, ctx) {
@@ -210,8 +207,7 @@ async function adminSeedLike(event, ctx) {
 
 module.exports = {
   actions: {
-    like: likeOrPass('like'),
-    pass: likeOrPass('pass'),
+    like,
     cancel,
     receivedCount,
     myMatches,

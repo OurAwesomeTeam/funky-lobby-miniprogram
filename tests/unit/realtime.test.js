@@ -211,18 +211,55 @@ async function testPollingFallbackAfterWatchError() {
   handlers.onChange({ data: docs });
   assert.strictEqual(readyCount, 1);
   handlers.onError(new Error('watch failed'));
-  await wait(80);
+  await wait(20);
 
   assert.strictEqual(errorCount, 0);
   assert.strictEqual(closeCount, 1);
   assert(changeCount >= 2, 'watch error should switch to polling changes');
-  assert(refreshCount >= 1, 'watch error should switch to polling refreshes');
+  assert.strictEqual(refreshCount, 0, 'first polling snapshot after watch error should not refresh unchanged data');
   assert.strictEqual(watcher.isReady(), true);
 
   docs = [{ _id: 'a', updatedAt: 2 }];
   await wait(80);
   assert(changeCount >= 3, 'polling fallback should keep detecting changes');
+  assert(refreshCount >= 1, 'polling fallback should refresh after changed query results');
 
+  watcher.close();
+}
+
+async function testPollingFallbackBacksOffWhenUnchanged() {
+  let getCount = 0;
+  const realtime = loadRealtime({
+    available: () => true,
+    db: () => ({
+      collection() {
+        return {
+          where() {
+            return {
+              get() {
+                getCount += 1;
+                return Promise.resolve({ data: [{ _id: 'a', updatedAt: 1 }] });
+              },
+            };
+          },
+        };
+      },
+    }),
+  });
+
+  const watcher = realtime.startCollectionWatch({
+    collection: 'heartProfiles',
+    where: { visible: true },
+    debounceMs: 5,
+    pollMs: 5,
+    maxPollMs: 40,
+    pollBackoffFactor: 2,
+    onRefresh: () => {},
+  });
+
+  await wait(90);
+  assert(getCount >= 3, 'polling watcher should keep polling unchanged data');
+  assert(getCount <= 7, 'polling watcher should back off instead of polling at a fixed interval');
   watcher.close();
 }
 
@@ -231,6 +268,7 @@ async function testPollingFallbackAfterWatchError() {
   await test('collection watch becomes ready even when init snapshot is missing', testReadyWithoutInitSnapshot);
   await test('collection watch falls back to polling when watch is unavailable', testPollingFallbackWhenWatchMissing);
   await test('collection watch falls back to polling after watch errors', testPollingFallbackAfterWatchError);
+  await test('collection watch polling backs off when unchanged', testPollingFallbackBacksOffWhenUnchanged);
 })().catch((e) => {
   console.error(e);
   process.exit(1);

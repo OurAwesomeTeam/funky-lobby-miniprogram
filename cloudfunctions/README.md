@@ -97,7 +97,7 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 | ↳ `domain: event` | 活动 CRUD、收藏、门店 settings、后台 dashboard | 读公开 / 写管理员 |
 | ↳ `domain: registration` | 报名、取消、我的活动、名单 | 登录 / 管理员 |
 | ↳ `domain: heart` | 心动资料 CRUD、按双向性别偏好浏览、管理员复核 | `onboarded=true` / 管理员 |
-| ↳ `domain: like` | 喜欢、不喜欢、互相心动统计；写入前校验双向性别偏好 | `onboarded=true` / 管理员 |
+| ↳ `domain: like` | 喜欢与互相心动统计；写入前校验双向性别偏好 | `onboarded=true` / 管理员 |
 | `seed` | 提升调用者为管理员 + 写入示例心动资料与 settings（幂等，可重复跑；不再生成活动） | 一次性 |
 | `migrateImages` | 把 seed 图片路径迁到云存储 fileID | 管理员 |
 
@@ -116,7 +116,7 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 
 | 集合 | 索引字段（顺序） | 支撑查询 |
 |---|---|---|
-| `likes` | `_openid` ↑, `toProfileId` ↑ | browse 排除已看过、like/pass 去重、cancel |
+| `likes` | `_openid` ↑, `toProfileId` ↑ | like 去重、cancel |
 | `likes` | `toOpenid` ↑, `action` ↑, `status` ↑ | receivedCount / myMatches（收到的） |
 | `likes` | `_openid` ↑, `action` ↑, `status` ↑ | myMatches（发出的） |
 | `registrations` | `_openid` ↑, `eventId` ↑ | 报名去重 / isRegistered / cancel / listMine |

@@ -17,7 +17,7 @@ const EVENT_ID = 'e2e-main-event';
 const PAST_REGISTERED_ONLY = 'e2e-past-registered';
 const PAST_FAVORITE_ONLY = 'e2e-past-favorite';
 const PAST_BOTH = 'e2e-past-both';
-const PASS_TARGET = 'e2e-heart-pass';
+const SKIP_TARGET = 'e2e-heart-skip';
 const LIKE_TARGET = 'e2e-heart-like';
 const MUTUAL_TARGET = 'e2e-heart-mutual';
 const GENDER_MISMATCH_TARGET = 'e2e-heart-gender-mismatch';
@@ -29,7 +29,7 @@ const MUTUAL_OPENID = 'e2e-openid-mutual';
 const E2E_IMAGES = {
   eventCover: '/images/e2e_event_open_night.jpg',
   heartCurrent: '/images/e2e_heart_daisy.jpg',
-  heartPass: '/images/e2e_heart_pass.jpg',
+  heartSkip: '/images/e2e_heart_pass.jpg',
   heartLike: '/images/e2e_heart_like.jpg',
   heartMutual: '/images/e2e_heart_mutual.jpg',
   heartGenderMismatch: '/images/e2e_heart_gender_mismatch.jpg',
@@ -201,11 +201,11 @@ function heartProfile(id, openid, name, extra) {
     partnerQualities: ['专一', '三观契合', '情绪稳定'],
     interestTags: ['咖啡探店', '精酿品酒', '看电影', '话剧 live', '看书', '徒步露营', '主机游戏', '酒馆小聚'],
     tagline: '这是一张自动化测试候选卡。补充了更多真实字段，用来覆盖资料信息很多时的展示和滚动。',
-    bio: '用于验证喜欢、不喜欢和互相心动结果。也用于覆盖候选人资料字段较多时页面是否还能正常展示。平时做产品策略，工作日晚上常来 Funky Lobby，周末会看展、打球或约朋友试新餐厅。希望测试资料足够长，能覆盖真实用户填写很多信息的布局情况。',
+    bio: '用于验证喜欢、跳过和互相心动结果。也用于覆盖候选人资料字段较多时页面是否还能正常展示。平时做产品策略，工作日晚上常来 Funky Lobby，周末会看展、打球或约朋友试新餐厅。希望测试资料足够长，能覆盖真实用户填写很多信息的布局情况。',
     openers: ['如果只推荐一杯 Funky Lobby 的酒，你会选哪一杯？', '最近有什么展览、电影或 livehouse 值得去？', '你更喜欢临时起意的周末，还是提前计划好的约会？'],
     favoriteSinger: 'The Weeknd / 陈奕迅 / 宇多田光',
     photos: [
-      E2E_IMAGES.heartPass,
+      E2E_IMAGES.heartSkip,
       E2E_IMAGES.heartLike,
       E2E_IMAGES.eventCover,
       E2E_IMAGES.heartMutual,
@@ -264,7 +264,7 @@ function currentProfile(openid) {
       E2E_IMAGES.heartMutual,
       E2E_IMAGES.eventCover,
       E2E_IMAGES.heartLike,
-      E2E_IMAGES.heartPass,
+      E2E_IMAGES.heartSkip,
     ],
     photoTint: 'none',
     roomNo: 'E2E',
@@ -317,9 +317,9 @@ async function reset(event) {
   }
 
   const profiles = [
-    heartProfile(PASS_TARGET, 'e2e-openid-pass', 'E2E Pass Target', {
+    heartProfile(SKIP_TARGET, 'e2e-openid-skip', 'E2E Skip Target', {
       photos: [
-        E2E_IMAGES.heartPass,
+        E2E_IMAGES.heartSkip,
         E2E_IMAGES.heartLike,
         E2E_IMAGES.eventCover,
         E2E_IMAGES.heartMutual,
@@ -329,7 +329,7 @@ async function reset(event) {
     heartProfile(LIKE_TARGET, 'e2e-openid-like', 'E2E Like Target', {
       photos: [
         E2E_IMAGES.heartLike,
-        E2E_IMAGES.heartPass,
+        E2E_IMAGES.heartSkip,
         E2E_IMAGES.eventCover,
         E2E_IMAGES.heartMutual,
         E2E_IMAGES.heartCurrent,
@@ -338,7 +338,7 @@ async function reset(event) {
     heartProfile(MUTUAL_TARGET, MUTUAL_OPENID, 'E2E Mutual Target', {
       photos: [
         E2E_IMAGES.heartMutual,
-        E2E_IMAGES.heartPass,
+        E2E_IMAGES.heartSkip,
         E2E_IMAGES.eventCover,
         E2E_IMAGES.heartLike,
         E2E_IMAGES.heartCurrent,
@@ -349,7 +349,7 @@ async function reset(event) {
       seekingGenders: ['female'],
       photos: [
         E2E_IMAGES.heartGenderMismatch,
-        E2E_IMAGES.heartPass,
+        E2E_IMAGES.heartSkip,
         E2E_IMAGES.eventCover,
         E2E_IMAGES.heartLike,
         E2E_IMAGES.heartMutual,
@@ -360,7 +360,7 @@ async function reset(event) {
       seekingGenders: ['male'],
       photos: [
         E2E_IMAGES.heartSeekingMismatch,
-        E2E_IMAGES.heartPass,
+        E2E_IMAGES.heartSkip,
         E2E_IMAGES.eventCover,
         E2E_IMAGES.heartLike,
         E2E_IMAGES.heartMutual,
@@ -370,7 +370,7 @@ async function reset(event) {
       visible: false,
       photos: [
         E2E_IMAGES.heartHidden,
-        E2E_IMAGES.heartPass,
+        E2E_IMAGES.heartSkip,
         E2E_IMAGES.eventCover,
         E2E_IMAGES.heartLike,
         E2E_IMAGES.heartMutual,
@@ -380,7 +380,7 @@ async function reset(event) {
       status: 'draft',
       photos: [
         E2E_IMAGES.heartDraft,
-        E2E_IMAGES.heartPass,
+        E2E_IMAGES.heartSkip,
         E2E_IMAGES.eventCover,
         E2E_IMAGES.heartLike,
         E2E_IMAGES.heartMutual,
@@ -454,33 +454,18 @@ async function clearMyLike(event) {
 }
 
 async function markMyProfilesSeen(event) {
-  const { OPENID } = cloud.getWXContext();
   const ids = Array.isArray(event.profileIds) ? event.profileIds.filter(Boolean) : [];
   if (!ids.length) return fail(400, 'missing_profileIds');
-  let upserted = 0;
-  for (const toProfileId of ids) {
-    const target = await db.collection('heartProfiles').doc(toProfileId).get().catch(() => null);
+  let hidden = 0;
+  for (const profileId of ids) {
+    const target = await db.collection('heartProfiles').doc(profileId).get().catch(() => null);
     if (!target || !target.data) continue;
-    const existing = await db.collection('likes').where({ _openid: OPENID, toProfileId }).limit(1).get();
-    const data = {
-      fromProfileId: 'e2e-heart-current',
-      toOpenid: target.data._openid,
-      action: 'pass',
-      status: 'active',
-      updatedAt: db.serverDate(),
-    };
-    if (existing.data && existing.data.length) {
-      await db.collection('likes').doc(existing.data[0]._id).update({ data });
-    } else {
-      await addDoc('likes', Object.assign({
-        _openid: OPENID,
-        toProfileId,
-        createdAt: db.serverDate(),
-      }, data));
-    }
-    upserted += 1;
+    await db.collection('heartProfiles').doc(profileId).update({
+      data: { visible: false, updatedAt: db.serverDate() },
+    });
+    hidden += 1;
   }
-  return ok({ upserted });
+  return ok({ hidden });
 }
 
 async function updateHeartProfile(event) {

@@ -102,7 +102,6 @@ function adminUpdateHeartProfile(id, patch) {
 
 // ── Likes / mutuals ──
 function likeProfile(toProfileId) { return cloud.callFn('like', { action: 'like', toProfileId }); }
-function passProfile(toProfileId) { return cloud.callFn('like', { action: 'pass', toProfileId }); }
 function cancelLike(toProfileId) { return cloud.callFn('like', { action: 'cancel', toProfileId }); }
 function heartReceivedCount() {
   if (cloud.available()) return cloud.callFn('like', { action: 'receivedCount' });
@@ -125,5 +124,5 @@ module.exports = {
   registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,
   myHeartProfile, upsertHeartProfile, deleteHeartProfile, setHeartVisibility,
   browseHeartProfiles, getHeartProfile, adminListHeartProfiles, adminUpdateHeartProfile,
-  likeProfile, passProfile, cancelLike, heartReceivedCount, myMatches, adminHeartRecent,
+  likeProfile, cancelLike, heartReceivedCount, myMatches, adminHeartRecent,
 };

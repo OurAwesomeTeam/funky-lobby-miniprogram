@@ -155,14 +155,22 @@ async function testLikePromptsProfileWhenMissing() {
   assert.strictEqual(calls.some((entry) => entry[0] === 'toast' && entry[1].title === '请先创建资料'), true);
 }
 
-async function testSkipAdvancesWithoutWritingPass() {
-  const { session, view, calls } = createHarness();
+async function testSkipAdvancesWithoutWritingLike() {
+  const liked = [];
+  const { session, view } = createHarness({
+    api: {
+      likeProfile(id) {
+        liked.push(id);
+        return Promise.resolve({ matched: false });
+      },
+    },
+  });
   setDeck(session, view, [card('skip-target'), card('next-target'), card('third-target')], 0);
 
   assert.strictEqual(session.skipCurrent(), true);
   assert.strictEqual(view.current.id, 'next-target');
   assert.deepStrictEqual(session.getDebugState().deck.map((item) => item.id), ['skip-target', 'next-target', 'third-target']);
-  assert.strictEqual(calls.some((entry) => entry[0] === 'passProfile'), false);
+  assert.deepStrictEqual(liked, []);
 }
 
 async function testSkipLastCardWraps() {
@@ -307,7 +315,7 @@ async function testWatchRetriesWhenStartReturnsEmpty() {
   await test('未登录进入 Heart Lobby 也会加载划卡资料', testAnonymousLoadShowsDeck);
   await test('未登录点喜欢，登录后已有资料会继续喜欢', testLikeContinuesAfterLoginWhenProfileExists);
   await test('未登录点喜欢，登录后无资料会提示创建资料', testLikePromptsProfileWhenMissing);
-  await test('点跳过会切到下一张但不写入 pass', testSkipAdvancesWithoutWritingPass);
+  await test('点跳过会切到下一张且不写入 like', testSkipAdvancesWithoutWritingLike);
   await test('点跳过最后一张会回到 deck 开头', testSkipLastCardWraps);
   await test('详情页跳过只会推进匹配的当前卡', testDetailSkipOnlyCurrent);
   await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeck);

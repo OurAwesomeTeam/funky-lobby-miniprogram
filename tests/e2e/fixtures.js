@@ -13,7 +13,7 @@ const PAST_EVENTS = {
 const HEART = {
   currentName: 'E2E Daisy',
   editedName: 'E2E Daisy Updated',
-  passTargetId: 'e2e-heart-pass',
+  skipTargetId: 'e2e-heart-skip',
   likeTargetId: 'e2e-heart-like',
   mutualTargetId: 'e2e-heart-mutual',
   genderMismatchTargetId: 'e2e-heart-gender-mismatch',

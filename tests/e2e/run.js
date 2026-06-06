@@ -43,7 +43,7 @@ const CASES = [
   { suite: 'heart', name: '心动候选可见性', fn: testHeartCandidateVisibility },
   { suite: 'heart', name: '心动空 deck 收到资料更新后显示新卡', fn: testHeartRealtimeProfileUpdateRefillsEmptyDeck },
   { suite: 'heart', name: '心动未登录操作门禁', fn: testHeartLoginGateActions },
-  { suite: 'heart', name: '喜欢、不喜欢与互相心动', fn: testHeartActions },
+  { suite: 'heart', name: '喜欢、跳过与互相心动', fn: testHeartActions },
   { suite: 'heart', name: '管理员心动管理可见互相心动', fn: testAdminHeartMatches },
   { suite: 'heart', name: '上滑打开我的心动', fn: testHeartSwipeToMine },
   { suite: 'ui', name: 'UI 不被系统区域遮挡', fn: testSystemChromeSafeDisplay },
@@ -704,7 +704,7 @@ async function testHeartCandidateVisibility(miniProgram, envId) {
   const visible = await readHeartDeckIds(miniProgram);
   const ids = visible.deckIds || [];
 
-  assert(ids.includes(HEART.passTargetId), '符合双向性别偏好的候选没有出现在心动 deck');
+  assert(ids.includes(HEART.skipTargetId), '符合双向性别偏好的候选没有出现在心动 deck');
   assert(ids.includes(HEART.likeTargetId), '第二个符合双向性别偏好的候选没有出现在心动 deck');
   assert(ids.includes(HEART.mutualTargetId), '互相心动候选没有出现在心动 deck');
   assert(!ids.includes(HEART.genderMismatchTargetId), '当前用户不感兴趣的性别不应出现在心动 deck');
@@ -722,7 +722,7 @@ async function testHeartCandidateVisibility(miniProgram, envId) {
 async function testHeartRealtimeProfileUpdateRefillsEmptyDeck(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
   await helper(miniProgram, envId, 'markMyProfilesSeen', {
-    profileIds: [HEART.passTargetId, HEART.likeTargetId, HEART.mutualTargetId],
+    profileIds: [HEART.skipTargetId, HEART.likeTargetId, HEART.mutualTargetId],
   });
 
   const page = await relaunch(miniProgram, '/pages/heart/heart');
@@ -831,7 +831,39 @@ async function testHeartLoginGateActions(miniProgram, envId) {
 async function testHeartActions(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, incomingLike: true });
 
-  let page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.passTargetId}`);
+  let page = await relaunch(miniProgram, '/pages/heart/heart');
+  await waitForData(page, (d) => d.loading === false && d.current, '详情页跳过前心动 deck 加载');
+  const positioned = await miniProgram.evaluate((targetId) => {
+    const pages = getCurrentPages();
+    const host = pages[pages.length - 1];
+    const heart = host && host.selectComponent && host.selectComponent('#view-heart');
+    const state = heart && heart._session && heart._session.getDebugState
+      ? heart._session.getDebugState()
+      : null;
+    const deck = (state && state.deck) || [];
+    const idx = deck.findIndex((item) => String(item.id || item._id) === String(targetId));
+    if (!heart || !state || idx < 0) return null;
+    state.idx = idx;
+    const current = deck[idx];
+    const next = deck[(idx + 1) % deck.length] || null;
+    heart.setData({
+      current,
+      empty: false,
+      needsProfile: false,
+      seekLabel: (current.seekingGenders || []).map((value) => (
+        value === 'male' ? '男' : (value === 'female' ? '女' : value)
+      )).join(' · '),
+    });
+    return {
+      currentId: current.id || current._id,
+      nextId: next && (next.id || next._id),
+    };
+  }, HEART.skipTargetId);
+  assert(positioned && positioned.currentId === HEART.skipTargetId, '没有把 Heart deck 定位到跳过目标');
+  assert(positioned.nextId, '跳过目标后没有下一张候选');
+  await tap(page, '[data-testid="heart-current-card"]');
+
+  page = await waitForOverlay(miniProgram, 'pages/candidate/candidate', 'overlay-candidate', '从 Heart 打开候选详情', 15000);
   let data = await waitForData(
     page,
     (d) => d.c && d.c.hasMultiplePhotos && d.c.photoIndex === 0,
@@ -845,10 +877,19 @@ async function testHeartActions(miniProgram, envId) {
     '候选详情照片 swiper 切换',
   );
   assert.strictEqual(data.c.photo, secondPhoto, '候选详情 swiper 切换后没有显示第二张照片');
-  await tap(page, '[data-testid="candidate-pass-button"]');
+  await tap(page, '[data-testid="candidate-skip-button"]');
   await sleep(1000);
   let snap = await snapshot(miniProgram, envId);
-  assert(snap.likes.some((l) => l.toProfileId === HEART.passTargetId && l.action === 'pass' && l.status === 'active'), '不喜欢没有写入 pass 记录');
+  assert(!snap.likes.some((l) => l.toProfileId === HEART.skipTargetId && l.status === 'active'), '详情页跳过不应写入 active 记录');
+  const host = await waitForRoute(miniProgram, '/pages/home/home', 15000);
+  await waitForData(
+    host,
+    (d) => !(d.overlayStack || []).some((item) => item.route === 'pages/candidate/candidate'),
+    '详情页跳过后关闭候选弹层',
+    15000,
+  );
+  const afterSkip = await readHeartDeckIds(miniProgram);
+  assert.strictEqual(afterSkip.currentId, positioned.nextId, '详情页跳过没有推进 Heart deck 当前卡');
 
   page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.likeTargetId}`);
   await tap(page, '[data-testid="candidate-like-button"]');
@@ -931,7 +972,7 @@ async function testAdminHeartMatches(miniProgram, envId) {
   await waitForText(host, '[data-testid="admin-heart-profile-page"]', 'E2E Mutual Target', '管理员心动资料详情昵称');
   await waitForText(host, '[data-testid="admin-heart-profile-fact-work"]', '互联网 · 测试候选人', '管理员心动资料详情职业字段');
   await waitForText(host, '[data-testid="admin-heart-profile-tagline"]', '这是一张自动化测试候选卡。', '管理员心动资料详情一句话介绍');
-  await waitForText(host, '[data-testid="admin-heart-profile-row-bio"]', '用于验证喜欢、不喜欢和互相心动结果。', '管理员心动资料详情用户介绍');
+  await waitForText(host, '[data-testid="admin-heart-profile-row-bio"]', '用于验证喜欢、跳过和互相心动结果。', '管理员心动资料详情用户介绍');
   assert(await host.$('[data-testid="admin-heart-profile-toggle"]'), '管理员心动资料详情缺少显示/隐藏按钮');
 }
 
@@ -966,7 +1007,11 @@ async function testHeartSwipeToMine(miniProgram, envId) {
   let host = await waitForRoute(miniProgram, '/pages/home/home');
   let edit = await waitForSelector(host, 'overlay-heart-edit', '心动资料编辑弹层');
   await waitForData(edit, (d) => d.form && d.form.displayName === CURRENT_PROFILE.displayName, '心动资料编辑表单加载');
-  await edit.setData({ 'form.smoking': '不抽烟' });
+  await edit.callMethod('onPicker', {
+    currentTarget: { dataset: { field: 'smoking' } },
+    detail: { value: 1 },
+  });
+  await waitForData(edit, (d) => d.form && d.form.smoking === '不抽烟', '选择抽烟习惯后表单更新');
   await tap(host, '[data-testid="heart-profile-save"]');
   await waitForData(host, (d) => !(d.overlayStack || []).some((item) => item.route === 'pages/heart-edit/heart-edit'), '保存后关闭编辑弹层');
   const refreshed = await waitForMine(page, (d) => d.me && d.me.smoking === '不抽烟' && hasProfileRow(d, 'smoking', '不抽烟'), '保存后即时显示抽烟习惯');

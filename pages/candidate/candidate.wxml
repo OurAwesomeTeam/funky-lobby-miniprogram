@@ -87,9 +87,9 @@
     <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--undo" data-testid="candidate-undo-button" bindtap="undo">撤回心动</view>
   </view>
   <view wx:else class="fl-heart-cand-bar">
-    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--pass" data-testid="candidate-pass-button" bindtap="pass">
+    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--skip" data-testid="candidate-skip-button" bindtap="skip">
       <fl-icon name="x" size="20" color="#F2C12E" stroke-width="1.8"></fl-icon>
-      不喜欢
+      跳过
     </view>
     <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--like" data-testid="candidate-like-button" bindtap="like">
       <fl-icon name="heart-filled" size="20" color="#000000"></fl-icon>
