@@ -1,5 +1,5 @@
 // Heart-lobby shared helpers: a user's own profile, and the gender/visibility
-// gate used by both browse (heart) and like/pass (like).
+// gate used by both browse (heart) and like.
 const { db } = require('./lib-db');
 
 async function myProfile(openid) {
@@ -87,7 +87,7 @@ function hasGenderInterest(seekingGenders, gender) {
 }
 
 // Whether `me` may act on `target`. Unifies the two copies that had drifted:
-//   - requireVisible:true  (default) — like/pass: target must be visible,
+//   - requireVisible:true  (default) — like: target must be visible,
 //     published, and not me, in addition to mutual gender interest.
 //   - requireVisible:false           — browse: mutual gender interest only.
 //     The browse query already filters visible/published/not-me via `where`,

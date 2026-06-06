@@ -5,11 +5,22 @@ const heartDetail = require('../../utils/heart-detail.js');
 const heartMatchEvents = require('../../utils/heart-match-events.js');
 const realtime = require('../../utils/realtime.js');
 
+function findHeartView() {
+  const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+  for (let i = pages.length - 1; i >= 0; i -= 1) {
+    const page = pages[i];
+    const heart = page && page.selectComponent && page.selectComponent('#view-heart');
+    if (heart) return heart;
+  }
+  return null;
+}
+
 module.exports = {
   data: { c: null, matched: false, genderLabel: '', seekLabel: '', genderMark: '', photoIndex: 0 },
 
   onLoad(q) {
     this.id = q.id;
+    this.fromHeart = q.from === 'heart';
     this.matchedFlag = q.matched === '1';
     this.load();
     this.startHeartProfileWatch();
@@ -56,20 +67,23 @@ module.exports = {
 
   like() {
     if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.like(); }); return; }
-    api.likeProfile(this.id)
+    api.likeHeartUser(this.id)
       .then((r) => {
         if (r && r.matched) heartMatchEvents.setPendingMatch(r.profile);
         this.back();
       })
       .catch((e) => { if (e && e.msg === 'no_profile') this.promptCreate(); else this.back(); });
   },
-  pass() {
-    if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.pass(); }); return; }
-    api.passProfile(this.id).then(() => this.back()).catch(() => this.back());
+  skip() {
+    if (this.fromHeart) {
+      const heart = findHeartView();
+      if (heart && heart.skipProfileFromDetail) heart.skipProfileFromDetail(this.id);
+    }
+    this.back();
   },
   undo() {
     if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.undo(); }); return; }
-    api.cancelLike(this.id).then(() => this.back()).catch(() => this.back());
+    api.cancelHeartUserLike(this.id).then(() => this.back()).catch(() => this.back());
   },
 
   promptCreate() {

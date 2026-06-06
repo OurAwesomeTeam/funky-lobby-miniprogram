@@ -1,4 +1,4 @@
-// like domain — 谁喜欢谁 / 互相心动. Records likes/passes. A mutual match is
+// like domain — 谁喜欢谁 / 互相心动. Records active likes. A mutual match is
 // derived from active likes in both directions (no separate matches collection).
 const { db } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
@@ -53,7 +53,6 @@ function mutualsFromLikes(incoming, outgoing) {
     seen[inLike._openid] = true;
     mutuals.push({
       otherOpenid: inLike._openid,
-      otherProfileId: inLike.fromProfileId,
       matchedAt: laterDate(inLike.createdAt, outLike.createdAt),
     });
   });
@@ -77,59 +76,61 @@ function mutualPairsFromLikes(rows) {
     seen[pairKey] = true;
     pairs.push({
       pairKey,
-      aProfileId: row.fromProfileId,
-      bProfileId: row.toProfileId,
+      aOpenid: row._openid,
+      bOpenid: row.toOpenid,
       matchedAt: laterDate(row.createdAt, reverse.createdAt),
     });
   });
   pairs.sort((a, b) => timeOf(b.matchedAt) - timeOf(a.matchedAt));
   return pairs;
 }
-async function profileById(id) {
-  if (!id) return null;
-  const r = await db.collection('heartProfiles').doc(id).get().catch(() => null);
-  return r && r.data ? r.data : null;
+async function profileByOpenid(openid) {
+  if (!openid) return null;
+  const r = await db.collection('heartProfiles').where({ _openid: openid }).limit(1).get().catch(() => null);
+  return r && r.data ? r.data[0] : null;
 }
 
-function likeOrPass(actionName) {
-  return async function handle(event, ctx) {
-    const loggedOut = await requireOnboarded(ctx.OPENID);
-    if (loggedOut) return loggedOut;
-    const toProfileId = event.toProfileId;
-    if (!toProfileId) return fail(400, 'missing_toProfileId');
-    const me = await myProfile(ctx.OPENID);
-    if (!me) return fail(409, 'no_profile');
-    const toDoc = await db.collection('heartProfiles').doc(toProfileId).get().catch(() => null);
-    if (!toDoc || !toDoc.data) return fail(404, 'target_not_found');
-    const to = toDoc.data;
-    if (!canActOnProfile(me, to, { requireVisible: true })) return fail(403, 'forbidden');
+async function like(event, ctx) {
+  const loggedOut = await requireOnboarded(ctx.OPENID);
+  if (loggedOut) return loggedOut;
+  const targetProfileId = event.targetProfileId;
+  if (!targetProfileId) return fail(400, 'missing_targetProfileId');
+  const me = await myProfile(ctx.OPENID);
+  if (!me) return fail(409, 'no_profile');
+  const toDoc = await db.collection('heartProfiles').doc(targetProfileId).get().catch(() => null);
+  if (!toDoc || !toDoc.data) return fail(404, 'target_not_found');
+  const to = toDoc.data;
+  if (!canActOnProfile(me, to, { requireVisible: true })) return fail(403, 'forbidden');
 
-    const existing = await likes.where({ _openid: ctx.OPENID, toProfileId }).limit(1).get();
-    if (existing.data.length) {
-      await likes.doc(existing.data[0]._id).update({ data: {
-        fromProfileId: me._id, toOpenid: to._openid, action: actionName, status: 'active', updatedAt: db.serverDate(),
-      } });
-    } else {
-      await likes.add({ data: {
-        _openid: ctx.OPENID, fromProfileId: me._id, toProfileId, toOpenid: to._openid,
-        action: actionName, status: 'active', createdAt: db.serverDate(),
-      } });
-    }
-    if (actionName === 'pass') return ok({ matched: false });
+  const existing = await likes.where({ _openid: ctx.OPENID, toOpenid: to._openid }).limit(1).get();
+  if (existing.data.length) {
+    await likes.doc(existing.data[0]._id).update({ data: {
+      toOpenid: to._openid, action: 'like', status: 'active', updatedAt: db.serverDate(),
+    } });
+  } else {
+    await likes.add({ data: {
+      _openid: ctx.OPENID, toOpenid: to._openid,
+      action: 'like', status: 'active', createdAt: db.serverDate(),
+    } });
+  }
 
-    const recip = await likes.where({
-      _openid: to._openid, toProfileId: me._id, action: 'like', status: 'active',
-    }).limit(1).get();
-    if (!recip.data.length) return ok({ matched: false });
-    return ok({ matched: true, profile: snap(to) });
-  };
+  const recip = await likes.where({
+    _openid: to._openid, toOpenid: ctx.OPENID, action: 'like', status: 'active',
+  }).limit(1).get();
+  if (!recip.data.length) return ok({ matched: false });
+  return ok({ matched: true, profile: snap(to) });
 }
 
 async function cancel(event, ctx) {
   const loggedOut = await requireOnboarded(ctx.OPENID);
   if (loggedOut) return loggedOut;
-  const toProfileId = event.toProfileId;
-  const ex = await likes.where({ _openid: ctx.OPENID, toProfileId, status: 'active' }).limit(1).get();
+  const targetProfileId = event.targetProfileId;
+  if (!targetProfileId) return fail(400, 'missing_targetProfileId');
+  const toDoc = await db.collection('heartProfiles').doc(targetProfileId).get().catch(() => null);
+  if (!toDoc || !toDoc.data) return fail(404, 'target_not_found');
+  const ex = await likes.where({
+    _openid: ctx.OPENID, toOpenid: toDoc.data._openid, action: 'like', status: 'active',
+  }).limit(1).get();
   if (ex.data.length) await likes.doc(ex.data[0]._id).update({ data: { status: 'cancelled' } });
   return ok({});
 }
@@ -153,7 +154,7 @@ async function myMatches(event, ctx) {
   const mutuals = mutualsFromLikes(incoming.data, outgoing.data);
   const list = [];
   for (const mutual of mutuals) {
-    const other = await profileById(mutual.otherProfileId);
+    const other = await profileByOpenid(mutual.otherOpenid);
     if (!other) continue;
     const s = snap(other);
     list.push({
@@ -173,8 +174,8 @@ async function adminRecent(event, ctx) {
   const pairs = mutualPairsFromLikes(allLikes.data);
   const matchPairs = [];
   for (const pair of pairs.slice(0, 20)) {
-    const a = await profileById(pair.aProfileId);
-    const b = await profileById(pair.bProfileId);
+    const a = await profileByOpenid(pair.aOpenid);
+    const b = await profileByOpenid(pair.bOpenid);
     if (!a || !b) continue;
     const sa = snap(a);
     const sb = snap(b);
@@ -188,20 +189,21 @@ async function adminRecent(event, ctx) {
 }
 
 async function adminSeedLike(event, ctx) {
-  // Admin/demo helper: record a like FROM an arbitrary (e.g. seed) profile TO a
-  // target profile, so mutual matches can be demonstrated/tested.
+  // Admin/demo helper: record a like FROM an arbitrary user TO the user who owns
+  // a target profile, so mutual matches can be demonstrated/tested.
   const denied = await requireAdmin(ctx.OPENID);
   if (denied) return denied;
-  const { fromOpenid, fromProfileId, toProfileId } = event;
-  if (!fromOpenid || !fromProfileId || !toProfileId) return fail(400, 'missing_args');
-  const toDoc = await db.collection('heartProfiles').doc(toProfileId).get().catch(() => null);
+  const { fromOpenid, targetProfileId } = event;
+  if (!fromOpenid || !targetProfileId) return fail(400, 'missing_args');
+  const toDoc = await db.collection('heartProfiles').doc(targetProfileId).get().catch(() => null);
   const toOpenid = toDoc && toDoc.data ? toDoc.data._openid : null;
-  const ex = await likes.where({ _openid: fromOpenid, toProfileId }).limit(1).get();
+  if (!toOpenid) return fail(404, 'target_not_found');
+  const ex = await likes.where({ _openid: fromOpenid, toOpenid }).limit(1).get();
   if (ex.data.length) {
-    await likes.doc(ex.data[0]._id).update({ data: { fromProfileId, toOpenid, action: 'like', status: 'active' } });
+    await likes.doc(ex.data[0]._id).update({ data: { toOpenid, action: 'like', status: 'active', updatedAt: db.serverDate() } });
   } else {
     await likes.add({ data: {
-      _openid: fromOpenid, fromProfileId, toProfileId, toOpenid,
+      _openid: fromOpenid, toOpenid,
       action: 'like', status: 'active', createdAt: db.serverDate(),
     } });
   }
@@ -210,8 +212,7 @@ async function adminSeedLike(event, ctx) {
 
 module.exports = {
   actions: {
-    like: likeOrPass('like'),
-    pass: likeOrPass('pass'),
+    like,
     cancel,
     receivedCount,
     myMatches,

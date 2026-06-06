@@ -44,8 +44,9 @@ function loadHeartView(stubs) {
   const overlayPath = path.join(ROOT, 'utils/overlay-router.js');
   const profileEventsPath = path.join(ROOT, 'utils/heart-profile-events.js');
   const matchEventsPath = path.join(ROOT, 'utils/heart-match-events.js');
+  const sessionPath = path.join(ROOT, 'utils/heart-lobby-session.js');
 
-  [HEART_VIEW, apiPath, authPath, cloudPath, realtimePath, overlayPath, profileEventsPath, matchEventsPath].forEach(clearModule);
+  [HEART_VIEW, apiPath, authPath, cloudPath, realtimePath, overlayPath, profileEventsPath, matchEventsPath, sessionPath].forEach(clearModule);
   stubModule(apiPath, stubs.api);
   stubModule(authPath, stubs.auth);
   stubModule(cloudPath, stubs.cloud || { available: () => false });
@@ -89,6 +90,20 @@ function loadHeartView(stubs) {
     instance[key] = definition.methods[key].bind(instance);
   });
   return instance;
+}
+
+function sessionState(view) {
+  return view.ensureSession().getDebugState();
+}
+
+function setDeck(view, deck, idx) {
+  const state = sessionState(view);
+  state.deck = deck || [];
+  state.idx = idx || 0;
+  view.setData({
+    current: state.deck[state.idx] || null,
+    empty: !(state.deck[state.idx]),
+  });
 }
 
 async function flushAll() {
@@ -139,7 +154,7 @@ async function testLikeContinuesAfterLoginWhenProfileExists() {
   const view = loadHeartView({
     api: {
       myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-      likeProfile(id) {
+      likeHeartUser(id) {
         liked.push(id);
         return Promise.resolve({ matched: false });
       },
@@ -152,17 +167,16 @@ async function testLikeContinuesAfterLoginWhenProfileExists() {
       },
     },
   });
-  view.deck = [card('like-target'), card('next-target')];
-  view.idx = 0;
-  view.setData({ current: view.deck[0], matchCelebrating: false, matchActionPending: false });
+  setDeck(view, [card('like-target'), card('next-target')], 0);
+  view.setData({ matchCelebrating: false, matchActionPending: false });
 
   view.onLike();
   await flushAll();
   assert.deepStrictEqual(liked, ['like-target']);
   assert.strictEqual(view.data.matchActionPending, false);
   assert.strictEqual(view.data.needsProfile, false);
-  assert.deepStrictEqual(view.deck.map((item) => item.id), ['next-target']);
-  assert.strictEqual(view.idx, 0);
+  assert.deepStrictEqual(sessionState(view).deck.map((item) => item.id), ['next-target']);
+  assert.strictEqual(sessionState(view).idx, 0);
   assert.strictEqual(view.data.current.id, 'next-target');
 }
 
@@ -182,16 +196,15 @@ async function testSkipAdvancesWithoutWritingBlock() {
       ensureLogin: () => Promise.resolve(true),
     },
   });
-  view.deck = [card('skip-target'), card('next-target'), card('third-target')];
-  view.idx = 0;
-  view.setData({ current: view.deck[0], matchCelebrating: false, matchActionPending: false });
+  setDeck(view, [card('skip-target'), card('next-target'), card('third-target')], 0);
+  view.setData({ matchCelebrating: false, matchActionPending: false });
 
   view.onSkip();
   await flushAll();
   assert.deepStrictEqual(blockedIds, []);
   assert.strictEqual(view.data.current.id, 'next-target');
-  assert.deepStrictEqual(view.deck.map((item) => item.id), ['skip-target', 'next-target', 'third-target']);
-  assert.strictEqual(view.idx, 1);
+  assert.deepStrictEqual(sessionState(view).deck.map((item) => item.id), ['skip-target', 'next-target', 'third-target']);
+  assert.strictEqual(sessionState(view).idx, 1);
 }
 
 async function testSkipLastCardWrapsToDeckStart() {
@@ -205,15 +218,38 @@ async function testSkipLastCardWrapsToDeckStart() {
       ensureLogin: () => Promise.resolve(true),
     },
   });
-  view.deck = [card('first-target'), card('last-target')];
-  view.idx = 1;
-  view.setData({ current: view.deck[1], matchCelebrating: false, matchActionPending: false });
+  setDeck(view, [card('first-target'), card('last-target')], 1);
+  view.setData({ matchCelebrating: false, matchActionPending: false });
 
   view.onSkip();
   await flushAll();
-  assert.deepStrictEqual(view.deck.map((item) => item.id), ['first-target', 'last-target']);
-  assert.strictEqual(view.idx, 0);
+  assert.deepStrictEqual(sessionState(view).deck.map((item) => item.id), ['first-target', 'last-target']);
+  assert.strictEqual(sessionState(view).idx, 0);
   assert.strictEqual(view.data.current.id, 'first-target');
+}
+
+async function testDetailSkipAdvancesMatchingCurrentCardOnly() {
+  resetGlobals();
+  const view = loadHeartView({
+    api: {
+      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+    },
+    auth: {
+      isLoggedIn: () => true,
+      ensureLogin: () => Promise.resolve(true),
+    },
+  });
+  setDeck(view, [card('detail-target'), card('next-target')], 0);
+  view.setData({ matchCelebrating: false, matchActionPending: false });
+
+  assert.strictEqual(view.skipProfileFromDetail('other-target'), false);
+  assert.strictEqual(sessionState(view).idx, 0);
+  assert.strictEqual(view.data.current.id, 'detail-target');
+
+  assert.strictEqual(view.skipProfileFromDetail('detail-target'), true);
+  assert.strictEqual(sessionState(view).idx, 1);
+  assert.strictEqual(view.data.current.id, 'next-target');
+  assert.deepStrictEqual(sessionState(view).deck.map((item) => item.id), ['detail-target', 'next-target']);
 }
 
 async function testLikeLastCardRefillsDeckAfterRemovingCurrent() {
@@ -222,7 +258,7 @@ async function testLikeLastCardRefillsDeckAfterRemovingCurrent() {
   const view = loadHeartView({
     api: {
       myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-      likeProfile(id) {
+      likeHeartUser(id) {
         calls.push(['like', id]);
         return Promise.resolve({ matched: false });
       },
@@ -236,15 +272,14 @@ async function testLikeLastCardRefillsDeckAfterRemovingCurrent() {
       ensureLogin: () => Promise.resolve(true),
     },
   });
-  view.deck = [card('like-target')];
-  view.idx = 0;
-  view.setData({ current: view.deck[0], loading: false, needsProfile: false, matchCelebrating: false, matchActionPending: false });
+  setDeck(view, [card('like-target')], 0);
+  view.setData({ loading: false, needsProfile: false, matchCelebrating: false, matchActionPending: false });
 
   view.onLike();
   await flushAll();
   assert.deepStrictEqual(calls, [['like', 'like-target'], ['browse', 30]]);
-  assert.deepStrictEqual(view.deck.map((item) => item.id), ['fresh-target']);
-  assert.strictEqual(view.idx, 0);
+  assert.deepStrictEqual(sessionState(view).deck.map((item) => item.id), ['fresh-target']);
+  assert.strictEqual(sessionState(view).idx, 0);
   assert.strictEqual(view.data.current.id, 'fresh-target');
 }
 
@@ -341,9 +376,8 @@ async function testActivateRefreshesExhaustedDeck() {
       ensureLogin: () => Promise.resolve(true),
     },
   });
-  view._loaded = true;
-  view.deck = [];
-  view.idx = 0;
+  sessionState(view).loaded = true;
+  setDeck(view, [], 0);
   view.setData({ current: null, empty: true, loading: false, needsProfile: false });
 
   view.activate();
@@ -449,16 +483,16 @@ async function testProfileWatchRetriesWhenStartReturnsEmpty() {
         },
       },
     });
-    view._active = true;
+    sessionState(view).active = true;
 
     view.startHeartProfileWatch();
     assert.strictEqual(starts, 1);
-    assert.strictEqual(view._heartProfileWatcher, null);
+    assert.strictEqual(sessionState(view).heartProfileWatcher, null);
     assert(retry, 'failed watch start should schedule a retry');
 
     retry();
     assert.strictEqual(starts, 2);
-    assert(view._heartProfileWatcher, 'retry should create the watcher');
+    assert(sessionState(view).heartProfileWatcher, 'retry should create the watcher');
 
     view.stopHeartProfileWatch();
     assert.strictEqual(closeCount, 1);

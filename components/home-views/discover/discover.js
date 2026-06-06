@@ -6,6 +6,25 @@ function errorText(e) {
   return (e && (e.msg || e.errMsg || e.message)) || '加载失败';
 }
 
+function preloadImage(src) {
+  if (!src || !wx.getImageInfo) return Promise.resolve();
+  return new Promise((resolve) => {
+    wx.getImageInfo({ src, complete: resolve });
+  });
+}
+
+function preloadEventCovers(events) {
+  const seen = {};
+  const covers = [];
+  (events || []).forEach((event) => {
+    const cover = event && event.cover;
+    if (!cover || seen[cover]) return;
+    seen[cover] = true;
+    covers.push(cover);
+  });
+  return Promise.all(covers.slice(0, 3).map(preloadImage));
+}
+
 // Converted from a Page to a Component: it is now one of the views hosted by
 // pages/home/home and toggled with `hidden`. styleIsolation:apply-shared keeps
 // the global .screen/.fl-* styles applying inside the component.
@@ -51,8 +70,10 @@ Component({
             registered: regIds.indexOf(e.id) !== -1,
             isFav: favs.indexOf(e.id) !== -1,
           }));
-          this.setData({ venue, filters: this.buildFilters(this.events) });
-          this.refresh();
+          return preloadEventCovers(this.events).then(() => {
+            this.setData({ venue, filters: this.buildFilters(this.events) });
+            this.refresh();
+          });
         })
         .catch((e) => {
           console.warn('[discover] load failed', e);

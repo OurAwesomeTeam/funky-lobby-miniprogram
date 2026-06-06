@@ -119,9 +119,156 @@ async function testReadyWithoutInitSnapshot() {
   assert.strictEqual(refreshCount, 1);
 }
 
+async function testPollingFallbackWhenWatchMissing() {
+  let docs = [{ _id: 'a', updatedAt: 1 }];
+  let getCount = 0;
+  const realtime = loadRealtime({
+    available: () => true,
+    db: () => ({
+      collection() {
+        return {
+          where() {
+            return {
+              get() {
+                getCount += 1;
+                return Promise.resolve({ data: docs });
+              },
+            };
+          },
+        };
+      },
+    }),
+  });
+
+  let readyCount = 0;
+  let changeCount = 0;
+  let refreshCount = 0;
+  const watcher = realtime.startCollectionWatch({
+    collection: 'heartProfiles',
+    where: { visible: true },
+    debounceMs: 5,
+    pollMs: 5,
+    onReady: () => { readyCount += 1; },
+    onChange: () => { changeCount += 1; },
+    onRefresh: () => { refreshCount += 1; },
+  });
+
+  assert(watcher, 'polling watcher should be created');
+  await wait(20);
+  assert(getCount > 0, 'polling watcher should read the query');
+  assert.strictEqual(readyCount, 1);
+  assert.strictEqual(changeCount, 1);
+  assert.strictEqual(refreshCount, 0);
+
+  docs = [{ _id: 'a', updatedAt: 2 }];
+  await wait(80);
+  assert(changeCount >= 2, 'polling watcher should detect changed query results');
+  assert(refreshCount >= 1, 'polling watcher should refresh after changed query results');
+
+  watcher.close();
+}
+
+async function testPollingFallbackAfterWatchError() {
+  let handlers = null;
+  let closeCount = 0;
+  let docs = [{ _id: 'a', updatedAt: 1 }];
+  const realtime = loadRealtime({
+    available: () => true,
+    db: () => ({
+      collection() {
+        return {
+          where() {
+            return {
+              watch(nextHandlers) {
+                handlers = nextHandlers;
+                return { close() { closeCount += 1; } };
+              },
+              get() {
+                return Promise.resolve({ data: docs });
+              },
+            };
+          },
+        };
+      },
+    }),
+  });
+
+  let readyCount = 0;
+  let changeCount = 0;
+  let refreshCount = 0;
+  let errorCount = 0;
+  const watcher = realtime.startCollectionWatch({
+    collection: 'heartProfiles',
+    where: { visible: true },
+    debounceMs: 5,
+    pollMs: 5,
+    onReady: () => { readyCount += 1; },
+    onChange: () => { changeCount += 1; },
+    onRefresh: () => { refreshCount += 1; },
+    onError: () => { errorCount += 1; },
+  });
+
+  handlers.onChange({ data: docs });
+  assert.strictEqual(readyCount, 1);
+  handlers.onError(new Error('watch failed'));
+  await wait(20);
+
+  assert.strictEqual(errorCount, 0);
+  assert.strictEqual(closeCount, 1);
+  assert(changeCount >= 2, 'watch error should switch to polling changes');
+  assert.strictEqual(refreshCount, 0, 'first polling snapshot after watch error should not refresh unchanged data');
+  assert.strictEqual(watcher.isReady(), true);
+
+  docs = [{ _id: 'a', updatedAt: 2 }];
+  await wait(80);
+  assert(changeCount >= 3, 'polling fallback should keep detecting changes');
+  assert(refreshCount >= 1, 'polling fallback should refresh after changed query results');
+
+  watcher.close();
+}
+
+async function testPollingFallbackBacksOffWhenUnchanged() {
+  let getCount = 0;
+  const realtime = loadRealtime({
+    available: () => true,
+    db: () => ({
+      collection() {
+        return {
+          where() {
+            return {
+              get() {
+                getCount += 1;
+                return Promise.resolve({ data: [{ _id: 'a', updatedAt: 1 }] });
+              },
+            };
+          },
+        };
+      },
+    }),
+  });
+
+  const watcher = realtime.startCollectionWatch({
+    collection: 'heartProfiles',
+    where: { visible: true },
+    debounceMs: 5,
+    pollMs: 5,
+    maxPollMs: 40,
+    pollBackoffFactor: 2,
+    onRefresh: () => {},
+  });
+
+  await wait(90);
+  assert(getCount >= 3, 'polling watcher should keep polling unchanged data');
+  assert(getCount <= 7, 'polling watcher should back off instead of polling at a fixed interval');
+  watcher.close();
+}
+
 (async () => {
   await test('collection watch ignores init and debounces refreshes', testDebouncedRefresh);
   await test('collection watch becomes ready even when init snapshot is missing', testReadyWithoutInitSnapshot);
+  await test('collection watch falls back to polling when watch is unavailable', testPollingFallbackWhenWatchMissing);
+  await test('collection watch falls back to polling after watch errors', testPollingFallbackAfterWatchError);
+  await test('collection watch polling backs off when unchanged', testPollingFallbackBacksOffWhenUnchanged);
 })().catch((e) => {
   console.error(e);
   process.exit(1);
