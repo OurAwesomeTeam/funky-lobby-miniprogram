@@ -580,6 +580,7 @@ async function testBrowseReturnsPublicDeckWithoutProfile() {
   await test('未登录点喜欢，登录后已有资料会继续喜欢', testLikeContinuesAfterLoginWhenProfileExists);
   await test('点跳过会切到下一张但不写入屏蔽', testSkipAdvancesWithoutWritingBlock);
   await test('点跳过最后一张会回到 deck 开头', testSkipLastCardWrapsToDeckStart);
+  await test('详情页跳过只会推进匹配的当前卡', testDetailSkipAdvancesMatchingCurrentCardOnly);
   await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeckAfterRemovingCurrent);
   await test('未登录打开我的心动，登录后已有资料会继续打开', testMineSheetContinuesAfterLoginWhenProfileExists);
   await test('未登录打开我的心动，登录后无资料会提示创建资料', testMineSheetPromptsProfileAfterLoginWhenMissing);
