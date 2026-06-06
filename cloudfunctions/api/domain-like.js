@@ -1,11 +1,13 @@
 // like domain — 谁喜欢谁 / 互相心动. The persisted relation is a user attitude:
 // one user can currently hold a `like` attitude toward another user.
-const { db } = require('./lib-db');
+const { db, _ } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
 const { requireAdmin, requireOnboarded } = require('./lib-auth');
 const { myProfile, canActOnProfile, publicProfile } = require('./lib-heart');
 
 const attitudes = db.collection('attitudes');
+const HEART_USER_SCAN_LIMIT = 500;
+const ATTITUDE_QUERY_CHUNK = 100;
 
 function snap(p) {
   const profile = publicProfile(p);
@@ -89,6 +91,28 @@ async function profileByOpenid(openid) {
   const r = await db.collection('heartProfiles').where({ _openid: openid }).limit(1).get().catch(() => null);
   return r && r.data ? r.data[0] : null;
 }
+function uniqueOpenids(rows) {
+  const seen = {};
+  const openids = [];
+  rows.forEach((row) => {
+    if (!row._openid || seen[row._openid]) return;
+    seen[row._openid] = true;
+    openids.push(row._openid);
+  });
+  return openids;
+}
+async function currentLikeAttitudesForHeartUsers() {
+  const profiles = await db.collection('heartProfiles').limit(HEART_USER_SCAN_LIMIT).get();
+  const openids = uniqueOpenids(profiles.data || []);
+  const rows = [];
+  for (let i = 0; i < openids.length; i += ATTITUDE_QUERY_CHUNK) {
+    const chunk = openids.slice(i, i + ATTITUDE_QUERY_CHUNK);
+    if (!chunk.length) continue;
+    const r = await attitudes.where({ _openid: _.in(chunk), attitude: 'like' }).limit(500).get();
+    rows.push(...(r.data || []));
+  }
+  return rows;
+}
 
 async function like(event, ctx) {
   const loggedOut = await requireOnboarded(ctx.OPENID);
@@ -105,7 +129,7 @@ async function like(event, ctx) {
   const existing = await attitudes.where({ _openid: ctx.OPENID, toOpenid: to._openid }).limit(1).get();
   if (existing.data.length) {
     await attitudes.doc(existing.data[0]._id).update({ data: {
-      toOpenid: to._openid, attitude: 'like', updatedAt: db.serverDate(),
+      attitude: 'like', updatedAt: db.serverDate(),
     } });
   } else {
     await attitudes.add({ data: {
@@ -171,9 +195,8 @@ async function myMatches(event, ctx) {
 async function adminRecent(event, ctx) {
   const denied = await requireAdmin(ctx.OPENID);
   if (denied) return denied;
-  const todayLikes = (await attitudes.where({ attitude: 'like' }).count()).total;
-  const allLikes = await attitudes.where({ attitude: 'like' }).limit(500).get();
-  const pairs = mutualPairsFromAttitudes(allLikes.data);
+  const allLikes = await currentLikeAttitudesForHeartUsers();
+  const pairs = mutualPairsFromAttitudes(allLikes);
   const matchPairs = [];
   for (const pair of pairs.slice(0, 20)) {
     const a = await profileByOpenid(pair.aOpenid);
@@ -187,7 +210,7 @@ async function adminRecent(event, ctx) {
       b: { profileId: sb.profileId, name: sb.displayName, gender: sb.gender, photo: sb.photo },
     });
   }
-  return ok({ todayLikes, totalMatches: pairs.length, matchPairs });
+  return ok({ totalLikes: allLikes.length, totalMatches: pairs.length, matchPairs });
 }
 
 async function adminSeedLike(event, ctx) {
@@ -202,7 +225,7 @@ async function adminSeedLike(event, ctx) {
   if (!toOpenid) return fail(404, 'target_not_found');
   const ex = await attitudes.where({ _openid: fromOpenid, toOpenid }).limit(1).get();
   if (ex.data.length) {
-    await attitudes.doc(ex.data[0]._id).update({ data: { toOpenid, attitude: 'like', updatedAt: db.serverDate() } });
+    await attitudes.doc(ex.data[0]._id).update({ data: { attitude: 'like', updatedAt: db.serverDate() } });
   } else {
     await attitudes.add({ data: {
       _openid: fromOpenid, toOpenid,

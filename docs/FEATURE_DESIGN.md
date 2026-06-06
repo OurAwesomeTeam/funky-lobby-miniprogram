@@ -250,7 +250,7 @@ docs/FEATURE_DESIGN.md（本文件）
 
 #### F-R5 报名概览统计 **[云][UI]**
 - **云**：聚合各活动 `going`、总报名数。
-- **UI**：`components/home-views/admin/admin.js` 工作台指标改为真实聚合数据（替代写死的 `todayLikes:47` 等）。
+- **UI**：`components/home-views/admin/admin.js` 工作台指标改为真实聚合数据（替代写死的统计数字）。
 
 ---
 
@@ -300,7 +300,7 @@ docs/FEATURE_DESIGN.md（本文件）
 
 #### F-L5 管理员查看全站匹配流 **[云][UI]**
 - **云**：管理员读取 like attitudes 后推导互相心动列表。
-- **UI**：`components/home-views/admin-heart/admin-heart.js` 的 `matchPairs` 改云端读；`todayLikes`/`totalMatches` 改真实聚合。
+- **UI**：`components/home-views/admin-heart/admin-heart.js` 的 `matchPairs` 改云端读；`totalLikes` 表示当前仍有效的喜欢态度总数，`totalMatches` 表示由双向 like 推导出的互相心动总数。
 
 ---
 

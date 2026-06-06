@@ -113,7 +113,7 @@ function myMatches() {
 }
 function adminHeartRecent() {
   if (cloud.available()) return cloud.callFn('like', { action: 'adminRecent' });
-  return Promise.resolve({ todayLikes: 0, totalMatches: 0, matchPairs: [] });
+  return Promise.resolve({ totalLikes: 0, totalMatches: 0, matchPairs: [] });
 }
 
 module.exports = {

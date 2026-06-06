@@ -118,7 +118,7 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 |---|---|---|
 | `attitudes` | `_openid` ↑, `toOpenid` ↑ | like/cancel 按“当前用户 → 对方用户”查找同一条态度记录；撤回喜欢时删除这条记录 |
 | `attitudes` | `toOpenid` ↑, `attitude` ↑ | receivedCount / myMatches 读取别人对当前用户的 like 态度 |
-| `attitudes` | `_openid` ↑, `attitude` ↑ | browse 读取当前用户已有态度的人并从候选列表排除；myMatches 读取当前用户发出的 like 态度 |
+| `attitudes` | `_openid` ↑, `attitude` ↑ | browse 读取当前用户已有态度的人并从候选列表排除；myMatches 读取当前用户发出的 like 态度；adminRecent 按 Heart 用户批量统计当前仍有效的喜欢态度 |
 | `registrations` | `_openid` ↑, `eventId` ↑ | 报名去重 / isRegistered / cancel / listMine |
 | `heartProfiles` | `_openid` ↑ | myProfile（每次 heart/like 都先查） |
 | `events` | `status` ↑, `date` ↑ | list 排序 |
