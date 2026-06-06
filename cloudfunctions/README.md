@@ -116,7 +116,7 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 
 | 集合 | 索引字段（顺序） | 支撑查询 |
 |---|---|---|
-| `likes` | `_openid` ↑, `toProfileId` ↑ | like 去重、cancel |
+| `likes` | `_openid` ↑, `toProfileId` ↑ | browse 排除已喜欢、like 去重、cancel |
 | `likes` | `toOpenid` ↑, `action` ↑, `status` ↑ | receivedCount / myMatches（收到的） |
 | `likes` | `_openid` ↑, `action` ↑, `status` ↑ | myMatches（发出的） |
 | `registrations` | `_openid` ↑, `eventId` ↑ | 报名去重 / isRegistered / cancel / listMine |

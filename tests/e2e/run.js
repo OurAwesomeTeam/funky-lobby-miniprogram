@@ -833,6 +833,8 @@ async function testHeartActions(miniProgram, envId) {
 
   let page = await relaunch(miniProgram, '/pages/heart/heart');
   await waitForData(page, (d) => d.loading === false && d.current, '详情页跳过前心动 deck 加载');
+  // Test-only positioning through the session debug seam. The user flow still
+  // enters detail from the Heart card; this just selects a deterministic target.
   const positioned = await miniProgram.evaluate((targetId) => {
     const pages = getCurrentPages();
     const host = pages[pages.length - 1];
