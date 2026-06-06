@@ -22,7 +22,7 @@
 | 活动（Events） | 列表/详情/编辑页存在 | 新增、保存编辑、删除、发布/下架、真实容量与报名数 |
 | 报名（Registration） | 报名页只 `redirectTo` 成功页 | 真实写入报名记录、查看/取消报名、管理员看报名名单 |
 | 心动资料（Heart Profile） | 我的资料只读展示 | 创建/编辑/删除自己的资料、上传照片、发布/隐藏 |
-| 谁喜欢谁（Likes/Match） | 滑卡 like/pass 只切下一张 | 真实记录喜欢、互相喜欢生成匹配、查看收到的喜欢、撤销喜欢 |
+| 谁对谁的态度（Attitude/Match） | 滑卡只在本地切下一张 | 真实记录喜欢态度、互相喜欢生成匹配、查看收到的喜欢、撤销喜欢 |
 
 ---
 
@@ -178,25 +178,22 @@ docs/FEATURE_DESIGN.md（本文件）
 | `status` | string | `'draft'` \| `'published'` |
 | `createdAt` / `updatedAt` | date | |
 
-> 派生统计 `receivedLikes` / `matchCount` 不存这里，按 `likes` 集合实时计算；互相心动由双方 active like 推导。
+> 派生统计 `receivedLikes` / `matchCount` 不存这里，按 `attitudes` 集合实时计算；互相心动由双方当前的 like 态度推导。
 
-### 4.5 `likes` — 喜欢（谁喜欢谁）
-新集合，替代滑卡只切下一张的假交互。
+### 4.5 `attitudes` — 态度（谁对谁是什么态度）
+新集合，记录一个用户此刻对另一个用户的态度。没有记录就表示当前没有态度。
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `_id` | string | 自动 |
-| `_openid` | string | 发起喜欢的人（fromOpenid） |
-| `fromProfileId` | string | 发起方资料 id |
-| `toProfileId` | string | 被喜欢方资料 id |
-| `toOpenid` | string | 被喜欢方 openid（便于查"谁喜欢我"） |
-| `action` | string | `'like'` \| `'pass'`（pass 可选记录，用于不再重复推送） |
-| `status` | string | `'active'` \| `'cancelled'` |
-| `createdAt` | date | |
+| `_openid` | string | 持有态度的人 |
+| `toOpenid` | string | 被持有态度的人 |
+| `attitude` | string | `'like'` \| `'block'`；当前版本只写入 `like` |
+| `createdAt` / `updatedAt` | date | |
 
-唯一约束（逻辑层）：`fromProfileId + toProfileId` 一条。
+唯一约束（逻辑层）：`_openid + toOpenid` 一条。撤回喜欢时直接删除这条记录；不会保留“没点过喜欢”或“已撤回”的数据库状态。
 
 ### 4.6 互相喜欢的判定
-不设 `matches` 集合。只要 `likes` 中同时存在 A → B 与 B → A 的 active like，即认为双方互相心动。撤销任意一方 like 后，这组互相心动自然消失。
+不设 `matches` 集合。只要 `attitudes` 中同时存在 A → B 与 B → A 的 `like` 态度，即认为双方互相心动。撤销任意一方 like 后，对应 attitude 记录被删除，这组互相心动自然消失。
 
 旧版 `matches` 集合不再参与读取或兼容。
 
@@ -278,31 +275,31 @@ docs/FEATURE_DESIGN.md（本文件）
   - 管理员侧：`pages/admin-heart-profile/admin-heart-profile.js` 的 `toggle()` 当前改本地内存（`store.toggleVisibility` 改 `data.HEART_PROFILES`）——改为调云函数改 `heartProfiles.visible` + 写 `flag`。`admin-heart` 列表改云端读。
 
 #### F-H5 浏览候选资料（滑卡） **[云][UI]**
-- **云**：查 `heartProfiles.where({visible:true, status:'published', _openid: _.neq(me)})`，并排除已经 like/pass 过的（join `likes`）。
+- **云**：查 `heartProfiles.where({visible:true, status:'published', _openid: _.neq(me)})`，并排除当前用户已经有 attitude 的人（例如已 like 或未来的 block）。
 - **UI**：`components/home-views/heart/heart.js` 的 `HEART_CANDIDATES` 改为云端拉取队列；`pages/candidate/candidate.js` 详情改云端读。
 
 ---
 
-### 5.4 谁喜欢谁（Likes / Match）CRUD
+### 5.4 谁喜欢谁（Attitude / Match）CRUD
 
-#### F-L1 发起喜欢 / Pass **[云][UI]**
-- **云**：`like` 云函数 `action:'like'|'pass'` 写 `likes`（去重）；若 `like` 且存在反向 active like，返回 `{matched:true, profile}`，不额外写匹配集合。
-- **UI**：`components/home-views/heart/heart.js` 的 `onLike()/onPass()` 调云函数；返回 `matched:true` 时保留当前卡片，显示金边庆祝态和「查看详情 / 继续划卡」操作。若 match 从详情页触发，返回划卡页展示同一庆祝态。
+#### F-L1 发起喜欢 / 跳过 **[云][UI]**
+- **云**：`like` 云函数收到目标资料 id 后只用它查出对方 `openid`，然后写 `attitudes` 的 `_openid → toOpenid, attitude:'like'`。若存在反向 like 态度，返回 `{matched:true, profile}`，不额外写匹配集合。跳过只推进本次划卡会话，不写数据库。
+- **UI**：`components/home-views/heart/heart.js` 的 `onLike()/onSkip()` 分别调云函数和本地 session；返回 `matched:true` 时保留当前卡片，显示金边庆祝态和「查看详情 / 继续划卡」操作。若 match 从详情页触发，返回划卡页展示同一庆祝态。
 
 #### F-L2 查看收到的喜欢 **[云][UI]**
-- **云**：查 `likes.where({toOpenid: me, action:'like', status:'active'})` 计数与列表。匿名展示时只返回计数（对应当前 `receivedLikeCount`）。
+- **云**：查 `attitudes.where({toOpenid: me, attitude:'like'})` 计数与列表。匿名展示时只返回计数（对应当前 `receivedLikeCount`）。
 - **UI**：`my-heart` 的"收到的喜欢"匿名提示（`computeAnon` 现基于写死的 `receivedLikeCount`）改为真实计数；可设计是否展示具体来源（产品决定，见 §9）。
 
 #### F-L3 查看互相喜欢（匹配） **[云][UI]**
-- **云**：查当前用户收到的 active like 与发出的 active like，按双方关系求交集。
+- **云**：查当前用户收到的 like 态度与发出的 like 态度，按双方关系求交集。
 - **UI**：`my-heart` 的"互相心动"tab 改云端读，数量按实际列表长度显示。
 
 #### F-L4 撤销喜欢 / 取消匹配 **[云][UI]**
-- **云**：`like` 云函数 `action:'cancel'`：置当前用户对目标资料的 like 为 `cancelled`。互相心动由 active like 推导，不需要额外更新匹配记录。
+- **云**：`like` 云函数 `action:'cancel'`：删除当前用户对目标用户的 `like` attitude 记录。互相心动由当前 like 态度推导，不需要额外更新匹配记录。
 - **UI**：候选详情/匹配列表增加"撤销"操作 + 确认。
 
 #### F-L5 管理员查看全站匹配流 **[云][UI]**
-- **云**：管理员读取 active likes 后推导互相心动列表。
+- **云**：管理员读取 like attitudes 后推导互相心动列表。
 - **UI**：`components/home-views/admin-heart/admin-heart.js` 的 `matchPairs` 改云端读；`todayLikes`/`totalMatches` 改真实聚合。
 
 ---
@@ -318,7 +315,7 @@ docs/FEATURE_DESIGN.md（本文件）
 | `registration` | `create/cancel` | `{ eventId, formData? }` | 登录用户 | 事务维护 `going` |
 | `registration` | `listByEvent` | `{ eventId }` | **admin** | 报名名单 |
 | `heartProfile` | `upsert/delete/setVisibility` | 资料字段 / `{visible,flag}` | 本人；`setVisibility+flag` 限 admin | |
-| `like` | `like/pass/cancel` | `{ toProfileId }` | 登录用户 | 事务生成/解除 match |
+| `like` | `like/cancel` | `{ targetProfileId }` | 登录用户 | 写入/删除 like attitude，推导 match |
 | `seed` | — | — | **admin**，一次性 | 把 `data.js` 种子写入各集合 |
 
 前端封装（`utils/cloud.js`）：
@@ -348,7 +345,7 @@ function callFn(name, payload) {
 | `admin-events` | 静态活动 | 云端按 status 查 + 新建入口 + 删除/发布 |
 | `admin-edit` | **不保存** | F-E2/E3/E4 完整表单 + 保存/删除 + 封面上传 |
 | **`admin-registrations`** (新) | — | F-R4 报名名单 |
-| `heart` | 假滑卡 | F-H5 云端候选 + F-L1 真实 like/pass |
+| `heart` | 假滑卡 | F-H5 云端候选 + F-L1 真实 like attitude |
 | `candidate` | 内存读 | 云端读 + 撤销喜欢 |
 | `my-heart` | 写死资料/喜欢 | F-H1/H4 资料 + F-L2/L3 喜欢与匹配 |
 | **`heart-edit`** (新) | — | F-H2/H3 资料编辑 + 照片上传 |
@@ -366,7 +363,7 @@ function callFn(name, payload) {
 - **数据库安全规则**（前端直读时）：
   - `events`：所有人可读 `status=='published'`；写操作仅云函数。
   - `heartProfiles`：可读 `visible==true`；本人可读自己全部；写仅云函数/本人。
-  - `registrations` / `likes`：仅本人相关可读，写仅云函数。
+  - `registrations` / `attitudes`：仅本人相关可读，写仅云函数。
 - **校验**：所有写入做字段白名单 + 枚举校验，防止脏数据。
 - **隐私**："收到的喜欢"默认匿名计数；是否暴露来源由产品确认（§9）。
 
@@ -409,4 +406,4 @@ function callFn(name, payload) {
 | F-E1~E5 | 活动 查/增/改/删/状态 | Events |
 | F-R1~R5 | 报名 创建/查/取消/名单/统计 | Registration |
 | F-H1~H5 | 心动资料 查/增改/照片/可见性/浏览 | Heart Profile |
-| F-L1~L5 | 喜欢 发起/收到/匹配/撤销/管理员流 | Likes/Match |
+| F-L1~L5 | 态度 发起喜欢/收到/匹配/撤销/管理员流 | Attitude/Match |

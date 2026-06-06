@@ -1,11 +1,11 @@
-// like domain — 谁喜欢谁 / 互相心动. Records active likes. A mutual match is
-// derived from active likes in both directions (no separate matches collection).
+// like domain — 谁喜欢谁 / 互相心动. The persisted relation is a user attitude:
+// one user can currently hold a `like` attitude toward another user.
 const { db } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
 const { requireAdmin, requireOnboarded } = require('./lib-auth');
 const { myProfile, canActOnProfile, publicProfile } = require('./lib-heart');
 
-const likes = db.collection('likes');
+const attitudes = db.collection('attitudes');
 
 function snap(p) {
   const profile = publicProfile(p);
@@ -43,7 +43,7 @@ function latestByOpenid(rows, field) {
   });
   return byOpenid;
 }
-function mutualsFromLikes(incoming, outgoing) {
+function mutualsFromAttitudes(incoming, outgoing) {
   const outgoingByOpenid = latestByOpenid(outgoing, 'toOpenid');
   const seen = {};
   const mutuals = [];
@@ -59,7 +59,7 @@ function mutualsFromLikes(incoming, outgoing) {
   mutuals.sort((a, b) => timeOf(b.matchedAt) - timeOf(a.matchedAt));
   return mutuals;
 }
-function mutualPairsFromLikes(rows) {
+function mutualPairsFromAttitudes(rows) {
   const byDirection = {};
   rows.forEach((row) => {
     if (!row._openid || !row.toOpenid) return;
@@ -102,20 +102,20 @@ async function like(event, ctx) {
   const to = toDoc.data;
   if (!canActOnProfile(me, to, { requireVisible: true })) return fail(403, 'forbidden');
 
-  const existing = await likes.where({ _openid: ctx.OPENID, toOpenid: to._openid }).limit(1).get();
+  const existing = await attitudes.where({ _openid: ctx.OPENID, toOpenid: to._openid }).limit(1).get();
   if (existing.data.length) {
-    await likes.doc(existing.data[0]._id).update({ data: {
-      toOpenid: to._openid, action: 'like', status: 'active', updatedAt: db.serverDate(),
+    await attitudes.doc(existing.data[0]._id).update({ data: {
+      toOpenid: to._openid, attitude: 'like', updatedAt: db.serverDate(),
     } });
   } else {
-    await likes.add({ data: {
+    await attitudes.add({ data: {
       _openid: ctx.OPENID, toOpenid: to._openid,
-      action: 'like', status: 'active', createdAt: db.serverDate(),
+      attitude: 'like', createdAt: db.serverDate(),
     } });
   }
 
-  const recip = await likes.where({
-    _openid: to._openid, toOpenid: ctx.OPENID, action: 'like', status: 'active',
+  const recip = await attitudes.where({
+    _openid: to._openid, toOpenid: ctx.OPENID, attitude: 'like',
   }).limit(1).get();
   if (!recip.data.length) return ok({ matched: false });
   return ok({ matched: true, profile: snap(to) });
@@ -128,30 +128,32 @@ async function cancel(event, ctx) {
   if (!targetProfileId) return fail(400, 'missing_targetProfileId');
   const toDoc = await db.collection('heartProfiles').doc(targetProfileId).get().catch(() => null);
   if (!toDoc || !toDoc.data) return fail(404, 'target_not_found');
-  const ex = await likes.where({
-    _openid: ctx.OPENID, toOpenid: toDoc.data._openid, action: 'like', status: 'active',
-  }).limit(1).get();
-  if (ex.data.length) await likes.doc(ex.data[0]._id).update({ data: { status: 'cancelled' } });
+  const ex = await attitudes.where({
+    _openid: ctx.OPENID, toOpenid: toDoc.data._openid, attitude: 'like',
+  }).get();
+  for (const row of ex.data || []) {
+    await attitudes.doc(row._id).remove();
+  }
   return ok({});
 }
 
 async function receivedCount(event, ctx) {
   const loggedOut = await requireOnboarded(ctx.OPENID);
   if (loggedOut) return loggedOut;
-  const incoming = await likes.where({ toOpenid: ctx.OPENID, action: 'like', status: 'active' }).limit(500).get();
-  const outgoing = await likes.where({ _openid: ctx.OPENID, action: 'like', status: 'active' }).limit(500).get();
+  const incoming = await attitudes.where({ toOpenid: ctx.OPENID, attitude: 'like' }).limit(500).get();
+  const outgoing = await attitudes.where({ _openid: ctx.OPENID, attitude: 'like' }).limit(500).get();
   return ok({
     receivedLikeCount: incoming.data.length,
-    matchCount: mutualsFromLikes(incoming.data, outgoing.data).length,
+    matchCount: mutualsFromAttitudes(incoming.data, outgoing.data).length,
   });
 }
 
 async function myMatches(event, ctx) {
   const loggedOut = await requireOnboarded(ctx.OPENID);
   if (loggedOut) return loggedOut;
-  const incoming = await likes.where({ toOpenid: ctx.OPENID, action: 'like', status: 'active' }).limit(500).get();
-  const outgoing = await likes.where({ _openid: ctx.OPENID, action: 'like', status: 'active' }).limit(500).get();
-  const mutuals = mutualsFromLikes(incoming.data, outgoing.data);
+  const incoming = await attitudes.where({ toOpenid: ctx.OPENID, attitude: 'like' }).limit(500).get();
+  const outgoing = await attitudes.where({ _openid: ctx.OPENID, attitude: 'like' }).limit(500).get();
+  const mutuals = mutualsFromAttitudes(incoming.data, outgoing.data);
   const list = [];
   for (const mutual of mutuals) {
     const other = await profileByOpenid(mutual.otherOpenid);
@@ -169,9 +171,9 @@ async function myMatches(event, ctx) {
 async function adminRecent(event, ctx) {
   const denied = await requireAdmin(ctx.OPENID);
   if (denied) return denied;
-  const todayLikes = (await likes.where({ action: 'like', status: 'active' }).count()).total;
-  const allLikes = await likes.where({ action: 'like', status: 'active' }).limit(500).get();
-  const pairs = mutualPairsFromLikes(allLikes.data);
+  const todayLikes = (await attitudes.where({ attitude: 'like' }).count()).total;
+  const allLikes = await attitudes.where({ attitude: 'like' }).limit(500).get();
+  const pairs = mutualPairsFromAttitudes(allLikes.data);
   const matchPairs = [];
   for (const pair of pairs.slice(0, 20)) {
     const a = await profileByOpenid(pair.aOpenid);
@@ -198,13 +200,13 @@ async function adminSeedLike(event, ctx) {
   const toDoc = await db.collection('heartProfiles').doc(targetProfileId).get().catch(() => null);
   const toOpenid = toDoc && toDoc.data ? toDoc.data._openid : null;
   if (!toOpenid) return fail(404, 'target_not_found');
-  const ex = await likes.where({ _openid: fromOpenid, toOpenid }).limit(1).get();
+  const ex = await attitudes.where({ _openid: fromOpenid, toOpenid }).limit(1).get();
   if (ex.data.length) {
-    await likes.doc(ex.data[0]._id).update({ data: { toOpenid, action: 'like', status: 'active', updatedAt: db.serverDate() } });
+    await attitudes.doc(ex.data[0]._id).update({ data: { toOpenid, attitude: 'like', updatedAt: db.serverDate() } });
   } else {
-    await likes.add({ data: {
+    await attitudes.add({ data: {
       _openid: fromOpenid, toOpenid,
-      action: 'like', status: 'active', createdAt: db.serverDate(),
+      attitude: 'like', createdAt: db.serverDate(),
     } });
   }
   return ok({});

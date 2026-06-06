@@ -12,7 +12,7 @@ const _ = db.command;
 
 const PROD_ENV = 'funky-lobby-release-env-d3a9637e';
 const E2E_CLOUD_ENV = 'cloud1-d5gbek9nyfa557917';
-const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'likes', 'settings'];
+const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'attitudes', 'settings'];
 const EVENT_ID = 'e2e-main-event';
 const PAST_REGISTERED_ONLY = 'e2e-past-registered';
 const PAST_FAVORITE_ONLY = 'e2e-past-favorite';
@@ -408,11 +408,10 @@ async function seedRegistration(openid, eventId) {
 }
 
 async function seedIncomingLike(openid) {
-  await addDoc('likes', {
+  await addDoc('attitudes', {
     _openid: MUTUAL_OPENID,
     toOpenid: openid,
-    action: 'like',
-    status: 'active',
+    attitude: 'like',
     createdAt: db.serverDate(),
   });
 }
@@ -423,7 +422,7 @@ async function snapshot() {
   const events = await db.collection('events').limit(100).get();
   const registrations = await db.collection('registrations').limit(100).get();
   const heartProfiles = await db.collection('heartProfiles').limit(100).get();
-  const likes = await db.collection('likes').limit(100).get();
+  const attitudes = await db.collection('attitudes').limit(100).get();
   return ok({
     openid: OPENID,
     currentUser: (users.data || []).find((u) => u._id === OPENID) || null,
@@ -431,12 +430,12 @@ async function snapshot() {
     events: events.data || [],
     registrations: registrations.data || [],
     heartProfiles: heartProfiles.data || [],
-    likes: likes.data || [],
+    attitudes: attitudes.data || [],
   });
 }
 
-async function clearLikes() {
-  return ok({ removed: await clearCollection('likes') });
+async function clearAttitudes() {
+  return ok({ removed: await clearCollection('attitudes') });
 }
 
 async function clearMyLike(event) {
@@ -444,13 +443,13 @@ async function clearMyLike(event) {
   if (!event.targetProfileId) return fail(400, 'missing_targetProfileId');
   const target = await db.collection('heartProfiles').doc(event.targetProfileId).get().catch(() => null);
   if (!target || !target.data) return fail(404, 'target_not_found');
-  const found = await db.collection('likes')
-    .where({ _openid: OPENID, toOpenid: target.data._openid, action: 'like', status: 'active' })
+  const found = await db.collection('attitudes')
+    .where({ _openid: OPENID, toOpenid: target.data._openid, attitude: 'like' })
     .get();
   for (const row of found.data || []) {
-    await db.collection('likes').doc(row._id).update({ data: { status: 'cancelled' } });
+    await db.collection('attitudes').doc(row._id).remove();
   }
-  return ok({ updated: (found.data || []).length });
+  return ok({ removed: (found.data || []).length });
 }
 
 async function markMyProfilesSeen(event) {
@@ -490,7 +489,7 @@ exports.main = async (event) => {
       await seedIncomingLike(OPENID);
       return ok({});
     }
-    if (action === 'clearLikes') return await clearLikes();
+    if (action === 'clearAttitudes') return await clearAttitudes();
     if (action === 'clearMyLike') return await clearMyLike(event);
     if (action === 'markMyProfilesSeen') return await markMyProfilesSeen(event);
     if (action === 'updateHeartProfile') return await updateHeartProfile(event);

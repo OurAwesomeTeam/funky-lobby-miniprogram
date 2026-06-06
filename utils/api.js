@@ -100,7 +100,7 @@ function adminUpdateHeartProfile(id, patch) {
   return cloud.callFn('heartProfile', Object.assign({ action: 'adminUpdate', id }, patch));
 }
 
-// ── Likes / mutuals ──
+// ── Attitudes / mutuals ──
 function likeHeartUser(targetProfileId) { return cloud.callFn('like', { action: 'like', targetProfileId }); }
 function cancelHeartUserLike(targetProfileId) { return cloud.callFn('like', { action: 'cancel', targetProfileId }); }
 function heartReceivedCount() {

@@ -15,7 +15,7 @@
 **无需手动创建**：`seed` 云函数运行时会通过 `db.createCollection` 自动建好这 6 个集合：
 
 ```
-users  events  registrations  heartProfiles  likes  settings
+users  events  registrations  heartProfiles  attitudes  settings
 ```
 
 （如需手动，也可在 云开发控制台 → 数据库 新建，名字必须一致。）
@@ -38,7 +38,7 @@ users  events  registrations  heartProfiles  likes  settings
 { "read": "doc.visible == true || doc._openid == auth.openid", "write": "doc._openid == auth.openid" }
 ```
 
-**users / registrations / likes / settings**（客户端不直读；统一走云函数）
+**users / registrations / attitudes / settings**（客户端不直读；统一走云函数）
 ```json
 { "read": false, "write": false }
 ```
@@ -78,7 +78,7 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
      ```js
      wx.cloud.callFunction({ name: 'seed', data: { resetHeartData: true } })
      ```
-     这只会删除并重建 `heartProfiles` / `likes`，不会改活动、报名和门店设置。
+     这只会删除并重建 `heartProfiles` / `attitudes`，不会改活动、报名和门店设置。
 
 ## 6. 验证
 
@@ -116,9 +116,9 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 
 | 集合 | 索引字段（顺序） | 支撑查询 |
 |---|---|---|
-| `likes` | `_openid` ↑, `toOpenid` ↑ | like/cancel 按“当前用户 → 对方用户”查找同一条喜欢记录，避免重复写入，也用于撤回喜欢 |
-| `likes` | `toOpenid` ↑, `action` ↑, `status` ↑ | receivedCount / myMatches（收到的） |
-| `likes` | `_openid` ↑, `action` ↑, `status` ↑ | browse 读取当前用户已喜欢过的人并从候选列表排除；myMatches（发出的） |
+| `attitudes` | `_openid` ↑, `toOpenid` ↑ | like/cancel 按“当前用户 → 对方用户”查找同一条态度记录；撤回喜欢时删除这条记录 |
+| `attitudes` | `toOpenid` ↑, `attitude` ↑ | receivedCount / myMatches 读取别人对当前用户的 like 态度 |
+| `attitudes` | `_openid` ↑, `attitude` ↑ | browse 读取当前用户已有态度的人并从候选列表排除；myMatches 读取当前用户发出的 like 态度 |
 | `registrations` | `_openid` ↑, `eventId` ↑ | 报名去重 / isRegistered / cancel / listMine |
 | `heartProfiles` | `_openid` ↑ | myProfile（每次 heart/like 都先查） |
 | `events` | `status` ↑, `date` ↑ | list 排序 |

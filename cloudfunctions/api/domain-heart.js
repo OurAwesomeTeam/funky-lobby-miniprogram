@@ -171,8 +171,8 @@ async function browse(event, ctx) {
     return ok(await browsePublicProfiles(limit, ctx.OPENID));
   }
 
-  const seen = await db.collection('likes')
-    .where({ _openid: ctx.OPENID, action: 'like', status: 'active' }).limit(500).get();
+  const seen = await db.collection('attitudes')
+    .where({ _openid: ctx.OPENID }).limit(500).get();
   const excludeOpenids = seen.data.map((l) => l.toOpenid).filter(Boolean);
   const where = {
     visible: true,
