@@ -3,13 +3,13 @@
 //
 // Idempotent: skips inserting docs whose _id / _openid already exist, so it is
 // safe to re-run. Pass { resetHeartData: true } only after confirming that old
-// heartProfiles / likes should be deleted and rebuilt from the new seed shape.
+// heartProfiles / attitudes should be deleted and rebuilt from the new seed shape.
 const cloud = require('wx-server-sdk');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const seed = require('./seedData.js');
 
-const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'likes', 'settings'];
+const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'attitudes', 'settings'];
 
 // Create the collections if they don't exist yet. createCollection throws
 // when the collection already exists (error -501007 / ResourceUnavailable);
@@ -60,7 +60,7 @@ async function clearCollection(name) {
 async function clearHeartData() {
   return {
     heartProfiles: await clearCollection('heartProfiles'),
-    likes: await clearCollection('likes'),
+    attitudes: await clearCollection('attitudes'),
   };
 }
 

@@ -246,6 +246,16 @@ function profileOpenid(snap, profileId) {
   return profile && profile._openid;
 }
 
+function hasLikeAttitude(snap, targetProfileId, fromOpenid) {
+  const targetOpenid = profileOpenid(snap, targetProfileId);
+  if (!targetOpenid) return false;
+  return ((snap && snap.attitudes) || []).some((row) => (
+    row.toOpenid === targetOpenid &&
+    row.attitude === 'like' &&
+    (!fromOpenid || row._openid === fromOpenid)
+  ));
+}
+
 async function mineTap(page, selector) {
   const host = await mineEl(page);
   // Prefer scoping into the component; fall back to a page-wide match.
@@ -790,13 +800,10 @@ async function testHeartLoginGateActions(miniProgram, envId) {
   let snap = await waitForSnapshot(
     miniProgram,
     envId,
-    (s) => {
-      const targetOpenid = profileOpenid(s, likeTargetId);
-      return !!targetOpenid && s.likes.some((l) => l.toOpenid === targetOpenid && l.action === 'like' && l.status === 'active');
-    },
+    (s) => hasLikeAttitude(s, likeTargetId),
     '登录后已有资料继续执行喜欢动作',
   );
-  assert(snap.likes.some((l) => l.toOpenid === profileOpenid(snap, likeTargetId) && l.action === 'like' && l.status === 'active'), '登录后已有资料时没有继续执行喜欢动作');
+  assert(hasLikeAttitude(snap, likeTargetId), '登录后已有资料时没有继续执行喜欢动作');
 
   await resetData(miniProgram, envId, { userRole: 'user' });
   await signOutCurrentUser(miniProgram);
@@ -813,7 +820,7 @@ async function testHeartLoginGateActions(miniProgram, envId) {
   await waitForData(page, (d) => d.loading === false && d.needsProfile === true, '登录后无资料提示创建资料');
   snap = await snapshot(miniProgram, envId);
   assert(
-    !snap.likes.some((l) => l.toOpenid === profileOpenid(snap, blockedLikeTargetId) && l._openid === snap.openid && l.status === 'active'),
+    !hasLikeAttitude(snap, blockedLikeTargetId, snap.openid),
     '登录后无资料时不应写入喜欢记录',
   );
 
@@ -890,7 +897,7 @@ async function testHeartActions(miniProgram, envId) {
   await tap(page, '[data-testid="candidate-skip-button"]');
   await sleep(1000);
   let snap = await snapshot(miniProgram, envId);
-  assert(!snap.likes.some((l) => l.toOpenid === profileOpenid(snap, HEART.skipTargetId) && l.status === 'active'), '详情页跳过不应写入 active 记录');
+  assert(!hasLikeAttitude(snap, HEART.skipTargetId), '详情页跳过不应写入 like 态度');
   const host = await waitForRoute(miniProgram, '/pages/home/home', 15000);
   await waitForData(
     host,
@@ -905,8 +912,8 @@ async function testHeartActions(miniProgram, envId) {
   await tap(page, '[data-testid="candidate-like-button"]');
   await sleep(1000);
   snap = await snapshot(miniProgram, envId);
-  assert(snap.likes.some((l) => l.toOpenid === profileOpenid(snap, HEART.likeTargetId) && l.action === 'like' && l.status === 'active'), '喜欢没有写入 active like');
-  assert(!snap.likes.some((l) => l.fromProfileId || l.toProfileId), 'like 记录不应保存 profile id');
+  assert(hasLikeAttitude(snap, HEART.likeTargetId), '喜欢没有写入 like 态度');
+  assert(!snap.attitudes.some((row) => row.action || row.status || row.fromProfileId || row.toProfileId), 'attitude 记录不应保存 action/status/profile id');
 
   await helper(miniProgram, envId, 'clearMyLike', { targetProfileId: HEART.mutualTargetId });
   page = await relaunch(miniProgram, '/pages/heart/heart');
