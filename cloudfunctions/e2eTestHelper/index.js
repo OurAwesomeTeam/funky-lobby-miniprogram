@@ -410,8 +410,6 @@ async function seedRegistration(openid, eventId) {
 async function seedIncomingLike(openid) {
   await addDoc('likes', {
     _openid: MUTUAL_OPENID,
-    fromProfileId: MUTUAL_TARGET,
-    toProfileId: 'e2e-heart-current',
     toOpenid: openid,
     action: 'like',
     status: 'active',
@@ -443,9 +441,11 @@ async function clearLikes() {
 
 async function clearMyLike(event) {
   const { OPENID } = cloud.getWXContext();
-  if (!event.toProfileId) return fail(400, 'missing_toProfileId');
+  if (!event.targetProfileId) return fail(400, 'missing_targetProfileId');
+  const target = await db.collection('heartProfiles').doc(event.targetProfileId).get().catch(() => null);
+  if (!target || !target.data) return fail(404, 'target_not_found');
   const found = await db.collection('likes')
-    .where({ _openid: OPENID, toProfileId: event.toProfileId, status: 'active' })
+    .where({ _openid: OPENID, toOpenid: target.data._openid, action: 'like', status: 'active' })
     .get();
   for (const row of found.data || []) {
     await db.collection('likes').doc(row._id).update({ data: { status: 'cancelled' } });

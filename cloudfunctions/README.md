@@ -116,9 +116,9 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 
 | 集合 | 索引字段（顺序） | 支撑查询 |
 |---|---|---|
-| `likes` | `_openid` ↑, `toProfileId` ↑ | browse 查询当前用户已喜欢过的资料并从候选列表排除；like/cancel 查找当前用户对某个目标资料的喜欢记录 |
+| `likes` | `_openid` ↑, `toOpenid` ↑ | like/cancel 按“当前用户 → 对方用户”查找同一条喜欢记录，避免重复写入，也用于撤回喜欢 |
 | `likes` | `toOpenid` ↑, `action` ↑, `status` ↑ | receivedCount / myMatches（收到的） |
-| `likes` | `_openid` ↑, `action` ↑, `status` ↑ | myMatches（发出的） |
+| `likes` | `_openid` ↑, `action` ↑, `status` ↑ | browse 读取当前用户已喜欢过的人并从候选列表排除；myMatches（发出的） |
 | `registrations` | `_openid` ↑, `eventId` ↑ | 报名去重 / isRegistered / cancel / listMine |
 | `heartProfiles` | `_openid` ↑ | myProfile（每次 heart/like 都先查） |
 | `events` | `status` ↑, `date` ↑ | list 排序 |

@@ -67,7 +67,7 @@ module.exports = {
 
   like() {
     if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.like(); }); return; }
-    api.likeProfile(this.id)
+    api.likeHeartUser(this.id)
       .then((r) => {
         if (r && r.matched) heartMatchEvents.setPendingMatch(r.profile);
         this.back();
@@ -83,7 +83,7 @@ module.exports = {
   },
   undo() {
     if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.undo(); }); return; }
-    api.cancelLike(this.id).then(() => this.back()).catch(() => this.back());
+    api.cancelHeartUserLike(this.id).then(() => this.back()).catch(() => this.back());
   },
 
   promptCreate() {

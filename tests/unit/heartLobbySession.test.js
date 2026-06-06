@@ -110,7 +110,7 @@ async function testLikeContinuesAfterLoginWhenProfileExists() {
   const { session, view } = createHarness({
     api: {
       myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-      likeProfile(id) {
+      likeHeartUser(id) {
         liked.push(id);
         return Promise.resolve({ matched: false });
       },
@@ -159,7 +159,7 @@ async function testSkipAdvancesWithoutWritingLike() {
   const liked = [];
   const { session, view } = createHarness({
     api: {
-      likeProfile(id) {
+      likeHeartUser(id) {
         liked.push(id);
         return Promise.resolve({ matched: false });
       },
@@ -197,7 +197,7 @@ async function testLikeLastCardRefillsDeck() {
   const { session, view } = createHarness({
     api: {
       myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-      likeProfile(id) {
+      likeHeartUser(id) {
         calls.push(['like', id]);
         return Promise.resolve({ matched: false });
       },
@@ -219,7 +219,7 @@ async function testMatchedKeepsCurrentCard() {
   const { session, view } = createHarness({
     api: {
       myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-      likeProfile() {
+      likeHeartUser() {
         return Promise.resolve({
           matched: true,
           profile: { profileId: 'like-target', displayName: 'Match', gender: 'female', photo: '/m.jpg' },

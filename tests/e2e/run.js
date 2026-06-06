@@ -241,6 +241,11 @@ function hasProfileRow(data, key, value) {
   )));
 }
 
+function profileOpenid(snap, profileId) {
+  const profile = ((snap && snap.heartProfiles) || []).find((p) => p._id === profileId);
+  return profile && profile._openid;
+}
+
 async function mineTap(page, selector) {
   const host = await mineEl(page);
   // Prefer scoping into the component; fall back to a page-wide match.
@@ -785,10 +790,13 @@ async function testHeartLoginGateActions(miniProgram, envId) {
   let snap = await waitForSnapshot(
     miniProgram,
     envId,
-    (s) => s.likes.some((l) => l.toProfileId === likeTargetId && l.action === 'like' && l.status === 'active'),
+    (s) => {
+      const targetOpenid = profileOpenid(s, likeTargetId);
+      return !!targetOpenid && s.likes.some((l) => l.toOpenid === targetOpenid && l.action === 'like' && l.status === 'active');
+    },
     '登录后已有资料继续执行喜欢动作',
   );
-  assert(snap.likes.some((l) => l.toProfileId === likeTargetId && l.action === 'like' && l.status === 'active'), '登录后已有资料时没有继续执行喜欢动作');
+  assert(snap.likes.some((l) => l.toOpenid === profileOpenid(snap, likeTargetId) && l.action === 'like' && l.status === 'active'), '登录后已有资料时没有继续执行喜欢动作');
 
   await resetData(miniProgram, envId, { userRole: 'user' });
   await signOutCurrentUser(miniProgram);
@@ -805,7 +813,7 @@ async function testHeartLoginGateActions(miniProgram, envId) {
   await waitForData(page, (d) => d.loading === false && d.needsProfile === true, '登录后无资料提示创建资料');
   snap = await snapshot(miniProgram, envId);
   assert(
-    !snap.likes.some((l) => l.toProfileId === blockedLikeTargetId && l._openid === snap.openid && l.status === 'active'),
+    !snap.likes.some((l) => l.toOpenid === profileOpenid(snap, blockedLikeTargetId) && l._openid === snap.openid && l.status === 'active'),
     '登录后无资料时不应写入喜欢记录',
   );
 
@@ -882,7 +890,7 @@ async function testHeartActions(miniProgram, envId) {
   await tap(page, '[data-testid="candidate-skip-button"]');
   await sleep(1000);
   let snap = await snapshot(miniProgram, envId);
-  assert(!snap.likes.some((l) => l.toProfileId === HEART.skipTargetId && l.status === 'active'), '详情页跳过不应写入 active 记录');
+  assert(!snap.likes.some((l) => l.toOpenid === profileOpenid(snap, HEART.skipTargetId) && l.status === 'active'), '详情页跳过不应写入 active 记录');
   const host = await waitForRoute(miniProgram, '/pages/home/home', 15000);
   await waitForData(
     host,
@@ -897,9 +905,10 @@ async function testHeartActions(miniProgram, envId) {
   await tap(page, '[data-testid="candidate-like-button"]');
   await sleep(1000);
   snap = await snapshot(miniProgram, envId);
-  assert(snap.likes.some((l) => l.toProfileId === HEART.likeTargetId && l.action === 'like' && l.status === 'active'), '喜欢没有写入 active like');
+  assert(snap.likes.some((l) => l.toOpenid === profileOpenid(snap, HEART.likeTargetId) && l.action === 'like' && l.status === 'active'), '喜欢没有写入 active like');
+  assert(!snap.likes.some((l) => l.fromProfileId || l.toProfileId), 'like 记录不应保存 profile id');
 
-  await helper(miniProgram, envId, 'clearMyLike', { toProfileId: HEART.mutualTargetId });
+  await helper(miniProgram, envId, 'clearMyLike', { targetProfileId: HEART.mutualTargetId });
   page = await relaunch(miniProgram, '/pages/heart/heart');
   snap = await snapshot(miniProgram, envId);
   const mutual = snap.heartProfiles.find((p) => p._id === HEART.mutualTargetId);
@@ -935,7 +944,7 @@ async function testAdminHeartMatches(miniProgram, envId) {
 
   const liked = await callCloudRaw(miniProgram, 'like', {
     action: 'like',
-    toProfileId: HEART.mutualTargetId,
+    targetProfileId: HEART.mutualTargetId,
   });
   assert.strictEqual(liked && liked.code, 0, '管理员测试用户发起喜欢失败');
   assert.strictEqual(liked.data && liked.data.matched, true, '没有生成互相心动');
@@ -1098,7 +1107,7 @@ async function testVisualSnapshots(miniProgram, envId, options) {
   });
   const liked = await callCloudRaw(miniProgram, 'like', {
     action: 'like',
-    toProfileId: HEART.mutualTargetId,
+    targetProfileId: HEART.mutualTargetId,
   });
   assert.strictEqual(liked && liked.code, 0, '视觉快照准备互相心动失败');
   assert.strictEqual(liked.data && liked.data.matched, true, '视觉快照没有生成互相心动');

@@ -154,7 +154,7 @@ async function testLikeContinuesAfterLoginWhenProfileExists() {
   const view = loadHeartView({
     api: {
       myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-      likeProfile(id) {
+      likeHeartUser(id) {
         liked.push(id);
         return Promise.resolve({ matched: false });
       },
@@ -258,7 +258,7 @@ async function testLikeLastCardRefillsDeckAfterRemovingCurrent() {
   const view = loadHeartView({
     api: {
       myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-      likeProfile(id) {
+      likeHeartUser(id) {
         calls.push(['like', id]);
         return Promise.resolve({ matched: false });
       },

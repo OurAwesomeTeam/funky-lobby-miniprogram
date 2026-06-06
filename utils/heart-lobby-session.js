@@ -277,8 +277,8 @@ function createHeartLobbySession(adapter) {
     return runProfileAction(() => {
       const id = current.id || current._id;
       setViewState({ matchActionPending: true });
-      const likeProfile = api.likeProfile || (() => Promise.resolve({ matched: false }));
-      Promise.resolve(likeProfile(id)).then((result) => {
+      const likeHeartUser = api.likeHeartUser || (() => Promise.resolve({ matched: false }));
+      Promise.resolve(likeHeartUser(id)).then((result) => {
         if (result && result.matched) {
           showMatchCelebration(current, result.profile);
         } else {

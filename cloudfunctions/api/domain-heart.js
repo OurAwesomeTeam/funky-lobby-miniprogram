@@ -172,15 +172,14 @@ async function browse(event, ctx) {
   }
 
   const seen = await db.collection('likes')
-    .where({ _openid: ctx.OPENID, status: 'active' }).limit(500).get();
-  const excludeIds = seen.data.map((l) => l.toProfileId);
+    .where({ _openid: ctx.OPENID, action: 'like', status: 'active' }).limit(500).get();
+  const excludeOpenids = seen.data.map((l) => l.toOpenid).filter(Boolean);
   const where = {
     visible: true,
     status: 'published',
-    _openid: _.neq(ctx.OPENID),
+    _openid: _.nin([ctx.OPENID].concat(excludeOpenids)),
     gender: _.in(me.seekingGenders),
   };
-  if (excludeIds.length) where._id = _.nin(excludeIds);
 
   const candidates = [];
   let scanned = 0;
