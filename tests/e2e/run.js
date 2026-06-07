@@ -43,7 +43,7 @@ const CASES = [
   { suite: 'heart', name: '心动候选可见性', fn: testHeartCandidateVisibility },
   { suite: 'heart', name: '心动空 deck 收到资料更新后显示新卡', fn: testHeartRealtimeProfileUpdateRefillsEmptyDeck },
   { suite: 'heart', name: '心动未登录操作门禁', fn: testHeartLoginGateActions },
-  { suite: 'heart', name: '喜欢、跳过与互相心动', fn: testHeartActions },
+  { suite: 'heart', name: '喜欢、跳过、屏蔽与互相心动', fn: testHeartActions },
   { suite: 'heart', name: '管理员心动管理可见互相心动', fn: testAdminHeartMatches },
   { suite: 'heart', name: '上滑打开我的心动', fn: testHeartSwipeToMine },
   { suite: 'ui', name: 'UI 不被系统区域遮挡', fn: testSystemChromeSafeDisplay },
@@ -256,6 +256,16 @@ function hasLikeAttitude(snap, targetProfileId, fromOpenid) {
   ));
 }
 
+function hasBlockAttitude(snap, targetProfileId, fromOpenid) {
+  const targetOpenid = profileOpenid(snap, targetProfileId);
+  if (!targetOpenid) return false;
+  return ((snap && snap.attitudes) || []).some((row) => (
+    row.toOpenid === targetOpenid &&
+    row.attitude === 'block' &&
+    (!fromOpenid || row._openid === fromOpenid)
+  ));
+}
+
 async function mineTap(page, selector) {
   const host = await mineEl(page);
   // Prefer scoping into the component; fall back to a page-wide match.
@@ -263,6 +273,18 @@ async function mineTap(page, selector) {
   assert(el, `找不到元素：${selector}`);
   await el.tap();
   await sleep(400);
+}
+
+async function tapLeavingPage(page, selector) {
+  try {
+    await tap(page, selector);
+  } catch (e) {
+    if (String((e && e.message) || e).indexOf('page destroyed') !== -1) {
+      await sleep(800);
+      return;
+    }
+    throw e;
+  }
 }
 
 async function waitForMine(page, predicate, label, timeout) {
@@ -894,7 +916,7 @@ async function testHeartActions(miniProgram, envId) {
     '候选详情照片 swiper 切换',
   );
   assert.strictEqual(data.c.photo, secondPhoto, '候选详情 swiper 切换后没有显示第二张照片');
-  await tap(page, '[data-testid="candidate-skip-button"]');
+  await tapLeavingPage(page, '[data-testid="candidate-skip-button"]');
   await sleep(1000);
   let snap = await snapshot(miniProgram, envId);
   assert(!hasLikeAttitude(snap, HEART.skipTargetId), '详情页跳过不应写入 like 态度');
@@ -908,8 +930,18 @@ async function testHeartActions(miniProgram, envId) {
   const afterSkip = await readHeartDeckIds(miniProgram);
   assert.strictEqual(afterSkip.currentId, positioned.nextId, '详情页跳过没有推进 Heart deck 当前卡');
 
+  page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.skipTargetId}`);
+  await tapLeavingPage(page, '[data-testid="candidate-block-button"]');
+  snap = await waitForSnapshot(
+    miniProgram,
+    envId,
+    (s) => hasBlockAttitude(s, HEART.skipTargetId),
+    '详情页屏蔽写入 block 记录',
+  );
+  assert(hasBlockAttitude(snap, HEART.skipTargetId), '屏蔽没有写入 block attitude');
+
   page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.likeTargetId}`);
-  await tap(page, '[data-testid="candidate-like-button"]');
+  await tapLeavingPage(page, '[data-testid="candidate-like-button"]');
   await sleep(1000);
   snap = await snapshot(miniProgram, envId);
   assert(hasLikeAttitude(snap, HEART.likeTargetId), '喜欢没有写入 like 态度');
@@ -938,7 +970,7 @@ async function testHeartActions(miniProgram, envId) {
   assert((data.matches || []).some((m) => m.profileId === HEART.mutualTargetId), '互相心动列表没有对方资料');
 
   page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.mutualTargetId}&matched=1`);
-  await tap(page, '[data-testid="candidate-undo-button"]');
+  await tapLeavingPage(page, '[data-testid="candidate-undo-button"]');
   await sleep(1200);
   page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
   await mineTap(page, '[data-testid="heart-results-tab"]');
@@ -988,9 +1020,9 @@ async function testAdminHeartMatches(miniProgram, envId) {
     '管理员心动资料详情弹层',
   );
   await waitForText(host, '[data-testid="admin-heart-profile-page"]', 'E2E Mutual Target', '管理员心动资料详情昵称');
-  await waitForText(host, '[data-testid="admin-heart-profile-fact-work"]', '互联网 · 测试候选人', '管理员心动资料详情职业字段');
+  await waitForText(host, '[data-testid="admin-heart-profile-info-work"]', '互联网 · 测试候选人', '管理员心动资料详情职业字段');
   await waitForText(host, '[data-testid="admin-heart-profile-tagline"]', '这是一张自动化测试候选卡。', '管理员心动资料详情一句话介绍');
-  await waitForText(host, '[data-testid="admin-heart-profile-row-bio"]', '用于验证喜欢、跳过和互相心动结果。', '管理员心动资料详情用户介绍');
+  await waitForText(host, '[data-testid="admin-heart-profile-info-bio"]', '用于验证喜欢', '管理员心动资料详情用户介绍');
   assert(await host.$('[data-testid="admin-heart-profile-toggle"]'), '管理员心动资料详情缺少显示/隐藏按钮');
 }
 

@@ -1,5 +1,5 @@
 // like domain — 谁喜欢谁 / 互相心动. The persisted relation is a user attitude:
-// one user can currently hold a `like` attitude toward another user.
+// one user can currently hold a `like` or `block` attitude toward another user.
 const { db, _ } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
 const { requireAdmin, requireOnboarded } = require('./lib-auth');
@@ -114,10 +114,9 @@ async function currentLikeAttitudesForHeartUsers() {
   return rows;
 }
 
-async function like(event, ctx) {
+async function writeAttitude(targetProfileId, attitude, ctx) {
   const loggedOut = await requireOnboarded(ctx.OPENID);
   if (loggedOut) return loggedOut;
-  const targetProfileId = event.targetProfileId;
   if (!targetProfileId) return fail(400, 'missing_targetProfileId');
   const me = await myProfile(ctx.OPENID);
   if (!me) return fail(409, 'no_profile');
@@ -129,20 +128,33 @@ async function like(event, ctx) {
   const existing = await attitudes.where({ _openid: ctx.OPENID, toOpenid: to._openid }).limit(1).get();
   if (existing.data.length) {
     await attitudes.doc(existing.data[0]._id).update({ data: {
-      attitude: 'like', updatedAt: db.serverDate(),
+      attitude, updatedAt: db.serverDate(),
     } });
   } else {
     await attitudes.add({ data: {
       _openid: ctx.OPENID, toOpenid: to._openid,
-      attitude: 'like', createdAt: db.serverDate(),
+      attitude, createdAt: db.serverDate(),
     } });
   }
+  return { to };
+}
+
+async function like(event, ctx) {
+  const result = await writeAttitude(event.targetProfileId, 'like', ctx);
+  if (result && result.code) return result;
+  const to = result.to;
 
   const recip = await attitudes.where({
     _openid: to._openid, toOpenid: ctx.OPENID, attitude: 'like',
   }).limit(1).get();
   if (!recip.data.length) return ok({ matched: false });
   return ok({ matched: true, profile: snap(to) });
+}
+
+async function block(event, ctx) {
+  const result = await writeAttitude(event.targetProfileId, 'block', ctx);
+  if (result && result.code) return result;
+  return ok({ matched: false });
 }
 
 async function cancel(event, ctx) {
@@ -238,6 +250,7 @@ async function adminSeedLike(event, ctx) {
 module.exports = {
   actions: {
     like,
+    block,
     cancel,
     receivedCount,
     myMatches,

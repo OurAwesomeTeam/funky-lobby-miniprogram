@@ -37,7 +37,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 | `api ↳ event` | 活动 list/get/create/update/delete/publish、收藏、settings、dashboard | 读公开 / 写管理员 |
 | `api ↳ registration` | 报名 create/cancel/listMine/isRegistered/listByEvent（容量事务） | 登录 / 名单限管理员 |
 | `api ↳ heart` | 心动资料 mine/upsert/delete/setVisibility/browse/get/adminList/adminUpdate | `onboarded=true` / 管理员 |
-| `api ↳ like` | 喜欢 like/cancel + 基于双向 like attitude 推导互相心动、receivedCount/myMatches/adminRecent/adminSeedLike | `onboarded=true` / 管理员 |
+| `api ↳ like` | 喜欢 like/block/cancel + 基于双向 like attitude 推导互相心动、receivedCount/myMatches/adminRecent/adminSeedLike | `onboarded=true` / 管理员 |
 | `seed` | 一次性：建集合 + 示例心动资料 + settings + 设管理员（幂等；不生成活动） | 一次性 |
 | `migrateImages` | 维护工具：把图片引用批量改为云存储 fileID | 管理员 |
 
@@ -77,8 +77,8 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 | 心动资料 创建/编辑/删除（新页 `heart-edit`：性别/年龄/收入选择器、想认识多选、照片上传） | ✅ |
 | `my-heart` 资料展示 + 空态 + 编辑/删除 | ✅ |
 | 资料可见性：用户自管 + 管理员复核（`admin-heart` / `admin-heart-profile`） | ✅ |
-| 滑卡浏览（`heart` 云端候选队列，排除自己 + 已划过） | ✅ |
-| 喜欢 / 跳过 / 撤回（`candidate`、滑卡） | ✅ |
+| 滑卡浏览（`heart` 云端候选队列，排除自己 + 已喜欢/屏蔽） | ✅ |
+| 喜欢 / 跳过 / 屏蔽 / 撤回（`candidate`、滑卡） | ✅ |
 | 互相喜欢由双向 like attitude 推导 | ✅ |
 | 收到的喜欢（匿名计数）、互相心动列表 | ✅ |
 | 管理员：当前有效喜欢 / 匹配明细 | ✅ |
@@ -88,7 +88,7 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 |---|---|
 | 欢迎页直接进入 `discover`，不再强制登录（移除旧 `signin` 页） | ✅ |
 | 新组件 `login-sheet`（`chooseAvatar` 取头像 + 输入昵称）+ `utils/auth.js` 的 `ensureLogin` | ✅ |
-| 身份动作前置登录门禁：报名 `register`、心动资料 `heart-edit`、喜欢（`heart` / `candidate`） | ✅ |
+| 身份动作前置登录门禁：报名 `register`、心动资料 `heart-edit`、喜欢/屏蔽（`heart` / `candidate`） | ✅ |
 | `login` 云函数：携带 `profile` 时把用户标记为 `onboarded=true` | ✅ |
 | `profile` 页未登录态展示 + 登录按钮 | ✅ |
 | 欢迎页：wordmark 换成门店 logo（2/3 宽）、更新 CTA 文案 | ✅ |

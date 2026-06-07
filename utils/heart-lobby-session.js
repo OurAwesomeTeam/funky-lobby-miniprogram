@@ -308,6 +308,19 @@ function createHeartLobbySession(adapter) {
     return skipCurrent();
   }
 
+  function blockProfileFromDetail(id) {
+    const data = viewState();
+    const currentId = cardId(data.current);
+    if (!id || !currentId || String(currentId) !== String(id)) return false;
+    if (data.matchActionPending) return false;
+    if (adapter.resetCardDrag) adapter.resetCardDrag();
+    state.matchedProfile = null;
+    setViewState({ hasMatch: false, matchCelebrating: false, matchActionPending: false });
+    removeCardFromDeck(data.current);
+    refillDeckIfEmpty();
+    return true;
+  }
+
   function consumePendingMatch() {
     const pending = heartMatchEvents.consumePendingMatch();
     if (!pending) return false;
@@ -480,6 +493,7 @@ function createHeartLobbySession(adapter) {
     likeCurrent,
     skipCurrent,
     skipProfileFromDetail,
+    blockProfileFromDetail,
     openMineWithProfileGate,
     openCreateProfileAfterLogin,
     continueAfterMatch,

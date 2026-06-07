@@ -146,7 +146,7 @@ function FL_AdminHeartScreen() {
     },
   ];
 
-  const todayLikes = 47;
+  const totalLikes = 47;
   const totalMatches = matchPairs.length + 2;
 
   const openProfile = (id) => {
@@ -172,9 +172,9 @@ function FL_AdminHeartScreen() {
             <span className="fl-metric__sub">用户资料</span>
           </div>
           <div className="fl-metric">
-            <span className="fl-metric__num">{todayLikes}</span>
+            <span className="fl-metric__num">{totalLikes}</span>
             <span className="fl-metric__label">Likes</span>
-            <span className="fl-metric__sub">今日心动</span>
+            <span className="fl-metric__sub">全部心动</span>
           </div>
           <a href="#matches" className="fl-metric fl-metric--clickable">
             <span className="fl-metric__num">{totalMatches}</span>

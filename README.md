@@ -36,7 +36,7 @@ matching flow and a back-of-house admin mode.
 
 - **Welcome** → Check In → **Sign In** → Discover (user). "Staff Entrance" → admin mode.
 - Discover sorts events Registered → Favorited → others, each by date. Tap a card → Detail → Sign Up → Success. From the `home` host, these Back-capable screens open as right-slide overlays instead of pushed pages.
-- **Heart**: swipe deck only shows candidates whose gender preferences match both sides; like writes a user-to-user attitude, skip only advances the current session, tap card → candidate profile; mutual likes keep the card in place with a gold match celebration and actions to view details or continue. "我的心动" has Profile + 互相心动 tabs.
+- **Heart**: swipe deck only shows candidates whose gender preferences match both sides; like writes a user-to-user attitude, skip only advances the current session, block hides a profile permanently, tap card → candidate profile; mutual likes keep the card in place with a gold match celebration and actions to view details or continue. "我的心动" has Profile + 互相心动 tabs.
 - **Admin**: workbench metrics drill into filtered event lists; events open the editor. Heart admin manages per-profile visibility (toggle inside the detail page; the deck/list reflect it).
 - Sign Out (Profile) clears the session and returns to Welcome.
 

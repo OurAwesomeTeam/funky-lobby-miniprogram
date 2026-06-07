@@ -81,6 +81,22 @@ module.exports = {
     }
     this.back();
   },
+  block() {
+    if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.block(); }); return; }
+    api.blockHeartUser(this.id)
+      .then(() => {
+        if (this.fromHeart) {
+          const heart = findHeartView();
+          if (heart && heart.blockProfileFromDetail) heart.blockProfileFromDetail(this.id);
+        }
+        wx.showToast({ title: '已屏蔽', icon: 'none' });
+        this.back();
+      })
+      .catch((e) => {
+        if (e && e.msg === 'no_profile') this.promptCreate();
+        else wx.showToast({ title: '屏蔽失败，请重试', icon: 'none' });
+      });
+  },
   undo() {
     if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.undo(); }); return; }
     api.cancelHeartUserLike(this.id).then(() => this.back()).catch(() => this.back());

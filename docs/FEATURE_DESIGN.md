@@ -22,7 +22,7 @@
 | 活动（Events） | 列表/详情/编辑页存在 | 新增、保存编辑、删除、发布/下架、真实容量与报名数 |
 | 报名（Registration） | 报名页只 `redirectTo` 成功页 | 真实写入报名记录、查看/取消报名、管理员看报名名单 |
 | 心动资料（Heart Profile） | 我的资料只读展示 | 创建/编辑/删除自己的资料、上传照片、发布/隐藏 |
-| 谁对谁的态度（Attitude/Match） | 滑卡只在本地切下一张 | 真实记录喜欢态度、互相喜欢生成匹配、查看收到的喜欢、撤销喜欢 |
+| 谁对谁的态度（Attitude/Match） | 滑卡 like/skip 只切下一张 | 真实记录喜欢和屏蔽态度、互相喜欢生成匹配、查看收到的喜欢、撤销喜欢 |
 
 ---
 
@@ -187,7 +187,7 @@ docs/FEATURE_DESIGN.md（本文件）
 | `_id` | string | 自动 |
 | `_openid` | string | 持有态度的人 |
 | `toOpenid` | string | 被持有态度的人 |
-| `attitude` | string | `'like'` \| `'block'`；当前版本只写入 `like` |
+| `attitude` | string | `'like'` \| `'block'` |
 | `createdAt` / `updatedAt` | date | |
 
 唯一约束（逻辑层）：`_openid + toOpenid` 一条。撤回喜欢时直接删除这条记录；不会保留“没点过喜欢”或“已撤回”的数据库状态。
@@ -282,9 +282,9 @@ docs/FEATURE_DESIGN.md（本文件）
 
 ### 5.4 谁喜欢谁（Attitude / Match）CRUD
 
-#### F-L1 发起喜欢 / 跳过 **[云][UI]**
-- **云**：`like` 云函数收到目标资料 id 后只用它查出对方 `openid`，然后写 `attitudes` 的 `_openid → toOpenid, attitude:'like'`。若存在反向 like 态度，返回 `{matched:true, profile}`，不额外写匹配集合。跳过只推进本次划卡会话，不写数据库。
-- **UI**：`components/home-views/heart/heart.js` 的 `onLike()/onSkip()` 分别调云函数和本地 session；返回 `matched:true` 时保留当前卡片，显示金边庆祝态和「查看详情 / 继续划卡」操作。若 match 从详情页触发，返回划卡页展示同一庆祝态。
+#### F-L1 发起喜欢 / 跳过 / 屏蔽 **[云][UI]**
+- **云**：`like` 云函数 `action:'like'|'block'` 收到目标资料 id 后查出对方 `openid`，然后写 `attitudes` 的 `_openid → toOpenid, attitude:'like'|'block'`。若 `like` 且存在反向 like 态度，返回 `{matched:true, profile}`，不额外写匹配集合。跳过只推进本次划卡会话，不写数据库。
+- **UI**：`components/home-views/heart/heart.js` 的 `onLike()` 调云函数；返回 `matched:true` 时保留当前卡片，显示金边庆祝态和「查看详情 / 继续划卡」操作。Lobby 和详情页里的跳过只切走当前人，不写入 block；详情页里的屏蔽写入 block，并从当前 deck 移除这个人。
 
 #### F-L2 查看收到的喜欢 **[云][UI]**
 - **云**：查 `attitudes.where({toOpenid: me, attitude:'like'})` 计数与列表。匿名展示时只返回计数（对应当前 `receivedLikeCount`）。
@@ -315,7 +315,7 @@ docs/FEATURE_DESIGN.md（本文件）
 | `registration` | `create/cancel` | `{ eventId, formData? }` | 登录用户 | 事务维护 `going` |
 | `registration` | `listByEvent` | `{ eventId }` | **admin** | 报名名单 |
 | `heartProfile` | `upsert/delete/setVisibility` | 资料字段 / `{visible,flag}` | 本人；`setVisibility+flag` 限 admin | |
-| `like` | `like/cancel` | `{ targetProfileId }` | 登录用户 | 写入/删除 like attitude，推导 match |
+| `like` | `like/block/cancel` | `{ targetProfileId }` | 登录用户 | 写入 like/block attitude；删除 like attitude；推导 match |
 | `seed` | — | — | **admin**，一次性 | 把 `data.js` 种子写入各集合 |
 
 前端封装（`utils/cloud.js`）：
@@ -345,7 +345,7 @@ function callFn(name, payload) {
 | `admin-events` | 静态活动 | 云端按 status 查 + 新建入口 + 删除/发布 |
 | `admin-edit` | **不保存** | F-E2/E3/E4 完整表单 + 保存/删除 + 封面上传 |
 | **`admin-registrations`** (新) | — | F-R4 报名名单 |
-| `heart` | 假滑卡 | F-H5 云端候选 + F-L1 真实 like attitude |
+| `heart` | 假滑卡 | F-H5 云端候选 + F-L1 真实 like/skip/block attitude |
 | `candidate` | 内存读 | 云端读 + 撤销喜欢 |
 | `my-heart` | 写死资料/喜欢 | F-H1/H4 资料 + F-L2/L3 喜欢与匹配 |
 | **`heart-edit`** (新) | — | F-H2/H3 资料编辑 + 照片上传 |

@@ -252,6 +252,32 @@ async function testDetailSkipAdvancesMatchingCurrentCardOnly() {
   assert.deepStrictEqual(sessionState(view).deck.map((item) => item.id), ['detail-target', 'next-target']);
 }
 
+async function testDetailBlockRemovesMatchingCurrentCardOnly() {
+  resetGlobals();
+  const view = loadHeartView({
+    api: {
+      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+    },
+    auth: {
+      isLoggedIn: () => true,
+      ensureLogin: () => Promise.resolve(true),
+    },
+  });
+  setDeck(view, [card('block-target'), card('next-target')], 0);
+  view.setData({ hasMatch: true, matchCelebrating: true, matchActionPending: false });
+
+  assert.strictEqual(view.blockProfileFromDetail('other-target'), false);
+  assert.deepStrictEqual(sessionState(view).deck.map((item) => item.id), ['block-target', 'next-target']);
+  assert.strictEqual(view.data.current.id, 'block-target');
+
+  assert.strictEqual(view.blockProfileFromDetail('block-target'), true);
+  assert.deepStrictEqual(sessionState(view).deck.map((item) => item.id), ['next-target']);
+  assert.strictEqual(sessionState(view).idx, 0);
+  assert.strictEqual(view.data.current.id, 'next-target');
+  assert.strictEqual(view.data.hasMatch, false);
+  assert.strictEqual(view.data.matchCelebrating, false);
+}
+
 async function testLikeLastCardRefillsDeckAfterRemovingCurrent() {
   resetGlobals();
   const calls = [];
@@ -581,6 +607,7 @@ async function testBrowseReturnsPublicDeckWithoutProfile() {
   await test('点跳过会切到下一张但不写入屏蔽', testSkipAdvancesWithoutWritingBlock);
   await test('点跳过最后一张会回到 deck 开头', testSkipLastCardWrapsToDeckStart);
   await test('详情页跳过只会推进匹配的当前卡', testDetailSkipAdvancesMatchingCurrentCardOnly);
+  await test('详情页屏蔽只会移除匹配的当前卡', testDetailBlockRemovesMatchingCurrentCardOnly);
   await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeckAfterRemovingCurrent);
   await test('未登录打开我的心动，登录后已有资料会继续打开', testMineSheetContinuesAfterLoginWhenProfileExists);
   await test('未登录打开我的心动，登录后无资料会提示创建资料', testMineSheetPromptsProfileAfterLoginWhenMissing);

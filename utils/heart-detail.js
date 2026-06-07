@@ -33,6 +33,12 @@ function section(title, rows) {
   return visibleRows.length ? { title, rows: visibleRows } : null;
 }
 
+function infoRow(key, label, value) {
+  const item = row(key, label, value);
+  if (!item) return null;
+  return item;
+}
+
 function normalizePhotoIndex(count, index) {
   if (!count) return 0;
   const n = Number(index);
@@ -90,6 +96,23 @@ function decorateProfile(doc) {
     row('seeking', '想认识 · Seeking', seekingLabel),
     row('goal', '交友目标 · Goal', c.datingGoal),
     row('work', '学历职业 · Work', c.workLine),
+  ].filter(Boolean);
+  c.infoSummary = join([ageLine, cityLine, occupationLine]);
+  c.infoRows = [
+    infoRow('basic', '基本', [genderLabel, ageLine, cityLine, c.heightCm ? c.heightCm + 'cm' : '']),
+    infoRow('seeking', '想认识', [seekingLabel, c.datingGoal]),
+    infoRow('work', '工作', [educationLine, occupationLine, c.mbti]),
+    infoRow('income', '经济', [incomeLine, c.companyName, schoolLine]),
+    infoRow('life', '生活', [c.hometown, c.livingStyle, c.relationshipStatus, c.childrenStatus]),
+    infoRow('lobby', 'Funky', [c.storeVisitFrequency].concat(c.storeTimeSlots || [])),
+    infoRow('habits', '习惯', [c.smoking, c.drinking, c.fitness]),
+    infoRow('pets', '宠物', c.pets),
+    infoRow('languages', '语言', c.languages),
+    infoRow('plan', '规划', [c.marriagePlan].concat(c.partnerQualities || [])),
+    infoRow('interests', '兴趣', c.interestTags),
+    infoRow('music', '音乐', c.favoriteSinger),
+    infoRow('bio', '介绍', c.bio),
+    infoRow('openers', '开场', c.openersText),
   ].filter(Boolean);
   c.profileSections = [
     section('More · 补充资料', [

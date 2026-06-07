@@ -36,35 +36,30 @@
           bindtap="selectPhoto"
         ></view>
       </view>
-    </view>
 
-    <view class="fl-heart-cand-headline">
-      <view class="fl-heart-cand-name">
-        {{c.displayName}}
-        <view class="fl-gender-mark">
-          <fl-icon class="fl-gender-mark__icon" name="{{c.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon>
+      <view class="fl-heart-cand-photo__profile">
+        <view class="fl-heart-cand-photo__name">
+          {{c.displayName}}
+          <view class="fl-gender-mark">
+            <fl-icon class="fl-gender-mark__icon" name="{{c.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon>
+          </view>
         </view>
-      </view>
-      <view class="fl-heart-cand-age">{{c.ageRange}} · {{c.city}}</view>
-    </view>
-
-    <view class="fl-heart-cand-tagline">「{{c.tagline}}」</view>
-
-    <view wx:if="{{c.factRows && c.factRows.length}}" class="fl-heart-profile-facts" data-testid="candidate-profile-facts">
-      <view wx:for="{{c.factRows}}" wx:key="key" class="fl-heart-fact" data-testid="candidate-fact-{{item.key}}">
-        <text class="fl-heart-fact__label">{{item.label}}</text>
-        <text class="fl-heart-fact__value">{{item.value}}</text>
+        <view class="fl-heart-cand-photo__meta">{{c.ageRange}} · {{c.city}}</view>
+        <view class="fl-heart-cand-photo__tagline">「{{c.tagline}}」</view>
       </view>
     </view>
 
-    <view wx:for="{{c.profileSections}}" wx:key="title" wx:for-item="section" class="fl-heart-profile-section" data-testid="candidate-section">
-      <view class="fl-heart-profile-section__title">{{section.title}}</view>
+    <view wx:if="{{c.infoRows && c.infoRows.length}}" class="fl-heart-info-panel" data-testid="candidate-info-panel">
+      <view class="fl-heart-info-panel__head">
+        <text>资料</text>
+        <text>{{c.infoSummary}}</text>
+      </view>
       <view
-        wx:for="{{section.rows}}"
+        wx:for="{{c.infoRows}}"
         wx:key="key"
         wx:for-item="row"
-        class="fl-heart-profile-row"
-        data-testid="candidate-row-{{row.key}}"
+        class="fl-heart-info-row"
+        data-testid="candidate-info-{{row.key}}"
       >
         <text>{{row.label}}</text>
         <text>{{row.value}}</text>
@@ -84,12 +79,20 @@
       <fl-icon name="heart-filled" size="16" color="#F2C12E"></fl-icon>
       <text>你们已互相心动</text>
     </view>
+    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--block" data-testid="candidate-block-button" bindtap="block">
+      <fl-icon name="x" size="17" color="#B23A2A" stroke-width="1.9"></fl-icon>
+      屏蔽
+    </view>
     <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--undo" data-testid="candidate-undo-button" bindtap="undo">撤回心动</view>
   </view>
   <view wx:else class="fl-heart-cand-bar">
     <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--skip" data-testid="candidate-skip-button" bindtap="skip">
       <fl-icon name="x" size="20" color="#F2C12E" stroke-width="1.8"></fl-icon>
       跳过
+    </view>
+    <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--block" data-testid="candidate-block-button" bindtap="block">
+      <fl-icon name="x" size="18" color="#B23A2A" stroke-width="1.9"></fl-icon>
+      屏蔽
     </view>
     <view class="fl-heart-cand-bar__btn fl-heart-cand-bar__btn--like" data-testid="candidate-like-button" bindtap="like">
       <fl-icon name="heart-filled" size="20" color="#000000"></fl-icon>

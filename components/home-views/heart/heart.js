@@ -225,6 +225,10 @@ Component({
       return this.ensureSession().skipProfileFromDetail(id);
     },
 
+    blockProfileFromDetail(id) {
+      return this.ensureSession().blockProfileFromDetail(id);
+    },
+
     onLike() {
       this.ensureSession().likeCurrent();
     },
@@ -404,7 +408,7 @@ Component({
     openMatched() {
       const matched = this.ensureSession().getMatchedProfile();
       if (matched && matched.profileId) {
-        overlayRouter.open('/pages/candidate/candidate?id=' + matched.profileId + '&matched=1');
+        overlayRouter.open('/pages/candidate/candidate?id=' + matched.profileId + '&matched=1&from=heart');
         return;
       }
       this.openCandidate();
