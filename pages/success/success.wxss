@@ -1,13 +1,34 @@
 .fl-confirm__title, .fl-confirm__stamp { white-space: pre-line; }
-.fl-confirm__title { font-family: var(--fl-font-display); }
-.fl-confirm__title--zh {
-  display: block;
-  max-width: 320px;
-  font-family: var(--fl-font-zh-body);
-  font-size: 27px;
-  font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: 0.04em;
-  word-break: break-word;
+
+/* Final no-logo success state: centered copy, CTA pinned to bottom */
+.fl-confirm {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
 }
-.fl-confirm__brand { white-space: nowrap; }
+.fl-confirm__cta {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: calc(32px + env(safe-area-inset-bottom));
+  width: auto;
+  align-items: stretch;
+  gap: 10px;
+}
+
+/* Enzia display title, ~48px yellow */
+.fl-confirm__title {
+  font-family: var(--fl-font-display);
+  font-size: 48px;
+  color: var(--fl-yellow);
+}
+
+/* Event lock-in line */
+.fl-confirm__event {
+  font-family: var(--fl-font-zh-body);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--fl-screen-fg);
+  margin: 12px 0 6px;
+}

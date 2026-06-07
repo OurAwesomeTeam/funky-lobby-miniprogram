@@ -45,7 +45,7 @@ const CASES = [
   { suite: 'heart', name: '心动未登录操作门禁', fn: testHeartLoginGateActions },
   { suite: 'heart', name: '喜欢、跳过、屏蔽与互相心动', fn: testHeartActions },
   { suite: 'heart', name: '管理员心动管理可见互相心动', fn: testAdminHeartMatches },
-  { suite: 'heart', name: '上滑打开我的心动', fn: testHeartSwipeToMine },
+  { suite: 'heart', name: '通过子导航打开我的心动', fn: testHeartOpenMineViaSubnav },
   { suite: 'ui', name: 'UI 不被系统区域遮挡', fn: testSystemChromeSafeDisplay },
   { suite: 'visual', name: '视觉快照', fn: testVisualSnapshots },
 ];
@@ -478,33 +478,34 @@ async function testFavoriteAndRegistration(miniProgram, envId) {
   assert.strictEqual(event.going, 2, '取消报名后 going 没有回退');
 }
 
+// Redesign: profile dropped all Heart-Lobby UI (no 心动的 Lobby stat group / mutual
+// metric / heart account row) and the events stats now render as fl-pf-stat cells
+// (.fl-pf-stat__en / .fl-pf-stat__zh) instead of the old fl-metric markup. The
+// profile component no longer exposes heartProfileChecked / hasHeartProfile /
+// matchCount data. So this only covers the two events metrics + their navigation.
 async function testProfileMetricRenderingAndNavigation(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, pastEvents: true });
 
   let page = await relaunch(miniProgram, '/pages/profile/profile');
   let data = await waitForData(
     page,
-    (d) => d.loggedIn === true && d.statsLoading === false && d.heartProfileChecked === true && d.hasHeartProfile === true,
+    (d) => d.loggedIn === true && d.statsLoading === false,
     '个人中心统计区加载',
   );
   assert.strictEqual(data.user.upcoming, 0, '个人中心即将到来数量应为 0');
   assert.strictEqual(data.user.past, 3, '个人中心过往活动数量应为 3');
-  assert.strictEqual(typeof data.matchCount, 'number', '个人中心互相心动数量应为数字');
 
-  const incomingLabel = await textOf(page, '[data-testid="profile-my-events"] .fl-metric__label');
+  const incomingLabel = await textOf(page, '[data-testid="profile-my-events"] .fl-pf-stat__en');
   assert.strictEqual(incomingLabel.trim().toLowerCase(), 'incoming', '即将到来卡片缺少 Incoming 文案');
-  const incomingSub = await textOf(page, '[data-testid="profile-my-events"] .fl-metric__sub');
+  const incomingSub = await textOf(page, '[data-testid="profile-my-events"] .fl-pf-stat__zh');
   assert.strictEqual(incomingSub.trim(), '即将到来', '即将到来卡片缺少中文文案');
-  const pastLabel = await textOf(page, '[data-testid="profile-past-events"] .fl-metric__label');
+  const pastLabel = await textOf(page, '[data-testid="profile-past-events"] .fl-pf-stat__en');
   assert.strictEqual(pastLabel.trim().toLowerCase(), 'past', '过往活动卡片缺少 Past 文案');
-  const pastSub = await textOf(page, '[data-testid="profile-past-events"] .fl-metric__sub');
+  const pastSub = await textOf(page, '[data-testid="profile-past-events"] .fl-pf-stat__zh');
   assert.strictEqual(pastSub.trim(), '过往活动', '过往活动卡片缺少中文文案');
-  const heartTitle = await textOf(page, '[data-testid="profile-heart-metric-group"] .fl-profile-metric-group__title');
-  assert.strictEqual(heartTitle.trim().toLowerCase(), '心动的 lobby', '心动统计分组缺少标题');
-  const heartLabel = await textOf(page, '[data-testid="profile-heart-metric"] .fl-metric__label');
-  assert(heartLabel.toLowerCase().includes('mutual'), '互相心动卡片缺少 Mutual 文案');
-  const heartSub = await textOf(page, '[data-testid="profile-heart-metric"] .fl-metric__sub');
-  assert.strictEqual(heartSub.trim(), '互相心动', '互相心动卡片缺少中文文案');
+  // Heart-Lobby stat group/metric was removed from the profile view entirely.
+  assert.strictEqual(await page.$('[data-testid="profile-heart-metric-group"]'), null, '个人中心不应再显示心动统计分组');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-metric"]'), null, '个人中心不应再显示互相心动卡片');
 
   await tap(page, '[data-testid="profile-my-events"]');
   page = await waitForOverlay(miniProgram, 'pages/my-events/my-events', 'overlay-my-events', '点击即将到来后的活动弹层');
@@ -512,18 +513,11 @@ async function testProfileMetricRenderingAndNavigation(miniProgram, envId) {
   assert.strictEqual(data.view, 'upcoming', '点击即将到来没有进入 upcoming 视图');
 
   page = await relaunch(miniProgram, '/pages/profile/profile');
-  await waitForData(page, (d) => d.loggedIn === true && d.statsLoading === false && d.heartProfileChecked === true, '个人中心重新加载');
+  await waitForData(page, (d) => d.loggedIn === true && d.statsLoading === false, '个人中心重新加载');
   await tap(page, '[data-testid="profile-past-events"]');
   page = await waitForOverlay(miniProgram, 'pages/my-events/my-events', 'overlay-my-events', '点击过往活动后的活动弹层');
   data = await waitForData(page, (d) => d.view === 'past' && d.loading === false, '点击过往活动后进入页面');
   assert.strictEqual(data.view, 'past', '点击过往活动没有进入 past 视图');
-
-  page = await relaunch(miniProgram, '/pages/profile/profile');
-  await waitForData(page, (d) => d.loggedIn === true && d.hasHeartProfile === true && d.heartProfileChecked === true, '个人中心心动入口加载');
-  await tap(page, '[data-testid="profile-heart-metric"]');
-  page = await waitForOverlay(miniProgram, 'pages/my-heart/my-heart', 'overlay-my-heart', '点击互相心动后的心动弹层');
-  data = await waitForMine(page, (d) => d.loading === false && d.tab === 'results', '点击互相心动后进入结果页');
-  assert.strictEqual(data.tab, 'results', '点击互相心动没有进入 results tab');
 }
 
 async function testPastEventsPage(miniProgram, envId) {
@@ -646,31 +640,37 @@ async function testHeartProfileCrud(miniProgram, envId) {
   assert.strictEqual(data.hasProfile, false, '删除资料后仍显示个人资料');
 }
 
+// Redesign: the profile view no longer surfaces ANY Heart-Lobby entry (the 心动的
+// Lobby stat group, the互相心动 metric and the heart account list row were all
+// removed, along with goHeart). The Heart panel is reached only via the Heart
+// sub-nav now. This formerly-"心动入口显隐" test is repurposed to assert the heart
+// entry is absent regardless of whether the current user has a heart profile.
 async function testProfileHeartLobbyVisibility(miniProgram, envId) {
   await resetData(miniProgram, envId);
 
   let page = await relaunch(miniProgram, '/pages/profile/profile');
-  let data = await waitForData(
+  await waitForData(
     page,
-    (d) => d.loggedIn === true && d.heartProfileChecked === true && d.hasHeartProfile === false,
+    (d) => d.loggedIn === true && d.statsLoading === false,
     '个人中心无心动资料状态',
   );
-  assert.strictEqual(data.hasHeartProfile, false, '重置后当前用户不应有心动资料');
-  assert.strictEqual(await page.$('[data-testid="profile-heart-metric-group"]'), null, '无心动资料时不应显示顶部心动统计卡');
-  assert.strictEqual(await page.$('[data-testid="profile-heart-list-row"]'), null, '无心动资料时账户列表不应显示心动入口');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-metric-group"]'), null, '个人中心不应再显示顶部心动统计卡');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-metric"]'), null, '个人中心不应再显示互相心动卡片');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-list-row"]'), null, '个人中心账户列表不应再显示心动入口');
 
+  // Even with a heart profile (and an incoming like), the profile view must stay
+  // free of any Heart-Lobby surface.
   await resetData(miniProgram, envId, { currentProfile: true, incomingLike: true });
 
   page = await relaunch(miniProgram, '/pages/profile/profile');
-  data = await waitForData(
+  await waitForData(
     page,
-    (d) => d.loggedIn === true && d.heartProfileChecked === true && d.hasHeartProfile === true,
+    (d) => d.loggedIn === true && d.statsLoading === false,
     '个人中心有心动资料状态',
   );
-  assert.strictEqual(data.hasHeartProfile, true, '有心动资料时页面状态没有标记出来');
-  assert(await page.$('[data-testid="profile-heart-metric-group"]'), '有心动资料时应显示顶部心动统计卡');
-  assert(await page.$('[data-testid="profile-heart-metric"]'), '有心动资料时应显示互相心动卡片');
-  assert(await page.$('[data-testid="profile-heart-list-row"]'), '有心动资料时账户列表应显示心动入口');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-metric-group"]'), null, '有心动资料时个人中心仍不应显示心动统计卡');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-metric"]'), null, '有心动资料时个人中心仍不应显示互相心动卡片');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-list-row"]'), null, '有心动资料时个人中心账户列表仍不应显示心动入口');
 }
 
 async function readHeartDeckIds(miniProgram) {
@@ -846,32 +846,25 @@ async function testHeartLoginGateActions(miniProgram, envId) {
     '登录后无资料时不应写入喜欢记录',
   );
 
-  await resetData(miniProgram, envId, { userRole: 'user' });
-  await signOutCurrentUser(miniProgram);
-  page = await relaunch(miniProgram, '/pages/heart/heart');
-  await waitForData(page, (d) => d.loading === false && d.needsProfile === false && d.current, '我的心动门禁前 deck 加载');
-  const handle = await page.$('[data-testid="heart-mine-handle"]');
-  assert(handle, '心动 Lobby 缺少“我的心动”上滑手柄');
-  await handle.touchstart({ touches: [{ clientY: 760 }] });
-  await handle.touchmove({ touches: [{ clientY: 120 }] });
-  await handle.touchend({});
-  await waitForHeartLoginSheet(miniProgram, true, '上滑我的心动后登录弹层打开');
-  await completeHeartLogin(miniProgram, 'E2E Sheet Gate');
-  data = await waitForData(
-    page,
-    (d) => d.loading === false && d.needsProfile === true && d.sheetOpen === false,
-    '无资料登录后我的心动不打开并提示创建资料',
-  );
-  assert.strictEqual(data.sheetOpen, false, '无资料用户不应打开我的心动面板');
+  // Redesign: the old swipe-up "我的心动" sheet (and its heart-mine-handle login
+  // gate + d.sheetOpen state) was removed. The mine panel now opens via the Heart
+  // sub-nav, which routes to /pages/my-heart/my-heart unconditionally (the panel
+  // itself renders a signed-out state rather than forcing a login sheet). So the
+  // former third block — asserting an unauthenticated mine-open is login-gated — no
+  // longer has a UI surface to exercise and has been dropped. The like-action login
+  // gate above still fully covers this test's intent.
 }
 
 async function testHeartActions(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, incomingLike: true });
 
   let page = await relaunch(miniProgram, '/pages/heart/heart');
-  await waitForData(page, (d) => d.loading === false && d.current, '详情页跳过前心动 deck 加载');
-  // Test-only positioning through the session debug seam. The user flow still
-  // enters detail from the Heart card; this just selects a deterministic target.
+  await waitForData(page, (d) => d.loading === false && d.current, '跳过前心动 deck 加载');
+  // Redesign: tapping the full-bleed card no longer opens the candidate page (a
+  // tap now pages through the card photos; only the center expand button opens the
+  // in-deck fullscreen detail). So "skip advances the deck" is exercised through
+  // the deck's own skip button (heart-skip-x-button). We still position the deck to
+  // a deterministic target via the session debug seam.
   const positioned = await miniProgram.evaluate((targetId) => {
     const pages = getCurrentPages();
     const host = pages[pages.length - 1];
@@ -900,9 +893,16 @@ async function testHeartActions(miniProgram, envId) {
   }, HEART.skipTargetId);
   assert(positioned && positioned.currentId === HEART.skipTargetId, '没有把 Heart deck 定位到跳过目标');
   assert(positioned.nextId, '跳过目标后没有下一张候选');
-  await tap(page, '[data-testid="heart-current-card"]');
+  await tap(page, '[data-testid="heart-skip-x-button"]');
+  await sleep(1000);
+  let snap = await snapshot(miniProgram, envId);
+  assert(!hasLikeAttitude(snap, HEART.skipTargetId), '跳过不应写入 like 态度');
+  const afterSkip = await readHeartDeckIds(miniProgram);
+  assert.strictEqual(afterSkip.currentId, positioned.nextId, '跳过没有推进 Heart deck 当前卡');
 
-  page = await waitForOverlay(miniProgram, 'pages/candidate/candidate', 'overlay-candidate', '从 Heart 打开候选详情', 15000);
+  // The candidate page is now reached from the match / 赞过谁 lists (and the match
+  // takeover), not from the deck — relaunch it directly to verify its photo swiper.
+  page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.skipTargetId}`);
   let data = await waitForData(
     page,
     (d) => d.c && d.c.hasMultiplePhotos && d.c.photoIndex === 0,
@@ -916,22 +916,14 @@ async function testHeartActions(miniProgram, envId) {
     '候选详情照片 swiper 切换',
   );
   assert.strictEqual(data.c.photo, secondPhoto, '候选详情 swiper 切换后没有显示第二张照片');
-  await tapLeavingPage(page, '[data-testid="candidate-skip-button"]');
-  await sleep(1000);
-  let snap = await snapshot(miniProgram, envId);
-  assert(!hasLikeAttitude(snap, HEART.skipTargetId), '详情页跳过不应写入 like 态度');
-  const host = await waitForRoute(miniProgram, '/pages/home/home', 15000);
-  await waitForData(
-    host,
-    (d) => !(d.overlayStack || []).some((item) => item.route === 'pages/candidate/candidate'),
-    '详情页跳过后关闭候选弹层',
-    15000,
-  );
-  const afterSkip = await readHeartDeckIds(miniProgram);
-  assert.strictEqual(afterSkip.currentId, positioned.nextId, '详情页跳过没有推进 Heart deck 当前卡');
 
+  // Redesign: block on the candidate page now goes through a confirm dialog —
+  // candidate-block-button opens candidate-block-dialog, then candidate-block-confirm
+  // commits and navigates away.
   page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.skipTargetId}`);
-  await tapLeavingPage(page, '[data-testid="candidate-block-button"]');
+  await tap(page, '[data-testid="candidate-block-button"]');
+  await waitForSelector(page, '[data-testid="candidate-block-dialog"]', '候选屏蔽确认弹窗');
+  await tapLeavingPage(page, '[data-testid="candidate-block-confirm"]');
   snap = await waitForSnapshot(
     miniProgram,
     envId,
@@ -962,18 +954,30 @@ async function testHeartActions(miniProgram, envId) {
   await sleep(1200);
   data = await dataOf(page);
   assert.strictEqual(data.hasMatch, true, '互相心动后页面没有显示匹配提示');
+  // Redesign: the match celebration is a full-screen takeover (heart-match-banner)
+  // with detail / continue actions.
+  assert(await page.$('[data-testid="heart-match-banner"]'), '互相心动后没有显示全屏 Match 庆祝层');
 
-  page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
-  await mineTap(page, '[data-testid="heart-results-tab"]');
+  // Redesign: the results view now has three flat categories (收到点赞 / 我的 Match /
+  // 赞过谁) switched via heart-cat-* buttons — the old single heart-results-tab is
+  // gone. Select 我的 Match (heart-cat-match) to read the mutual list.
+  page = await relaunch(miniProgram, '/pages/my-heart/my-heart?tab=results');
+  await mineTap(page, '[data-testid="heart-cat-match"]');
   data = await waitForMine(page, (d) => d.stats && d.stats.matchCount === 1, '互相心动数量');
   assert.strictEqual(data.stats.matchCount, 1, '我的心动结果没有显示互相心动数量');
   assert((data.matches || []).some((m) => m.profileId === HEART.mutualTargetId), '互相心动列表没有对方资料');
 
+  // Redesign: the old candidate-undo-button is renamed candidate-unlike-button and
+  // now goes through a confirm dialog (candidate-unlike-dialog →
+  // candidate-unlike-confirm). It is shown when matched=1 (or relation=liked).
   page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.mutualTargetId}&matched=1`);
-  await tapLeavingPage(page, '[data-testid="candidate-undo-button"]');
+  await waitForData(page, (d) => d.relation === 'matched', '候选已 Match 状态');
+  await tap(page, '[data-testid="candidate-unlike-button"]');
+  await waitForSelector(page, '[data-testid="candidate-unlike-dialog"]', '候选取消点赞确认弹窗');
+  await tapLeavingPage(page, '[data-testid="candidate-unlike-confirm"]');
   await sleep(1200);
-  page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
-  await mineTap(page, '[data-testid="heart-results-tab"]');
+  page = await relaunch(miniProgram, '/pages/my-heart/my-heart?tab=results');
+  await mineTap(page, '[data-testid="heart-cat-match"]');
   data = await waitForMine(page, (d) => d.stats && d.stats.matchCount === 0, '撤回后互相心动数量');
   assert.strictEqual(data.stats.matchCount, 0, '撤回后互相心动数量没有回到 0');
 }
@@ -1019,14 +1023,22 @@ async function testAdminHeartMatches(miniProgram, envId) {
     (d) => (d.overlayStack || []).some((item) => item.route === 'pages/admin-heart-profile/admin-heart-profile'),
     '管理员心动资料详情弹层',
   );
+  // Redesign: admin-heart-profile is now a moderation layout. The old tagline /
+  // info-work fields are gone; assert on the bio, the status strip and the
+  // visibility toggle that this page now exposes.
   await waitForText(host, '[data-testid="admin-heart-profile-page"]', 'E2E Mutual Target', '管理员心动资料详情昵称');
-  await waitForText(host, '[data-testid="admin-heart-profile-info-work"]', '互联网 · 测试候选人', '管理员心动资料详情职业字段');
-  await waitForText(host, '[data-testid="admin-heart-profile-tagline"]', '这是一张自动化测试候选卡。', '管理员心动资料详情一句话介绍');
   await waitForText(host, '[data-testid="admin-heart-profile-info-bio"]', '用于验证喜欢', '管理员心动资料详情用户介绍');
+  assert(await host.$('[data-testid="admin-heart-profile-status"]'), '管理员心动资料详情缺少状态条');
   assert(await host.$('[data-testid="admin-heart-profile-toggle"]'), '管理员心动资料详情缺少显示/隐藏按钮');
 }
 
-async function testHeartSwipeToMine(miniProgram, envId) {
+// Redesign: the swipe-up "我的心动" sheet (heart-mine-handle / heart-mine-sheet /
+// fl-mine-sheet__grab) was removed. The mine panel now opens from the Heart sub-nav
+// — tapping heart-subnav-profile / heart-subnav-match runs overlayRouter.replaceAll
+// to the /pages/my-heart/my-heart overlay on the home host. This test is renamed
+// "通过子导航打开我的心动" and asserts the overlay route + the panel's profile
+// content (and that an edit round-trips), the same intent the swipe-up flow had.
+async function testHeartOpenMineViaSubnav(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
   const seeded = await callCloudRaw(miniProgram, 'heartProfile', {
     action: 'upsert',
@@ -1037,25 +1049,27 @@ async function testHeartSwipeToMine(miniProgram, envId) {
   const page = await relaunch(miniProgram, '/pages/heart/heart');
   await waitForData(page, (d) => d.loading === false, '心动 Lobby 加载');
 
-  const handle = await page.$('[data-testid="heart-mine-handle"]');
-  assert(handle, '心动 Lobby 缺少“我的心动”上滑手柄');
+  // Open the 个人资料 panel via the Heart sub-nav tab.
+  const subnavProfile = await page.$('[data-testid="heart-subnav-profile"]');
+  assert(subnavProfile, '心动 Lobby 缺少子导航“个人资料”入口');
+  await subnavProfile.tap();
+  // replaceAll pushes the my-heart overlay onto the home host's overlay stack.
+  const host = await waitForRoute(miniProgram, '/pages/home/home');
+  await waitForData(
+    host,
+    (d) => (d.overlayStack || []).some((item) => item.route === 'pages/my-heart/my-heart'),
+    '子导航打开我的心动弹层',
+  );
 
-  // Drive the swipe-up gesture on the actual handle element.
-  await handle.touchstart({ touches: [{ clientY: 760 }] });
-  await handle.touchmove({ touches: [{ clientY: 120 }] });
-  await handle.touchend({});
-
-  const data = await waitForData(page, (d) => d.sheetOpen === true, '上滑后我的心动面板未打开');
-  assert.strictEqual(data.sheetOpen, true, '上滑没有打开我的心动面板');
-
-  // The panel hosts the shared component, which loads the current user's profile.
-  const mine = await waitForMine(page, (d) => d.loading === false && d.hasProfile === true, '面板内资料加载');
+  // The overlay hosts the shared <heart-mine> component, which loads the profile.
+  const mine = await waitForMine(host, (d) => d.loading === false && d.hasProfile === true && d.tab === 'profile', '面板内资料加载');
   assert.strictEqual(mine.hasProfile, true, '我的心动面板没有显示资料');
+  assert.strictEqual(mine.me.displayName, CURRENT_PROFILE.displayName, '我的心动面板昵称不正确');
   assert(!hasProfileRow(mine, 'smoking'), '未填写抽烟习惯时不应显示抽烟行');
 
-  await mineTap(page, '[data-testid="heart-profile-edit"]');
-  let host = await waitForRoute(miniProgram, '/pages/home/home');
-  let edit = await waitForSelector(host, 'overlay-heart-edit', '心动资料编辑弹层');
+  await mineTap(host, '[data-testid="heart-profile-edit"]');
+  await waitForRoute(miniProgram, '/pages/home/home');
+  const edit = await waitForSelector(host, 'overlay-heart-edit', '心动资料编辑弹层');
   await waitForData(edit, (d) => d.form && d.form.displayName === CURRENT_PROFILE.displayName, '心动资料编辑表单加载');
   await edit.callMethod('onPicker', {
     currentTarget: { dataset: { field: 'smoking' } },
@@ -1064,17 +1078,8 @@ async function testHeartSwipeToMine(miniProgram, envId) {
   await waitForData(edit, (d) => d.form && d.form.smoking === '不抽烟', '选择抽烟习惯后表单更新');
   await tap(host, '[data-testid="heart-profile-save"]');
   await waitForData(host, (d) => !(d.overlayStack || []).some((item) => item.route === 'pages/heart-edit/heart-edit'), '保存后关闭编辑弹层');
-  const refreshed = await waitForMine(page, (d) => d.me && d.me.smoking === '不抽烟' && hasProfileRow(d, 'smoking', '不抽烟'), '保存后即时显示抽烟习惯');
+  const refreshed = await waitForMine(host, (d) => d.me && d.me.smoking === '不抽烟' && hasProfileRow(d, 'smoking', '不抽烟'), '保存后即时显示抽烟习惯');
   assert(hasProfileRow(refreshed, 'smoking', '不抽烟'), '保存抽烟习惯后我的资料没有即时显示');
-
-  // Swiping back down closes it.
-  const grab = await page.$('.fl-mine-sheet__grab');
-  assert(grab, '我的心动面板缺少下滑抓手');
-  await grab.touchstart({ touches: [{ clientY: 120 }] });
-  await grab.touchmove({ touches: [{ clientY: 820 }] });
-  await grab.touchend({});
-  const closed = await waitForData(page, (d) => d.sheetOpen === false, '下滑后我的心动面板未收起');
-  assert.strictEqual(closed.sheetOpen, false, '下滑没有收起我的心动面板');
 }
 
 async function testSystemChromeSafeDisplay(miniProgram, envId) {
@@ -1110,7 +1115,9 @@ async function testSystemChromeSafeDisplay(miniProgram, envId) {
       name: '心动页',
       route: '/pages/heart/heart',
       ready: (page) => waitForData(page, (d) => d.loading === false, '心动页加载'),
-      afterReady: (page) => assertHeartSheetUsesNotchedProfile(page, display),
+      // Redesign: the swipe-up 我的心动 sheet (and its sheetH/openSheet/sheetY state)
+      // is gone, so the former heart-sheet notch assertion was dropped; the generic
+      // assertPageAvoidsSystemChrome below still covers the heart deck chrome.
     },
     {
       name: '我的心动页',
@@ -1180,9 +1187,10 @@ async function testVisualSnapshots(miniProgram, envId, options) {
     {
       name: 'profile',
       route: '/pages/profile/profile',
+      // Redesign: profile no longer exposes heartProfileChecked (Heart-Lobby UI removed).
       ready: (page) => waitForData(
         page,
-        (d) => d.loggedIn === true && d.statsLoading === false && d.heartProfileChecked === true,
+        (d) => d.loggedIn === true && d.statsLoading === false,
         '个人中心视觉加载',
       ),
     },
@@ -1307,21 +1315,6 @@ async function installNotchedDisplayProfile(miniProgram) {
   }, profile);
 
   return profile;
-}
-
-async function assertHeartSheetUsesNotchedProfile(page, display) {
-  const data = await dataOf(page);
-  const bottomOffset = 60 + display.safeAreaBottomInset;
-  const topReserve = display.statusBarHeight + 12;
-  const maxHeight = display.windowHeight - bottomOffset - topReserve;
-  assert(
-    data.sheetH <= maxHeight,
-    `心动页 sheetH 没有使用模拟刘海设备尺寸：sheetH=${data.sheetH}, max=${maxHeight}`,
-  );
-
-  await page.callMethod('openSheet');
-  await waitForData(page, (d) => d.sheetOpen === true && d.sheetY === 0, '打开我的心动 sheet');
-  await sleep(400);
 }
 
 async function assertPageAvoidsSystemChrome(page, display, pageName) {

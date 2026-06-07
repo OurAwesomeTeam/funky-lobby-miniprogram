@@ -8,6 +8,7 @@
     "pages/my-events/my-events",
     "pages/candidate/candidate",
     "pages/my-heart/my-heart",
+    "pages/heart-discover/heart-discover",
     "pages/heart-edit/heart-edit",
     "pages/admin-events/admin-events",
     "pages/admin-edit/admin-edit",

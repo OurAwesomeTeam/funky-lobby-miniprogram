@@ -4,4 +4,4 @@
 /* The favorite button (top-right) is always shown, independent of registration.
    When the card is registered, drop the 已报名 stamp down — just below the cover
    bar's divider line — so it stays on the right yet clears the favorite button. */
-.fl-event-cover .fl-stamp { top: 48px; }
+.fl-event-cover .fl-stamp { top: 72px; }

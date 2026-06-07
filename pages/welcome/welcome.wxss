@@ -2,31 +2,11 @@
 
 .fl-welcome__logo {
   display: block;
-  width: 66.66vw;
-  height: calc(66.66vw * 482 / 720);
-  border-radius: 16px;
-  margin: 8px 0 6px;
+  height: 200px;
+  width: auto;
+  max-width: 100%;
+  margin: 6px 0 2px;
 }
-
-.fl-welcome__secondary {
-  width: 100%;
-  box-sizing: border-box;
-  height: 52px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1px solid rgba(242, 193, 46, 0.55);
-  border-radius: 999px;
-  color: var(--fl-yellow, #F2C12E);
-  background: transparent;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-.fl-welcome__secondary:active { background: rgba(242, 193, 46, 0.08); }
-.fl-welcome__secondary-arrow { font-size: 15px; font-weight: 400; }
 
 /* Booking QR sheet */
 .fl-booksheet {

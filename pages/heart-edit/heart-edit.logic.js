@@ -68,6 +68,7 @@ const BLANK = {
   schoolName: '',
   storeVisitFrequency: '',
   storeTimeSlots: [],
+  checkinPhotos: [],
   smoking: '',
   drinking: '',
   fitness: '',
@@ -76,7 +77,6 @@ const BLANK = {
   marriagePlan: '',
   partnerQualities: [],
   interestTags: [],
-  tagline: '',
   bio: '',
   openers: ['', '', ''],
   favoriteSinger: '',
@@ -94,8 +94,8 @@ const EDITABLE = [
   'education', 'industry', 'jobTitle', 'mbti', 'heightCm', 'hometown',
   'livingStyle', 'relationshipStatus', 'childrenStatus', 'incomeRange',
   'companyName', 'schoolName', 'storeVisitFrequency', 'storeTimeSlots',
-  'smoking', 'drinking', 'fitness', 'pets', 'languages', 'marriagePlan',
-  'partnerQualities', 'interestTags', 'tagline', 'bio', 'openers',
+  'checkinPhotos', 'smoking', 'drinking', 'fitness', 'pets', 'languages',
+  'marriagePlan', 'partnerQualities', 'interestTags', 'bio', 'openers',
   'favoriteSinger', 'photos', 'photoTint', 'roomNo', 'privacy',
 ];
 
@@ -122,6 +122,7 @@ function cloneBlank() {
   form.interestTags = [];
   form.openers = ['', '', ''];
   form.photos = [];
+  form.checkinPhotos = [];
   form.privacy = Object.assign({}, BLANK.privacy);
   return form;
 }
@@ -135,6 +136,7 @@ function normalizeForm(doc) {
   form.partnerQualities = copyArray(form.partnerQualities);
   form.interestTags = copyArray(form.interestTags);
   form.photos = copyArray(form.photos);
+  form.checkinPhotos = copyArray(form.checkinPhotos);
   form.openers = copyArray(form.openers).concat(['', '', '']).slice(0, 3);
   form.privacy = Object.assign({}, BLANK.privacy, form.privacy || {});
   if (!form.jobTitle && form.occupation && form.industry && form.occupation.indexOf(form.industry) === 0) {
@@ -413,6 +415,47 @@ module.exports = {
     const photos = ((this.data.form && this.data.form.photos) || []).slice();
     photos.splice(i, 1);
     this.patchForm({ 'form.photos': photos });
+  },
+
+  addCheckinPhoto() {
+    const photos = (this.data.form && this.data.form.checkinPhotos) || [];
+    if (photos.length >= 3) {
+      wx.showToast({ title: '最多 3 张打卡照片', icon: 'none' });
+      return;
+    }
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sizeType: ['compressed'],
+      success: (res) => {
+        const fp = res.tempFiles[0].tempFilePath;
+        const ext = (fp.match(/\.\w+$/) || ['.jpg'])[0];
+        wx.showLoading({ title: '上传中', mask: true });
+        wx.cloud.uploadFile({
+          cloudPath: 'heart-checkin/' + Date.now() + ext,
+          filePath: fp,
+          success: (u) => {
+            wx.hideLoading();
+            this.patchForm({ 'form.checkinPhotos': photos.concat(u.fileID) });
+          },
+          fail: () => {
+            wx.hideLoading();
+            wx.showToast({ title: '上传失败', icon: 'none' });
+          },
+        });
+      },
+    });
+  },
+
+  removeCheckinPhoto(e) {
+    const i = +e.currentTarget.dataset.i;
+    const photos = ((this.data.form && this.data.form.checkinPhotos) || []).slice();
+    photos.splice(i, 1);
+    this.patchForm({ 'form.checkinPhotos': photos });
+  },
+
+  cancel() {
+    overlayRouter.back({ fallbackUrl: '/pages/my-heart/my-heart' });
   },
 
   save() {

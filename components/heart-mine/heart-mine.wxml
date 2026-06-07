@@ -1,19 +1,13 @@
 <view class="fl-mine">
-  <view class="fl-heart-tabs">
-    <view class="fl-heart-tab {{tab === 'profile' ? 'fl-heart-tab--active' : ''}}" data-testid="heart-profile-tab" data-tab="profile" bindtap="switchTab">
-      <text class="fl-heart-tab__en">Profile</text>
-      <text class="fl-heart-tab__zh">我的资料</text>
-      <view wx:if="{{tab === 'profile'}}" class="fl-heart-tab__bar"></view>
-    </view>
-    <view class="fl-heart-tab {{tab === 'results' ? 'fl-heart-tab--active' : ''}}" data-testid="heart-results-tab" data-tab="results" bindtap="switchTab">
-      <text class="fl-heart-tab__en">MUTUAL LIKES</text>
-      <text class="fl-heart-tab__zh">互相心动 · {{stats.matchCount}}</text>
-      <view wx:if="{{tab === 'results'}}" class="fl-heart-tab__bar"></view>
-    </view>
+  <!-- Results view: 3 flat category buttons (NOT tabs), pinned below the title bar. -->
+  <view wx:if="{{tab === 'results'}}" class="fl-heart-cat">
+    <view class="fl-heart-cat__btn {{cat === 'received' ? 'fl-heart-cat__btn--active' : ''}}" data-testid="heart-cat-received" data-cat="received" bindtap="switchCat">收到点赞</view>
+    <view class="fl-heart-cat__btn {{cat === 'match' ? 'fl-heart-cat__btn--active' : ''}}" data-testid="heart-cat-match" data-cat="match" bindtap="switchCat">我的 Match</view>
+    <view class="fl-heart-cat__btn {{cat === 'liked' ? 'fl-heart-cat__btn--active' : ''}}" data-testid="heart-cat-liked" data-cat="liked" bindtap="switchCat">赞过谁</view>
   </view>
 
   <scroll-view class="screen-scroll fl-mine-scroll" scroll-y enable-flex="{{true}}">
-    <!-- PROFILE TAB -->
+    <!-- ─────────────── PROFILE (个人资料) ─────────────── -->
     <block wx:if="{{tab === 'profile'}}">
       <view wx:if="{{!hasProfile && !loading}}" class="fl-heart-empty">
         <view class="fl-heart-empty__title">还没有心动资料</view>
@@ -24,8 +18,9 @@
       </view>
 
       <block wx:if="{{hasProfile}}">
+        <!-- Photo strip — first is the primary (larger + PRIMARY tag). -->
         <view class="fl-heart-me-photos">
-          <view wx:for="{{me.photos}}" wx:key="*this" class="fl-heart-me-photo {{index === 0 ? 'fl-heart-me-photo--primary' : ''}}">
+          <view wx:for="{{me.photoItems}}" wx:key="*this" class="fl-heart-me-photo {{index === 0 ? 'fl-heart-me-photo--primary' : ''}}">
             <image src="{{item}}" mode="aspectFill"></image>
             <view wx:if="{{index === 0}}" class="fl-heart-me-photo__primary-tag">PRIMARY · 主图</view>
           </view>
@@ -39,95 +34,168 @@
                 <fl-icon class="fl-gender-mark__icon" name="{{me.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon>
               </view>
             </view>
-            <view class="fl-heart-me-age">{{me.basicLine}}</view>
+            <view class="fl-heart-me-age">{{me.ageRange}} · {{me.city}}</view>
           </view>
           <view class="fl-heart-status-tag"><view class="dot"></view>PUBLISHED · 已发布</view>
         </view>
 
-        <view wx:if="{{me.tagline}}" class="fl-heart-me-tagline">「{{me.tagline}}」</view>
-
-        <view wx:if="{{me.factRows && me.factRows.length}}" class="fl-heart-profile-facts">
-          <view wx:for="{{me.factRows}}" wx:key="key" class="fl-heart-fact">
-            <text class="fl-heart-fact__label">{{item.label}}</text>
-            <text class="fl-heart-fact__value">{{item.value}}</text>
+        <!-- Candidate info sections: 交友目标 → About → Key Info -->
+        <view wx:if="{{me.datingGoal}}" class="fl-section">
+          <view class="fl-section__rule"></view>
+          <view class="fl-section__head">
+            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+            <view class="fl-section__head-col"><text class="fl-section__label">交友目标 · Looking For</text></view>
           </view>
+          <view class="fl-heart-goal-text" data-testid="heart-profile-goal">{{me.datingGoal}}</view>
         </view>
 
-        <view wx:for="{{me.profileSections}}" wx:key="title" wx:for-item="section" class="fl-heart-profile-section">
-          <view class="fl-heart-profile-section__title">{{section.title}}</view>
-          <view
-            wx:for="{{section.rows}}"
-            wx:key="key"
-            wx:for-item="row"
-            class="fl-heart-profile-row"
-            data-testid="heart-profile-row-{{row.key}}"
-          >
-            <text>{{row.label}}</text>
-            <text>{{row.value}}</text>
+        <view wx:if="{{me.bio}}" class="fl-section">
+          <view class="fl-section__rule"></view>
+          <view class="fl-section__head">
+            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+            <view class="fl-section__head-col"><text class="fl-section__label">About · 介绍</text></view>
           </view>
+          <view class="fl-heart-cand-bio" data-testid="heart-profile-bio">{{me.bio}}</view>
         </view>
 
-        <view wx:if="{{me.hasPrivacy}}" class="fl-heart-profile-privacy">
-          <fl-icon name="info" size="13" color="#F2C12E"></fl-icon>
-          <text>已开启部分展示隐藏设置</text>
+        <view class="fl-section">
+          <view class="fl-section__rule"></view>
+          <view class="fl-section__head">
+            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+            <view class="fl-section__head-col"><text class="fl-section__label">Key Info · 关键信息</text></view>
+          </view>
+          <view class="fl-fact-list" data-testid="heart-profile-fact-list">
+            <view wx:if="{{me.occupation}}" class="fl-fact-row" data-testid="heart-profile-fact-job">
+              <fl-icon class="fl-fact-row__icon" name="briefcase" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
+              <text class="fl-fact-row__value">{{me.occupation}}</text>
+              <text class="fl-fact-row__label">职业 · Job</text>
+            </view>
+            <view class="fl-fact-row" data-testid="heart-profile-fact-gender">
+              <fl-icon class="fl-fact-row__icon" name="user" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
+              <text class="fl-fact-row__value">{{me.genderLabel || genderLabel}}</text>
+              <text class="fl-fact-row__label">性别 · Gender</text>
+            </view>
+            <view wx:if="{{me.city}}" class="fl-fact-row" data-testid="heart-profile-fact-location">
+              <fl-icon class="fl-fact-row__icon" name="pin" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
+              <text class="fl-fact-row__value">{{me.city}}</text>
+              <text class="fl-fact-row__label">居住地 · Location</text>
+            </view>
+          </view>
         </view>
 
         <view class="fl-heart-me-actions">
           <view class="fl-cta fl-cta--outline" data-testid="heart-profile-edit" bindtap="goEdit"><fl-icon name="edit" size="14" color="#F2C12E"></fl-icon>编辑资料</view>
-          <view class="fl-heart-me-delete" data-testid="heart-profile-delete" bindtap="removeProfile"><fl-icon name="trash" size="13" color="#B23A2A"></fl-icon>删除资料 · 会清空心动结果</view>
+          <view class="fl-heart-me-delete" data-testid="heart-profile-delete" bindtap="removeProfile"><fl-icon name="trash" size="13" color="#E5564B"></fl-icon>删除资料 · 会清空心动结果</view>
         </view>
       </block>
     </block>
 
-    <!-- RESULTS TAB -->
+    <!-- ─────────────── RESULTS (点赞) ─────────────── -->
     <block wx:else>
-      <view wx:if="{{anonShow}}" class="fl-heart-anon-strip">
-        <fl-icon name="heart-filled" size="13" color="#F2C12E"></fl-icon>
-        <view class="fl-heart-anon-strip__text">
-          <view class="fl-heart-anon-strip__lede">
-            <text class="fl-heart-anon-strip__fresh">+{{anonFresh}}</text>
-            <text class="fl-heart-anon-strip__lede-zh">{{anonFirst ? '个人对你心动' : '新心动 · since last check'}}</text>
+      <!-- 我的 Match (default) -->
+      <block wx:if="{{cat === 'match'}}">
+        <view class="fl-section">
+          <view class="fl-section__rule"></view>
+          <view class="fl-section__head">
+            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+            <view class="fl-section__head-col"><text class="fl-section__label">Mutual · 互相心动 · {{stats.matchCount}}</text></view>
           </view>
-          <text class="fl-heart-anon-strip__total">共 <text style="color:var(--fl-screen-fg);font-weight:700;">{{stats.receivedLikeCount}}</text> 人 · 互相后才能看到对方</text>
         </view>
-        <view class="fl-heart-anon-strip__close" bindtap="dismissAnon">
-          <fl-icon name="x" size="11" color="#F2C12E"></fl-icon>
-        </view>
-      </view>
 
-      <view class="fl-section">
-        <view class="fl-section__rule"></view>
-        <view class="fl-section__head">
-          <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
-          <view class="fl-section__head-col"><text class="fl-section__label">Mutual · 互相心动 · {{stats.matchCount}}</text></view>
-        </view>
-      </view>
-
-      <view wx:for="{{matches}}" wx:key="profileId" class="fl-match-card" data-testid="heart-match-card" data-id="{{item.profileId}}" bindtap="openMatch">
-        <view class="fl-match-card__photo">
-          <image class="fl-fill-img" src="{{item.photo}}" mode="aspectFill"></image>
-          <view class="fl-heart-card__photo-tint"></view>
-        </view>
-        <view class="fl-match-card__body">
-          <view class="fl-match-card__head">
-            <view class="fl-match-card__name">
-              {{item.displayName}}
-              <view class="fl-gender-mark">
-                <fl-icon class="fl-gender-mark__icon" name="{{item.gender === 'male' ? 'gender-male' : (item.gender === 'female' ? 'gender-female' : 'gender-non-binary')}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon>
+        <view wx:for="{{matches}}" wx:key="profileId" class="fl-match-card" data-testid="heart-match-card" data-id="{{item.profileId}}" bindtap="openMatch">
+          <view class="fl-match-card__photo">
+            <image class="fl-fill-img" src="{{item.photo}}" mode="aspectFill"></image>
+            <view class="fl-heart-card__photo-tint"></view>
+          </view>
+          <view class="fl-match-card__body">
+            <view class="fl-match-card__head">
+              <view class="fl-match-card__name">
+                {{item.displayName}}
+                <view class="fl-gender-mark">
+                  <fl-icon class="fl-gender-mark__icon" name="{{item.gender === 'male' ? 'gender-male' : (item.gender === 'female' ? 'gender-female' : 'gender-non-binary')}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon>
+                </view>
               </view>
+              <text class="fl-match-card__when">{{item.matchedAt}}</text>
             </view>
-            <text class="fl-match-card__when">{{item.matchedAt}}</text>
-          </view>
-          <text class="fl-match-card__meta">{{item.ageRange}} · {{item.city}}<text wx:if="{{item.incomeRange}}"> · ¥ {{item.incomeRange}}</text></text>
-          <text class="fl-match-card__bio">{{item.bio}}</text>
-          <view class="fl-match-card__foot">
-            <view class="fl-match-card__mutual"><fl-icon name="heart-filled" size="11" color="#F2C12E"></fl-icon> 互相心动</view>
-            <view class="fl-match-card__cta">看完整资料 <fl-icon name="arrow-right" size="11" color="#F2C12E" stroke-width="1.8"></fl-icon></view>
+            <text class="fl-match-card__meta">{{item.ageRange}} · {{item.city}}<text wx:if="{{item.incomeRange}}"> · ¥ {{item.incomeRange}}</text></text>
+            <text class="fl-match-card__bio">{{item.bio}}</text>
+            <view class="fl-match-card__foot">
+              <view class="fl-match-card__mutual"><fl-icon name="heart-filled" size="11" color="#F2C12E"></fl-icon> 互相心动</view>
+              <view class="fl-match-card__cta">看完整资料 <fl-icon name="arrow-right" size="11" color="#F2C12E" stroke-width="1.8"></fl-icon></view>
+            </view>
           </view>
         </view>
-      </view>
 
-      <view class="fl-heart-disclaimer">✻ 第一版还没接入聊天和联系方式。建议先在 Funky Lobby 的活动里见面 ✻</view>
+        <view class="fl-heart-disclaimer">✻ 第一版还没接入聊天和联系方式。建议先在 Funky Lobby 的活动里见面 ✻</view>
+      </block>
+
+      <!-- 收到点赞 — anonymous lock grid -->
+      <block wx:elif="{{cat === 'received'}}">
+        <view class="fl-section">
+          <view class="fl-section__rule"></view>
+          <view class="fl-section__head">
+            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+            <view class="fl-section__head-col"><text class="fl-section__label">Received · 收到点赞 · {{stats.receivedLikeCount}}</text></view>
+          </view>
+        </view>
+
+        <view class="fl-heart-lock-note">这些人点亮了你 · 互相点赞后才会成为 Match，看到对方完整资料。</view>
+
+        <view wx:if="{{lockSlots.length}}" class="fl-heart-lockgrid" data-testid="heart-lockgrid">
+          <view wx:for="{{lockSlots}}" wx:key="*this" class="fl-heart-lockcard">
+            <view class="fl-heart-lockcard__photo"></view>
+            <view class="fl-heart-lockcard__veil">
+              <fl-icon name="lock" size="20" color="#F2C12E" stroke-width="1.6"></fl-icon>
+              <text>心动了你</text>
+            </view>
+          </view>
+        </view>
+
+        <view wx:else class="fl-heart-empty">
+          <view class="fl-heart-empty__text">还没有人点亮你 · 多去 Lobby 认识新朋友。</view>
+        </view>
+
+        <view class="fl-heart-disclaimer">✻ 赞过谁里也许就有 TA · 去「赞过谁」回赞试试 ✻</view>
+      </block>
+
+      <!-- 赞过谁 — people you liked, awaiting their response -->
+      <block wx:else>
+        <view class="fl-section">
+          <view class="fl-section__rule"></view>
+          <view class="fl-section__head">
+            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+            <view class="fl-section__head-col"><text class="fl-section__label">Liked · 赞过谁 · {{liked.length}}</text></view>
+          </view>
+        </view>
+
+        <view wx:for="{{liked}}" wx:key="profileId" class="fl-match-card" data-testid="heart-liked-card" data-id="{{item.profileId}}" bindtap="openLiked">
+          <view class="fl-match-card__photo">
+            <image class="fl-fill-img" src="{{item.photo}}" mode="aspectFill"></image>
+            <view class="fl-heart-card__photo-tint"></view>
+          </view>
+          <view class="fl-match-card__body">
+            <view class="fl-match-card__head">
+              <view class="fl-match-card__name">
+                {{item.displayName}}
+                <view class="fl-gender-mark">
+                  <fl-icon class="fl-gender-mark__icon" name="{{item.gender === 'male' ? 'gender-male' : (item.gender === 'female' ? 'gender-female' : 'gender-non-binary')}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon>
+                </view>
+              </view>
+              <text class="fl-match-card__when">已点赞</text>
+            </view>
+            <text class="fl-match-card__meta">{{item.ageRange}} · {{item.city}}<text wx:if="{{item.occupation}}"> · {{item.occupation}}</text></text>
+            <text class="fl-match-card__bio">{{item.bio}}</text>
+            <view class="fl-match-card__foot">
+              <view class="fl-match-card__pending"><fl-icon name="clock" size="11" color="rgba(242,193,46,0.42)"></fl-icon> 等待 TA 的回应</view>
+              <view class="fl-match-card__cta fl-match-card__cta--ghost" data-testid="heart-liked-cancel" data-id="{{item.profileId}}" catchtap="cancelLike">取消点赞</view>
+            </view>
+          </view>
+        </view>
+
+        <view wx:if="{{!liked.length}}" class="fl-heart-empty">
+          <view class="fl-heart-empty__text">还没有点赞过谁 · 去 Lobby 滑卡，点亮喜欢的人。</view>
+        </view>
+      </block>
     </block>
   </scroll-view>
 </view>

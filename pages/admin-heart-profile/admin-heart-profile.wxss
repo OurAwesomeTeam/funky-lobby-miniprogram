@@ -1,1 +1,35 @@
-.fl-heart-cand-bar--admin { grid-template-columns: 1fr; }
+/* Local tweaks for the admin heart-profile moderation layout.
+   The fl-status-strip / fl-admin-hp-* / fl-vis-card base rules live in
+   styles/screens.wxss; these add the pieces that the shared sheet expresses
+   via `small`/`strong` child elements (not available in WXML) plus the
+   hidden status-strip variant. */
+
+/* Hidden variant — dim the strip so it reads as "off" at a glance. */
+.fl-status-strip--off { border-color: var(--fl-screen-faint); opacity: 0.92; }
+
+/* WXML has no <small>; mirror `.fl-status-strip__text small`. */
+.fl-status-strip__text-small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+  margin-top: 2px;
+}
+
+/* WXML has no <strong>/<small>; mirror `.fl-vis-card__text strong / small`. */
+.fl-vis-card__title {
+  display: block;
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fl-screen-fg);
+  margin-bottom: 2px;
+}
+.fl-vis-card__sub {
+  display: block;
+  font-family: var(--fl-font-zh-body);
+  font-size: 11px;
+  color: var(--fl-screen-soft);
+  line-height: 1.45;
+}

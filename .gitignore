@@ -13,3 +13,4 @@ miniprogram_npm/
 .e2e-tmp/
 test-results/
 tmp/
+.design-ref/

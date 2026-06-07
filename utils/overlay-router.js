@@ -5,6 +5,7 @@ const OVERLAY_ROUTES = {
   'pages/my-events/my-events': true,
   'pages/candidate/candidate': true,
   'pages/my-heart/my-heart': true,
+  'pages/heart-discover/heart-discover': true,
   'pages/heart-edit/heart-edit': true,
   'pages/admin-events/admin-events': true,
   'pages/admin-edit/admin-edit': true,

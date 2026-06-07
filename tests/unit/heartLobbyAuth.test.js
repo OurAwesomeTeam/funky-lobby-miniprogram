@@ -309,58 +309,10 @@ async function testLikeLastCardRefillsDeckAfterRemovingCurrent() {
   assert.strictEqual(view.data.current.id, 'fresh-target');
 }
 
-async function testMineSheetContinuesAfterLoginWhenProfileExists() {
-  resetGlobals();
-  let loggedIn = false;
-  let reloads = 0;
-  const view = loadHeartView({
-    heartMine: { reload() { reloads += 1; } },
-    api: {
-      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-    },
-    auth: {
-      isLoggedIn: () => loggedIn,
-      ensureLogin: () => {
-        loggedIn = true;
-        return Promise.resolve(true);
-      },
-    },
-  });
-
-  view.openSheet();
-  await flushAll();
-  assert.strictEqual(view.data.sheetOpen, true);
-  assert.strictEqual(view.data.sheetVisible, true);
-  assert.strictEqual(reloads, 1);
-}
-
-async function testMineSheetPromptsProfileAfterLoginWhenMissing() {
-  resetGlobals();
-  let loggedIn = false;
-  let reloads = 0;
-  const toasts = [];
-  const view = loadHeartView({
-    toasts,
-    heartMine: { reload() { reloads += 1; } },
-    api: {
-      myHeartProfile: () => Promise.resolve(null),
-    },
-    auth: {
-      isLoggedIn: () => loggedIn,
-      ensureLogin: () => {
-        loggedIn = true;
-        return Promise.resolve(true);
-      },
-    },
-  });
-
-  view.openSheet();
-  await flushAll();
-  assert.strictEqual(view.data.sheetOpen, false);
-  assert.strictEqual(reloads, 0);
-  assert.strictEqual(view.data.needsProfile, true);
-  assert.strictEqual(toasts[toasts.length - 1].title, '请先创建资料');
-}
+// NOTE: the in-deck "我的心动" bottom sheet was removed in the redesign — the
+// Mine panel (matches / profile) now opens via the Heart sub-nav as the
+// my-heart overlay, which owns its own login/profile gating. The former
+// openSheet() gating tests were retired with that flow.
 
 async function testCreateProfileButtonStillOpensEditorWhenMissing() {
   resetGlobals();
@@ -609,8 +561,6 @@ async function testBrowseReturnsPublicDeckWithoutProfile() {
   await test('详情页跳过只会推进匹配的当前卡', testDetailSkipAdvancesMatchingCurrentCardOnly);
   await test('详情页屏蔽只会移除匹配的当前卡', testDetailBlockRemovesMatchingCurrentCardOnly);
   await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeckAfterRemovingCurrent);
-  await test('未登录打开我的心动，登录后已有资料会继续打开', testMineSheetContinuesAfterLoginWhenProfileExists);
-  await test('未登录打开我的心动，登录后无资料会提示创建资料', testMineSheetPromptsProfileAfterLoginWhenMissing);
   await test('创建资料按钮在登录后无资料时仍进入编辑资料', testCreateProfileButtonStillOpensEditorWhenMissing);
   await test('划完候选后重新进入 Heart Lobby 会刷新候选', testActivateRefreshesExhaustedDeck);
   await test('公开心动资料变化会通过 watch 刷新当前 deck', testProfileWatchRefreshesDeckOnChange);

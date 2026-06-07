@@ -30,24 +30,16 @@
 </view>
 
 <view class="fl-confirm" wx:elif="{{ev && venue}}" data-testid="register-success-page">
-  <view class="fl-confirm__art">
-    <fl-icon name="flower" size="104" color="#F2C12E"></fl-icon>
-    <view class="fl-confirm__stamp" data-testid="register-success-stamp">报名成功{{'\n'}}SIGNED UP</view>
-  </view>
-
   <view class="fl-confirm__copy">
-    <view class="fl-welcome__eyebrow"><view class="dot"></view>{{ev.room || venue.room}} · Confirmed</view>
-    <text class="fl-confirm__title fl-confirm__title--zh">报名成功！<text class="fl-confirm__brand">Funky Lobby</text> 静候您的光临</text>
-    <text class="fl-confirm__sub">{{ev.title}}{{'\n'}}{{ev.shortDate}} · {{ev.weekday}} · {{ev.startTime}}{{'\n'}}{{venue.addressFull}}</text>
+    <view class="fl-welcome__eyebrow"><view class="dot"></view>Reservation confirmed</view>
+    <text class="fl-display-font fl-confirm__title">报名成功</text>
+    <text class="fl-confirm__event">已为你锁定「{{ev.title}}」</text>
+    <text class="fl-confirm__sub">{{ev.shortDate}} · {{ev.weekday}} · {{ev.startTime}}{{'\n'}}{{venue.addressFull}}</text>
   </view>
 
   <view class="fl-confirm__cta">
-    <view class="fl-cta fl-cta--stacked" bindtap="goMy">
-      <view class="fl-cta__copy">
-        <text>即将到来</text>
-        <text>Incoming</text>
-      </view>
-      <fl-icon name="arrow-right" size="13" color="#000000" stroke-width="1.8"></fl-icon>
+    <view class="fl-cta" bindtap="goMy">
+      查看我的活动 · My Events <fl-icon name="arrow-right" size="13" color="#000000"></fl-icon>
     </view>
     <view class="fl-welcome__alt" bindtap="goDiscover">回到发现 · Back to Discover</view>
   </view>

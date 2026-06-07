@@ -16,12 +16,29 @@ function findHeartView() {
 }
 
 module.exports = {
-  data: { c: null, matched: false, genderLabel: '', seekLabel: '', genderMark: '', photoIndex: 0 },
+  data: {
+    c: null,
+    matched: false,
+    relation: 'none',
+    genderLabel: '',
+    seekLabel: '',
+    genderMark: '',
+    photoIndex: 0,
+    confirmBlock: false,
+    confirmUnlike: false,
+  },
 
   onLoad(q) {
     this.id = q.id;
     this.fromHeart = q.from === 'heart';
     this.matchedFlag = q.matched === '1';
+    // Relation: a matched=1 query (from the match list / match flash) means a mutual
+    // match. Otherwise, an explicit relation=liked query (from the "赞过谁" list) means
+    // we have liked TA but it is not yet mutual. The browsing deck passes neither, so
+    // the default is 'none'.
+    this.relation = this.matchedFlag
+      ? 'matched'
+      : (q.relation === 'liked' ? 'liked' : 'none');
     this.load();
     this.startHeartProfileWatch();
   },
@@ -35,6 +52,7 @@ module.exports = {
       const c = heartDetail.decorateProfile(doc);
       this.setData({
         c, matched: this.matchedFlag,
+        relation: this.relation,
         genderLabel: c.genderLabel || '—',
         seekLabel: c.seekingLabel || '',
         genderMark: c.genderMark || '',
@@ -101,6 +119,16 @@ module.exports = {
     if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.undo(); }); return; }
     api.cancelHeartUserLike(this.id).then(() => this.back()).catch(() => this.back());
   },
+
+  openBlockDialog() { this.setData({ confirmBlock: true }); },
+  closeBlockDialog() { this.setData({ confirmBlock: false }); },
+  confirmBlockAction() { this.setData({ confirmBlock: false }); this.block(); },
+
+  openUnlikeDialog() { this.setData({ confirmUnlike: true }); },
+  closeUnlikeDialog() { this.setData({ confirmUnlike: false }); },
+  confirmUnlikeAction() { this.setData({ confirmUnlike: false }); this.undo(); },
+
+  noop() {},
 
   promptCreate() {
     wx.showModal({

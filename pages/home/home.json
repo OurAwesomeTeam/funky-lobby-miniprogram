@@ -17,6 +17,7 @@
     "overlay-my-events": "/components/page-overlays/my-events/my-events",
     "overlay-candidate": "/components/page-overlays/candidate/candidate",
     "overlay-my-heart": "/components/page-overlays/my-heart/my-heart",
+    "overlay-heart-discover": "/components/page-overlays/heart-discover/heart-discover",
     "overlay-heart-edit": "/components/page-overlays/heart-edit/heart-edit",
     "overlay-admin-events": "/components/page-overlays/admin-events/admin-events",
     "overlay-admin-edit": "/components/page-overlays/admin-edit/admin-edit",

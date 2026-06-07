@@ -13,12 +13,8 @@ Component({
   options: { styleIsolation: 'apply-shared' },
   data: {
     user: data.USER,
-    matchCount: 0,
     loggedIn: false,
     statsLoading: false,
-    hasHeartProfile: false,
-    heartProfileChecked: false,
-    heartProfileSummary: '',
   },
 
   methods: {
@@ -43,8 +39,6 @@ Component({
     refresh() {
       const loggedIn = auth.isLoggedIn();
       const g = getApp().globalData.user;
-      const refreshSeq = (this._refreshSeq || 0) + 1;
-      this._refreshSeq = refreshSeq;
 
       if (this.data.loggedIn !== loggedIn) {
         // Login state actually changed (login / logout) — rebuild the identity in
@@ -58,10 +52,6 @@ Component({
           loggedIn,
           user,
           statsLoading: loggedIn,
-          matchCount: loggedIn ? this.data.matchCount : 0,
-          hasHeartProfile: loggedIn ? this.data.hasHeartProfile : false,
-          heartProfileChecked: !loggedIn,
-          heartProfileSummary: loggedIn ? this.data.heartProfileSummary : '',
         });
       } else if (loggedIn && g && g.nickName) {
         // Same login state — only patch the identity fields that actually changed,
@@ -76,42 +66,6 @@ Component({
       }
 
       this.refreshEventStats(loggedIn);
-      if (loggedIn) {
-        api.myHeartProfile()
-          .then((profile) => {
-            if (this._refreshSeq !== refreshSeq) return null;
-            if (!profile) {
-              this.setData({
-                hasHeartProfile: false,
-                heartProfileChecked: true,
-                matchCount: 0,
-                heartProfileSummary: '',
-              });
-              return null;
-            }
-            const summary = [
-              profile.displayName,
-              profile.displayAge || profile.ageRange,
-              profile.displayCity || profile.city,
-            ].filter(Boolean).join(' · ');
-            this.setData({ hasHeartProfile: true, heartProfileChecked: true, heartProfileSummary: summary });
-            return api.heartReceivedCount().catch(() => null);
-          })
-          .then((s) => {
-            if (!s || this._refreshSeq !== refreshSeq || !this.data.hasHeartProfile) return;
-            this.setData({ matchCount: s.matchCount || 0 });
-          })
-          .catch(() => {
-            if (this._refreshSeq === refreshSeq) {
-              this.setData({
-                hasHeartProfile: false,
-                heartProfileChecked: true,
-                matchCount: 0,
-                heartProfileSummary: '',
-              });
-            }
-          });
-      }
       if (loggedIn) this.startRealtimeWatches();
       else this.stopRealtimeWatches();
     },
@@ -135,7 +89,6 @@ Component({
       auth.ensureLogin(this).then((ok) => { if (ok) this.refresh(); });
     },
 
-    goHeart() { overlayRouter.open('/pages/my-heart/my-heart?tab=results'); },
     goMyEvents() { overlayRouter.open('/pages/my-events/my-events?view=upcoming'); },
     goPastEvents() { overlayRouter.open('/pages/my-events/my-events?view=past'); },
     signOut() {
@@ -156,7 +109,6 @@ Component({
         return;
       }
       this.startEventsWatch();
-      this.startMyHeartProfileWatch();
     },
 
     startEventsWatch() {
@@ -179,38 +131,8 @@ Component({
       this._eventsWatcher = null;
     },
 
-    startMyHeartProfileWatch() {
-      const g = getApp().globalData || {};
-      const openid = g.openid;
-      if (!openid) {
-        this.stopMyHeartProfileWatch();
-        return;
-      }
-      if (this._heartProfileWatcher && this._heartProfileWatchOpenid === openid) return;
-      this.stopMyHeartProfileWatch();
-      this._heartProfileWatchOpenid = openid;
-      this._heartProfileWatcher = realtime.startCollectionWatch({
-        collection: 'heartProfiles',
-        where: { _openid: openid },
-        debounceMs: 350,
-        onRefresh: () => {
-          if (this._active) this.refresh();
-        },
-        onError: () => {
-          this.stopMyHeartProfileWatch();
-        },
-      });
-    },
-
-    stopMyHeartProfileWatch() {
-      if (this._heartProfileWatcher && this._heartProfileWatcher.close) this._heartProfileWatcher.close();
-      this._heartProfileWatcher = null;
-      this._heartProfileWatchOpenid = null;
-    },
-
     stopRealtimeWatches() {
       this.stopEventsWatch();
-      this.stopMyHeartProfileWatch();
     },
   },
 

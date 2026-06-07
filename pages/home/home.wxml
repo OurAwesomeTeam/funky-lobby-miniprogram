@@ -29,6 +29,7 @@
       <overlay-my-events wx:if="{{item.route === 'pages/my-events/my-events'}}" query="{{item.query}}" active="{{item.active}}"></overlay-my-events>
       <overlay-candidate wx:if="{{item.route === 'pages/candidate/candidate'}}" query="{{item.query}}" active="{{item.active}}"></overlay-candidate>
       <overlay-my-heart wx:if="{{item.route === 'pages/my-heart/my-heart'}}" query="{{item.query}}" active="{{item.active}}"></overlay-my-heart>
+      <overlay-heart-discover wx:if="{{item.route === 'pages/heart-discover/heart-discover'}}" query="{{item.query}}" active="{{item.active}}"></overlay-heart-discover>
       <overlay-heart-edit wx:if="{{item.route === 'pages/heart-edit/heart-edit'}}" query="{{item.query}}" active="{{item.active}}"></overlay-heart-edit>
       <overlay-admin-events wx:if="{{item.route === 'pages/admin-events/admin-events'}}" query="{{item.query}}" active="{{item.active}}"></overlay-admin-events>
       <overlay-admin-edit wx:if="{{item.route === 'pages/admin-edit/admin-edit'}}" query="{{item.query}}" active="{{item.active}}"></overlay-admin-edit>

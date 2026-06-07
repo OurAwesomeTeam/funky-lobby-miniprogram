@@ -53,6 +53,25 @@
           </picker></view>
       </view>
 
+      <view class="fl-field">
+        <text class="fl-field__label">Schedule · 日程</text>
+        <view class="fl-edit-schedule" data-testid="admin-event-schedule">
+          <view wx:for="{{form.schedule}}" wx:key="index" class="fl-edit-schedule__row">
+            <picker mode="time" value="{{item.time}}" data-index="{{index}}" bindchange="onScheduleTime">
+              <view class="fl-edit-schedule__time">{{item.time || '--:--'}}</view>
+            </picker>
+            <input class="fl-edit-schedule__title" value="{{item.title}}" data-index="{{index}}" bindinput="onScheduleTitle" placeholder="环节名称" placeholder-class="fl-input__ph" />
+            <view class="fl-edit-schedule__remove" data-index="{{index}}" data-testid="admin-event-schedule-remove" bindtap="removeScheduleRow">
+              <fl-icon name="trash" size="12" color="#9a8f6e"></fl-icon>
+            </view>
+          </view>
+          <view class="fl-edit-schedule__add" data-testid="admin-event-schedule-add" bindtap="addScheduleRow">
+            <fl-icon name="plus" size="11" color="#F2C12E"></fl-icon>
+            <text>添加一项日程</text>
+          </view>
+        </view>
+      </view>
+
       <view class="fl-field"><text class="fl-field__label">Category · 分类</text>
         <input class="fl-input" value="{{form.category}}" data-field="category" bindinput="onField" placeholder="如 社交 / DJ / 工作坊" placeholder-class="fl-input__ph" /></view>
 
@@ -89,6 +108,19 @@
           <view wx:if="{{priceMode === 'pwyc'}}" class="fl-price-field__hint">现场随心付（Pay What You Can）。常用于葡萄酒夜摊等开放价格活动。</view>
           <view wx:if="{{priceMode === 'free'}}" class="fl-price-field__hint">免费活动。仍需用户报名以预约名额。</view>
         </view>
+      </view>
+    </view>
+
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head"><fl-icon name="flower" size="12" color="#F2C12E"></fl-icon><view class="fl-section__head-col"><text class="fl-section__label">Location · 活动地点</text></view></view>
+    </view>
+    <view class="fl-map" style="margin:0 var(--fl-pad-x);">
+      <view class="fl-map__label">HUAIHAI MIDDLE RD</view>
+      <view class="fl-map__pin"><fl-icon name="pin" size="26" color="#F2C12E" stroke-width="1.8"></fl-icon></view>
+      <view class="fl-map__addr">
+        <text style="display:block;font-size:9px;letter-spacing:0.22em;text-transform:uppercase;color:var(--fl-screen-mute);margin-bottom:2px;">Tap to change</text>
+        上海市徐汇区淮海中路 1680 号
       </view>
     </view>
 
