@@ -14,3 +14,8 @@ miniprogram_npm/
 test-results/
 tmp/
 .design-ref/
+
+# Python venv + bytecode for e2e DevTools window helper (tools/requirements-e2e.txt)
+tools/.venv/
+__pycache__/
+*.pyc

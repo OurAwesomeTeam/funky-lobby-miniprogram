@@ -1,0 +1,6 @@
+# e2e 截图期间把「微信开发者工具」窗口移到专用显示器所需(见 tools/e2e-devtools-window.py)。
+# 安装(项目本地虚拟环境,run.js 会自动探测 tools/.venv):
+#   python3 -m venv tools/.venv
+#   tools/.venv/bin/pip install -r tools/requirements-e2e.txt        # Windows: tools\.venv\Scripts\pip install ...
+# 没装也不影响 e2e:窗口管理会被静默跳过(只是截图可能因 DevTools 被遮挡而不稳定)。
+pywinctl>=0.4

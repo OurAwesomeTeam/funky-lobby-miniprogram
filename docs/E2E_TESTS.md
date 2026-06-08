@@ -89,6 +89,27 @@ WECHAT_DEVTOOLS_PORT=19475 npm run test:e2e:visual:update
 E2E_VISUAL_REQUIRE_BASELINE=1 npm run test:e2e:visual
 ```
 
+## 截图期间的 DevTools 窗口管理（可选）
+
+`visual` / `design` suite 截图时，如果开发者工具窗口被最小化或被别的窗口遮挡，`miniProgram.screenshot()` 可能超时或报 `Connection closed`。`tests/e2e/run.js` 会在跑测试前后调用一个跨平台 Python 助手 `tools/e2e-devtools-window.py`，把本次 e2e 打开的那个开发者工具窗口移到一块空闲显示器上（默认名 `WechatDevMonitor`），跑完再还原回原位置。靠窗口移到“空屏”来保证不被遮挡是关键；铺满屏幕是尽力而为（macOS 上 DevTools 窗口会拒绝改大小，但截图走 SDK 渲染，与窗口像素尺寸无关）。
+
+它用 `pywinctl` 操作窗口，macOS / Windows 通用（微信开发者工具没有 Linux 版）。一次性安装：
+
+```sh
+python3 -m venv tools/.venv
+tools/.venv/bin/pip install -r tools/requirements-e2e.txt   # Windows: tools\.venv\Scripts\pip install ...
+```
+
+`run.js` 会自动探测 `tools/.venv`；也可以用 `E2E_DEVTOOLS_PYTHON` 指向别的解释器。
+
+注意：
+
+- **可选，失败即跳过**。没装依赖、或没有名为 `WechatDevMonitor` 的显示器时会静默跳过，不影响测试（只是截图可能因窗口被遮挡而不稳定）。用 `E2E_DEVTOOLS_MONITOR=0` 显式关闭。
+- **macOS 权限**：移动别的 App 的窗口需要给「运行测试的终端」开启 系统设置 → 隐私与安全性 → 辅助功能 权限，否则窗口移不动（但不会让测试失败）。
+- **识别 e2e 窗口**：launch 前会 snapshot 现有窗口，只移“新出现”的那个，绝不动你别的项目的 DevTools 窗口；同标题多窗口无法区分时宁可不动。
+- 可覆盖的环境变量：专屏名 `WECHAT_DEV_MONITOR`、还原目标屏名 `WECHAT_HOME_MONITOR`、DevTools 进程名匹配 `WECHAT_DEVTOOLS_APP`。
+- 单独调试：`tools/.venv/bin/python tools/e2e-devtools-window.py debug` 会打印显示器列表和当前 DevTools 窗口。
+
 ## 测试数据
 
 每个用例开始前都会调用 `e2eTestHelper.reset`：
@@ -108,5 +129,6 @@ E2E_VISUAL_REQUIRE_BASELINE=1 npm run test:e2e:visual
 - 页面元素找不到：先确认开发者工具打开的是 `.e2e-tmp/project`，再看失败日志里打印的当前页面和 page data。
 - `UI 不被系统区域遮挡` 失败：错误里会打印被遮挡元素的 `data-testid` 或 class、元素坐标和系统区域坐标。这个用例会 mock `getWindowInfo` / `getSystemInfoSync` / `getMenuButtonBoundingClientRect`，并检查主要页面里的文本、图片、按钮、CTA、自定义导航栏、固定底栏和 sheet。
 - `视觉快照` 失败：先看 `test-results/e2e-visual/current/` 和 `test-results/e2e-visual/diff/`。如果视觉变化是预期的，人工确认后再运行 `npm run test:e2e:visual:update` 更新 baseline。
+- `视觉快照截图超时` / `Connection closed`：开发者工具窗口被最小化或被遮挡了。按上面《截图期间的 DevTools 窗口管理》装好 `tools/.venv`，让窗口在截图期间自动移到空闲显示器；或手动把开发者工具窗口放到前台、别最小化。macOS 上还要确认终端有「辅助功能」权限。
 - 发现页加载失败：检查测试环境是否部署了 `api` 网关函数，`settings` 里是否存在 `_id: "venue"`。
 - 报错 `unknown_domain` / `unknown_action`：确认 `api` 已部署，且 `cloudfunctions/api/constants.js` 与 `utils/contract.js` 的 `DOMAIN_OF` 一致。

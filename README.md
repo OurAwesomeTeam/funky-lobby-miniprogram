@@ -12,6 +12,24 @@ matching flow and a back-of-house admin mode.
 3. The Enzia Light font is bundled at `fonts/enzia-light.otf` and loaded at runtime via
    `wx.loadFontFace`; no Google Fonts domain setup is required.
 
+## Tests
+
+- `npm run test:unit` — pure-logic unit tests.
+- `npm run test:e2e` — drives the WeChat DevTools simulator via `miniprogram-automator`. See [docs/E2E_TESTS.md](docs/E2E_TESTS.md) for setup (test env, automation port, suites).
+
+The e2e `visual`/`design` suites screenshot the simulator, so the DevTools window must stay
+un-occluded. A small cross-platform Python helper (`tools/e2e-devtools-window.py`, via
+`pywinctl`) parks that window on a spare monitor during the run and restores it afterward.
+One-time, optional setup:
+
+```sh
+python3 -m venv tools/.venv
+tools/.venv/bin/pip install -r tools/requirements-e2e.txt   # Windows: tools\.venv\Scripts\pip install ...
+```
+
+It's a no-op when skipped (`E2E_DEVTOOLS_MONITOR=0` disables it). On macOS the terminal running
+the tests needs Accessibility permission to move the window. Details in [docs/E2E_TESTS.md](docs/E2E_TESTS.md).
+
 ## Structure
 
 - `app.js / app.json / app.wxss` — globals, font loading, design tokens, shared component styles

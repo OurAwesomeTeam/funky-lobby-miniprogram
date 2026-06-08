@@ -38,14 +38,30 @@ const {
 } = require('./fixtures');
 const { buildFlowCases } = require('./flows');
 const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
 
-// 通过 Hammerspoon 把 e2e 的微信开发者工具窗口移到专用显示器(脚本 funky-e2e-devtools.lua):
-// snapshot 在 launch 前记录现有窗口;moveOut 在 launch 后把"新出现的"窗口移到 WechatDevMonitor
-// 并铺满(模拟器始终可见 → 截图稳定,不被主屏窗口遮挡);moveBack 在结束后移回原屏。
-// 没装 Hammerspoon / 没配 ipc 的环境会静默跳过,不影响测试;用 E2E_DEVTOOLS_MONITOR=0 显式禁用。
-function hsDevtools(fn) {
+// 把 e2e 的「微信开发者工具」窗口移到一块空的专用显示器(WechatDevMonitor),让模拟器全程不被遮挡 →
+// miniProgram.screenshot() 截图稳定(否则 DevTools 被最小化/遮蔽会截图超时 / Connection closed)。
+//   snapshot:launch 前记录现有窗口(用于识别 e2e 新开的那个,绝不动你别的项目的窗口)
+//   move-out:launch 后把"新出现的"窗口移到专屏  ·  move-back:结束后把它还原回原位置
+// 实现:跨平台的 Python 脚本 tools/e2e-devtools-window.py(pywinctl,macOS/Windows 通用),
+// 取代旧的 Hammerspoon 脚本。没装依赖 / 没有名为 WechatDevMonitor 的显示器时静默跳过,不影响测试;
+// 用 E2E_DEVTOOLS_MONITOR=0 显式禁用。macOS 上移动别的 App 窗口需给运行测试的终端开「辅助功能」权限。
+const DEVTOOLS_WINDOW_SCRIPT = path.resolve(__dirname, '../../tools/e2e-devtools-window.py');
+function devtoolsPython() {
+  if (process.env.E2E_DEVTOOLS_PYTHON) return process.env.E2E_DEVTOOLS_PYTHON;
+  // 优先用项目本地虚拟环境(见 tools/requirements-e2e.txt),否则退回系统 python3。
+  const venv = process.platform === 'win32'
+    ? path.resolve(__dirname, '../../tools/.venv/Scripts/python.exe')
+    : path.resolve(__dirname, '../../tools/.venv/bin/python');
+  return fs.existsSync(venv) ? venv : (process.platform === 'win32' ? 'python' : 'python3');
+}
+function devtoolsWindow(cmd) {
   if (process.env.E2E_DEVTOOLS_MONITOR === '0') return;
-  try { execFileSync('hs', ['-c', `funkyE2E and funkyE2E.${fn}()`], { stdio: 'ignore', timeout: 5000 }); } catch (e) {}
+  try {
+    execFileSync(devtoolsPython(), [DEVTOOLS_WINDOW_SCRIPT, cmd], { stdio: 'ignore', timeout: 8000 });
+  } catch (e) {}
 }
 
 const CASES = [
@@ -88,10 +104,10 @@ async function main() {
 
   const envId = assertEnv();
   const projectPath = copyProject();
-  hsDevtools('snapshot');            // launch 前记录现有 DevTools 窗口(用于识别 e2e 新开的那个)
+  devtoolsWindow('snapshot');        // launch 前记录现有 DevTools 窗口(用于识别 e2e 新开的那个)
   const miniProgram = await launch(projectPath);
   attachDebugLogs(miniProgram);
-  hsDevtools('moveOut');             // 把 e2e 的 DevTools 窗口移到专用显示器(WechatDevMonitor)
+  devtoolsWindow('move-out');        // 把 e2e 的 DevTools 窗口移到专用显示器(WechatDevMonitor)
   // 中文字体经 jsDelivr(loadFontFace 网络加载)异步就绪,这里等首次加载完成,
   // 否则视觉基线可能在字体加载前截图导致回退系统字体、基线抖动。仅首次等待,
   // 后续 case 共用同一已加载字体。可用 E2E_FONT_WARMUP_MS 调整(默认 8000)。
@@ -106,7 +122,7 @@ async function main() {
     throw e;
   } finally {
     await miniProgram.close();
-    hsDevtools('moveBack');            // e2e 结束:把 DevTools 窗口移回原屏
+    devtoolsWindow('move-back');       // e2e 结束:把 DevTools 窗口还原回原位置
   }
 }
 
