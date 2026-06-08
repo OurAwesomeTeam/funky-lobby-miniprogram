@@ -27,15 +27,17 @@ const DRAFT_TARGET = 'e2e-heart-draft';
 const MUTUAL_OPENID = 'e2e-openid-mutual';
 
 const E2E_IMAGES = {
-  eventCover: '/images/e2e_event_open_night.jpg',
-  heartCurrent: '/images/e2e_heart_daisy.jpg',
-  heartSkip: '/images/e2e_heart_pass.jpg',
-  heartLike: '/images/e2e_heart_like.jpg',
-  heartMutual: '/images/e2e_heart_mutual.jpg',
-  heartGenderMismatch: '/images/e2e_heart_gender_mismatch.jpg',
-  heartSeekingMismatch: '/images/e2e_heart_seeking_mismatch.jpg',
-  heartHidden: '/images/e2e_heart_hidden.jpg',
-  heartDraft: '/images/e2e_heart_draft.jpg',
+  // Prototype photos (see .design-ref/project/data.js). Portraits for the named
+  // people; warm interior renders ("space_*") for secondary slots and the
+  // not-visible / mismatch candidates that never need a real face.
+  eventCover: '/images/event_cover_white.png',
+  portraitKai: '/images/heart_portrait_kai.jpg',
+  portraitYuyu: '/images/heart_portrait_1.jpg',
+  portraitDaisy: '/images/heart_portrait_daisy.jpg',
+  spaceDining: '/images/space_dining_wide.png',
+  spaceNightShisha: '/images/space_night_shisha.png',
+  spaceStorefront: '/images/space_storefront.png',
+  spaceLoungeYellow: '/images/space_lounge_yellow.png',
 };
 
 function ok(data) { return { code: 0, data }; }
@@ -111,17 +113,17 @@ function venue() {
 function eventDoc() {
   return {
     _id: EVENT_ID,
-    room: 'E2E',
-    title: 'E2E Open Night',
-    subtitle: '自动化测试活动',
-    blurb: '这是一场端到端测试用活动。',
+    room: '1680',
+    title: 'Funky Open Night',
+    subtitle: '轻松认识新朋友的开放社交夜。',
+    blurb: '下班后到 Funky Lobby 坐一会儿，通过轻量破冰、自由聊天和小组换桌认识附近的新朋友。',
     date: '2026-08-08',
     weekday: '周六',
     shortDate: '8月8日',
     startTime: '19:00',
     endTime: '22:00',
-    category: '测试',
-    tags: ['测试', '自动化'],
+    category: '社交',
+    tags: ['社交', '开放夜'],
     cover: E2E_IMAGES.eventCover,
     capacity: 8,
     going: 2,
@@ -138,7 +140,7 @@ function eventDoc() {
   };
 }
 
-function pastEventDoc(id, title, date, room) {
+function pastEventDoc(id, title, date, room, cover) {
   return {
     _id: id,
     room,
@@ -152,7 +154,7 @@ function pastEventDoc(id, title, date, room) {
     endTime: '21:00',
     category: '测试',
     tags: ['测试', '过往'],
-    cover: E2E_IMAGES.eventCover,
+    cover: cover || E2E_IMAGES.eventCover,
     capacity: 12,
     going: 1,
     price: 'FREE',
@@ -172,11 +174,14 @@ function heartProfile(id, openid, name, extra) {
     _id: id,
     _openid: openid,
     displayName: name,
-    gender: 'male',
-    seekingGenders: ['female'],
-    birthDate: '1994-09-08',
-    city: '上海 - 静安',
-    datingGoal: '轻松约会，随缘相处',
+    // Default flipped to a female candidate seeking male — the typical visible
+    // candidate for the current user Kai (male, seeking female + non_binary).
+    // Each role overrides the display fields below with its prototype person.
+    gender: 'female',
+    seekingGenders: ['male'],
+    birthDate: '1999-05-18',
+    city: '上海',
+    datingGoal: '长期交往，但不拒绝短期交往',
     education: '硕士',
     industry: '互联网',
     jobTitle: '测试候选人',
@@ -200,16 +205,14 @@ function heartProfile(id, openid, name, extra) {
     marriagePlan: '1-3 年内考虑结婚',
     partnerQualities: ['专一', '三观契合', '情绪稳定'],
     interestTags: ['咖啡探店', '精酿品酒', '看电影', '话剧 live', '看书', '徒步露营', '主机游戏', '酒馆小聚'],
-    tagline: '这是一张自动化测试候选卡。补充了更多真实字段，用来覆盖资料信息很多时的展示和滚动。',
-    bio: '用于验证喜欢、跳过、屏蔽和互相心动结果。也用于覆盖候选人资料字段较多时页面是否还能正常展示。平时做产品策略，工作日晚上常来 Funky Lobby，周末会看展、打球或约朋友试新餐厅。希望测试资料足够长，能覆盖真实用户填写很多信息的布局情况。',
+    tagline: '想找一个能一起跑去看周三深夜场的人。',
+    bio: '住在静安。喜欢看冷门展、独立书店、自然酒、半夜的便利店。讨厌排队，讨厌很吵的局。一周可以有一晚不说话，但希望对方也愿意。',
     openers: ['如果只推荐一杯 Funky Lobby 的酒，你会选哪一杯？', '最近有什么展览、电影或 livehouse 值得去？', '你更喜欢临时起意的周末，还是提前计划好的约会？'],
     favoriteSinger: 'The Weeknd / 陈奕迅 / 宇多田光',
     photos: [
-      E2E_IMAGES.heartSkip,
-      E2E_IMAGES.heartLike,
-      E2E_IMAGES.eventCover,
-      E2E_IMAGES.heartMutual,
-      E2E_IMAGES.heartCurrent,
+      E2E_IMAGES.portraitYuyu,
+      E2E_IMAGES.spaceLoungeYellow,
+      E2E_IMAGES.spaceStorefront,
     ],
     photoTint: 'none',
     roomNo: 'E2E',
@@ -226,16 +229,16 @@ function currentProfile(openid) {
   return {
     _id: 'e2e-heart-current',
     _openid: openid,
-    displayName: 'E2E Daisy',
-    gender: 'female',
-    seekingGenders: ['male'],
-    birthDate: '1998-04-12',
-    city: '上海 - 徐汇',
-    datingGoal: '认真恋爱，奔结婚',
+    displayName: 'Kai 凯',
+    gender: 'male',
+    seekingGenders: ['female', 'non_binary_or_other'],
+    birthDate: '1996-04-20',
+    city: '上海 - 静安',
+    datingGoal: '寻找长期的伴侣',
     education: '硕士',
-    industry: '自媒体',
-    jobTitle: '内容策划负责人',
-    occupation: '自媒体 · 内容策划负责人',
+    industry: '建筑',
+    jobTitle: '建筑师',
+    occupation: '建筑 · 建筑师',
     mbti: 'ENFP',
     heightCm: '168',
     hometown: '上海',
@@ -255,16 +258,14 @@ function currentProfile(openid) {
     marriagePlan: '1-3 年内考虑结婚',
     partnerQualities: ['幽默', '上进', '情绪稳定'],
     interestTags: ['咖啡探店', '精酿品酒', '看电影', '话剧 live', '看书', '徒步露营', '自驾旅行', '酒馆小聚'],
-    tagline: '周末常在 Funky Lobby，想认识能认真聊天也能一起松弛喝一杯的人。',
-    bio: '这是一份端到端测试创建的完整心动资料。平时做内容策划，工作日晚上会来 Funky Lobby 坐一会儿，周末喜欢看展、看电影、试新的咖啡店，也会安排短途徒步。希望对方表达直接、情绪稳定，有自己的生活节奏，也愿意认真了解彼此。',
+    tagline: '画图到半夜，下班只想去吃一碗 ramen。',
+    bio: '事务所小合伙人。喜欢老房子、布鲁斯、骑车、爬山。不抽烟，喝一点酒。性格偏闷但不冷，一旦聊到喜欢的东西会停不下来。',
     openers: ['你第一次来 Funky Lobby 是哪一天？', '最近看过哪部电影或哪场演出让你印象很深？', '如果周末只安排一件小事，你会选咖啡、展览还是散步？'],
     favoriteSinger: '陈绮贞 / Laufey / 藤井风',
     photos: [
-      E2E_IMAGES.heartCurrent,
-      E2E_IMAGES.heartMutual,
-      E2E_IMAGES.eventCover,
-      E2E_IMAGES.heartLike,
-      E2E_IMAGES.heartSkip,
+      E2E_IMAGES.portraitKai,
+      E2E_IMAGES.spaceDining,
+      E2E_IMAGES.spaceStorefront,
     ],
     photoTint: 'none',
     roomNo: 'E2E',
@@ -296,17 +297,17 @@ async function reset(event) {
   await addDoc('settings', venue());
   await addDoc('events', eventDoc());
   if (event.pastEvents) {
-    await addDoc('events', pastEventDoc(PAST_REGISTERED_ONLY, 'E2E Past Registered', '2026-05-03', 'P001'));
-    await addDoc('events', pastEventDoc(PAST_FAVORITE_ONLY, 'E2E Past Favorite', '2026-05-10', 'P002'));
-    await addDoc('events', pastEventDoc(PAST_BOTH, 'E2E Past Both', '2026-05-17', 'P003'));
+    await addDoc('events', pastEventDoc(PAST_REGISTERED_ONLY, 'Screenplay Salon', '2026-05-03', 'P001', E2E_IMAGES.spaceDining));
+    await addDoc('events', pastEventDoc(PAST_FAVORITE_ONLY, 'City Night Screening', '2026-05-10', 'P002', E2E_IMAGES.spaceNightShisha));
+    await addDoc('events', pastEventDoc(PAST_BOTH, 'Wine Night Stand', '2026-05-17', 'P003', E2E_IMAGES.spaceStorefront));
   }
   await setDoc('users', OPENID, {
     _id: OPENID,
     role: event.userRole || 'admin',
     onboarded: true,
-    nickName: 'E2E Admin',
-    avatar: null,
-    initial: 'E',
+    nickName: 'Kai 凯',
+    avatar: '/images/heart_portrait_kai.jpg',
+    initial: 'K',
     favorites: event.pastEvents ? [PAST_FAVORITE_ONLY, PAST_BOTH] : [],
     createdAt: db.serverDate(),
     updatedAt: db.serverDate(),
@@ -317,73 +318,134 @@ async function reset(event) {
   }
 
   const profiles = [
-    heartProfile(SKIP_TARGET, 'e2e-openid-skip', 'E2E Skip Target', {
+    // SKIP_TARGET → Mu 木子 (non_binary, age 25). Kai seeks non_binary → visible.
+    heartProfile(SKIP_TARGET, 'e2e-openid-skip', 'Mu 木子', {
+      gender: 'non_binary_or_other',
+      seekingGenders: ['male', 'female', 'non_binary_or_other'],
+      birthDate: '2001-03-15',
+      city: '上海',
+      datingGoal: '结交新朋友',
+      industry: '音乐',
+      jobTitle: '独立音乐人',
+      occupation: '音乐 · 独立音乐人',
+      tagline: '在写一张关于电梯和走廊的专辑。',
+      bio: '做电子音乐，偶尔在小场子演出。养了一只叫“Lobby”的橘猫。喜欢慢慢认识人，不喜欢一上来就问星座、月薪、是不是 P 还是 J。',
       photos: [
-        E2E_IMAGES.heartSkip,
-        E2E_IMAGES.heartLike,
-        E2E_IMAGES.eventCover,
-        E2E_IMAGES.heartMutual,
-        E2E_IMAGES.heartCurrent,
+        E2E_IMAGES.spaceNightShisha,
+        E2E_IMAGES.spaceLoungeYellow,
+        E2E_IMAGES.spaceStorefront,
       ],
     }),
-    heartProfile(LIKE_TARGET, 'e2e-openid-like', 'E2E Like Target', {
+    // LIKE_TARGET → 小柚 (female, age 27). Kai seeks female → visible.
+    heartProfile(LIKE_TARGET, 'e2e-openid-like', '小柚', {
+      gender: 'female',
+      seekingGenders: ['male'],
+      birthDate: '1999-06-23',
+      city: '上海',
+      datingGoal: '长期交往，但不拒绝短期交往',
+      industry: '设计',
+      jobTitle: '插画师',
+      occupation: '设计 · 插画师',
+      tagline: '想找一个能一起跑去看周三深夜场的人。',
+      bio: '住在静安。喜欢看冷门展、独立书店、自然酒、半夜的便利店。讨厌排队，讨厌很吵的局。一周可以有一晚不说话，但希望对方也愿意。',
       photos: [
-        E2E_IMAGES.heartLike,
-        E2E_IMAGES.heartSkip,
-        E2E_IMAGES.eventCover,
-        E2E_IMAGES.heartMutual,
-        E2E_IMAGES.heartCurrent,
+        E2E_IMAGES.portraitYuyu,
+        E2E_IMAGES.spaceLoungeYellow,
+        E2E_IMAGES.spaceStorefront,
       ],
     }),
-    heartProfile(MUTUAL_TARGET, MUTUAL_OPENID, 'E2E Mutual Target', {
+    // MUTUAL_TARGET → Daisy 戴茜 (female, age 27). Kai seeks female → visible.
+    heartProfile(MUTUAL_TARGET, MUTUAL_OPENID, 'Daisy 戴茜', {
+      gender: 'female',
+      seekingGenders: ['male'],
+      birthDate: '1999-02-14',
+      city: '上海 - 徐汇',
+      datingGoal: '短期交往，但不拒绝长期交往',
+      industry: '媒体',
+      jobTitle: '杂志编辑',
+      occupation: '媒体 · 杂志编辑',
+      tagline: '理想的周五是六点下班、八点开瓶酒、十一点还有人陪我看完一部老片。',
+      bio: '在一本城市杂志做编辑，常年跑展、看演出、夜里溜达。理想的周五是六点下班、八点开瓶酒、十一点还有人愿意陪我看完一部老片。',
       photos: [
-        E2E_IMAGES.heartMutual,
-        E2E_IMAGES.heartSkip,
-        E2E_IMAGES.eventCover,
-        E2E_IMAGES.heartLike,
-        E2E_IMAGES.heartCurrent,
+        E2E_IMAGES.portraitDaisy,
+        E2E_IMAGES.spaceLoungeYellow,
+        E2E_IMAGES.spaceStorefront,
       ],
     }),
-    heartProfile(GENDER_MISMATCH_TARGET, 'e2e-openid-gender-mismatch', 'E2E Gender Mismatch', {
+    // GENDER_MISMATCH_TARGET → 阿哲 (male, seeking female). Kai does NOT seek
+    // male → must stay NOT visible to Kai.
+    heartProfile(GENDER_MISMATCH_TARGET, 'e2e-openid-gender-mismatch', '阿哲', {
+      gender: 'male',
+      seekingGenders: ['female'],
+      birthDate: '1995-09-08',
+      city: '上海',
+      datingGoal: '寻找长期的伴侣',
+      industry: '互联网',
+      jobTitle: '产品经理',
+      occupation: '互联网 · 产品经理',
+      tagline: '工作日忙，周末想找个人一起逛逛旧书店。',
+      bio: '在一家科技公司做产品。喜欢骑车、看球、煮咖啡。话不多，但聊到对的话题会很认真。',
+      photos: [
+        E2E_IMAGES.spaceStorefront,
+        E2E_IMAGES.spaceLoungeYellow,
+        E2E_IMAGES.spaceNightShisha,
+      ],
+    }),
+    // SEEKING_MISMATCH_TARGET → 林夕 (female, seeking female only — does NOT
+    // seek male). Must stay NOT visible to Kai.
+    heartProfile(SEEKING_MISMATCH_TARGET, 'e2e-openid-seeking-mismatch', '林夕', {
       gender: 'female',
       seekingGenders: ['female'],
+      birthDate: '1998-11-02',
+      city: '上海',
+      datingGoal: '结交新朋友',
+      industry: '文化',
+      jobTitle: '策展人',
+      occupation: '文化 · 策展人',
+      tagline: '做展、看展、聊展，周末多半在美术馆。',
+      bio: '独立策展人，常年泡在各种空间里。喜欢安静的人，喜欢有自己节奏的生活。',
       photos: [
-        E2E_IMAGES.heartGenderMismatch,
-        E2E_IMAGES.heartSkip,
-        E2E_IMAGES.eventCover,
-        E2E_IMAGES.heartLike,
-        E2E_IMAGES.heartMutual,
+        E2E_IMAGES.spaceLoungeYellow,
+        E2E_IMAGES.spaceStorefront,
+        E2E_IMAGES.spaceNightShisha,
       ],
     }),
-    heartProfile(SEEKING_MISMATCH_TARGET, 'e2e-openid-seeking-mismatch', 'E2E Seeking Mismatch', {
-      gender: 'male',
+    // HIDDEN_TARGET → 隐藏 小鹿 (female, seeking male, but visible:false).
+    heartProfile(HIDDEN_TARGET, 'e2e-openid-hidden', '隐藏 小鹿', {
+      gender: 'female',
       seekingGenders: ['male'],
-      photos: [
-        E2E_IMAGES.heartSeekingMismatch,
-        E2E_IMAGES.heartSkip,
-        E2E_IMAGES.eventCover,
-        E2E_IMAGES.heartLike,
-        E2E_IMAGES.heartMutual,
-      ],
-    }),
-    heartProfile(HIDDEN_TARGET, 'e2e-openid-hidden', 'E2E Hidden Target', {
       visible: false,
+      birthDate: '1997-07-19',
+      city: '上海',
+      datingGoal: '长期交往，但不拒绝短期交往',
+      industry: '咖啡',
+      jobTitle: '咖啡师',
+      occupation: '咖啡 · 咖啡师',
+      tagline: '喜欢慢一点的早晨和一杯刚好的手冲。',
+      bio: '在一家小咖啡馆工作。喜欢植物、胶片、海边。希望认识能一起安静待着也不尴尬的人。',
       photos: [
-        E2E_IMAGES.heartHidden,
-        E2E_IMAGES.heartSkip,
-        E2E_IMAGES.eventCover,
-        E2E_IMAGES.heartLike,
-        E2E_IMAGES.heartMutual,
+        E2E_IMAGES.spaceStorefront,
+        E2E_IMAGES.spaceLoungeYellow,
+        E2E_IMAGES.spaceNightShisha,
       ],
     }),
-    heartProfile(DRAFT_TARGET, 'e2e-openid-draft', 'E2E Draft Target', {
+    // DRAFT_TARGET → 草稿 阿美 (female, seeking male, but status:'draft').
+    heartProfile(DRAFT_TARGET, 'e2e-openid-draft', '草稿 阿美', {
+      gender: 'female',
+      seekingGenders: ['male'],
       status: 'draft',
+      birthDate: '1996-12-30',
+      city: '上海',
+      datingGoal: '寻找长期的伴侣',
+      industry: '教育',
+      jobTitle: '老师',
+      occupation: '教育 · 老师',
+      tagline: '资料还在草稿里，慢慢补。',
+      bio: '在学校教书。喜欢看书、做饭、养花。性格温和，希望对方真诚踏实。',
       photos: [
-        E2E_IMAGES.heartDraft,
-        E2E_IMAGES.heartSkip,
-        E2E_IMAGES.eventCover,
-        E2E_IMAGES.heartLike,
-        E2E_IMAGES.heartMutual,
+        E2E_IMAGES.spaceLoungeYellow,
+        E2E_IMAGES.spaceStorefront,
+        E2E_IMAGES.spaceNightShisha,
       ],
     }),
   ];
@@ -401,7 +463,7 @@ async function seedRegistration(openid, eventId) {
     _openid: openid,
     eventId,
     status: 'active',
-    userSnapshot: { nickName: 'E2E Admin', initial: 'E' },
+    userSnapshot: { nickName: 'Kai 凯', initial: 'K' },
     formData: {},
     createdAt: db.serverDate(),
   });

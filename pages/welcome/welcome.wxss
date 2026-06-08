@@ -3,7 +3,11 @@
 .fl-welcome__logo {
   display: block;
   height: 200px;
-  width: auto;
+  /* WeChat <image> does NOT derive width from the image like a web <img>, so
+     `width: auto` collapses the box to 0 and the logo renders invisibly. Give it
+     the explicit width that matches the asset aspect ratio (720×482 → 200×1.494
+     ≈ 299px); aspectFit then shows the whole wordmark with no distortion. */
+  width: 299px;
   max-width: 100%;
   margin: 6px 0 2px;
 }

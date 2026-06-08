@@ -32,6 +32,7 @@ const {
   HEART,
   CURRENT_PROFILE,
 } = require('./fixtures');
+const { buildFlowCases } = require('./flows');
 
 const CASES = [
   { suite: 'events', name: '活动 CRUD', fn: testEventCrud },
@@ -50,6 +51,9 @@ const CASES = [
   { suite: 'ui', name: '心动按钮行布局（等宽不重叠）', fn: testHeartLayoutInvariants },
   { suite: 'ui', name: 'UI 不被系统区域遮挡', fn: testSystemChromeSafeDisplay },
   { suite: 'visual', name: '视觉快照', fn: testVisualSnapshots },
+  // Navigation-flow suite: data-driven "在 X 屏，做 O 操作，应到达 Y 屏" cases,
+  // generated from the design baseline transition graph (see tests/e2e/flows.js).
+  ...buildFlowCases(),
 ];
 
 async function main() {
@@ -783,7 +787,7 @@ async function testHeartRealtimeProfileUpdateRefillsEmptyDeck(miniProgram, envId
   await helper(miniProgram, envId, 'updateHeartProfile', {
     profileId: HEART.seekingMismatchTargetId,
     patch: {
-      seekingGenders: ['female'],
+      seekingGenders: ['male'],
       displayName: 'E2E Realtime Target',
       tagline: '资料更新后进入当前划卡窗口。',
     },
@@ -792,7 +796,7 @@ async function testHeartRealtimeProfileUpdateRefillsEmptyDeck(miniProgram, envId
   const updated = (snap.heartProfiles || []).find((p) => p._id === HEART.seekingMismatchTargetId);
   assert(updated, '更新资料后云端快照里找不到目标资料');
   assert.strictEqual(updated.displayName, 'E2E Realtime Target', '测试 helper 没有更新目标资料昵称');
-  assert.deepStrictEqual(updated.seekingGenders, ['female'], '测试 helper 没有更新目标资料择偶标准');
+  assert.deepStrictEqual(updated.seekingGenders, ['male'], '测试 helper 没有更新目标资料择偶标准');
   await waitForHeartWatchChange(miniProgram, 2, 10000);
 
   const data = await waitForData(
@@ -1016,7 +1020,7 @@ async function testAdminHeartMatches(miniProgram, envId) {
   assert.strictEqual(rows.length, 1, '管理员心动管理页没有渲染互相心动明细行');
   const rowText = await rows[0].text();
   assert(rowText.includes(HEART.currentName), '管理员互相心动明细行没有显示当前用户昵称');
-  assert(rowText.includes('E2E Mutual Target'), '管理员互相心动明细行没有显示对方昵称');
+  assert(rowText.includes('Daisy 戴茜'), '管理员互相心动明细行没有显示对方昵称');
 
   await tap(page, `[data-id="${HEART.mutualTargetId}"]`);
   const host = await miniProgram.currentPage();
@@ -1028,8 +1032,8 @@ async function testAdminHeartMatches(miniProgram, envId) {
   // Redesign: admin-heart-profile is now a moderation layout. The old tagline /
   // info-work fields are gone; assert on the bio, the status strip and the
   // visibility toggle that this page now exposes.
-  await waitForText(host, '[data-testid="admin-heart-profile-page"]', 'E2E Mutual Target', '管理员心动资料详情昵称');
-  await waitForText(host, '[data-testid="admin-heart-profile-info-bio"]', '用于验证喜欢', '管理员心动资料详情用户介绍');
+  await waitForText(host, '[data-testid="admin-heart-profile-page"]', 'Daisy 戴茜', '管理员心动资料详情昵称');
+  await waitForText(host, '[data-testid="admin-heart-profile-info-bio"]', '在一本城市杂志做编辑', '管理员心动资料详情用户介绍');
   assert(await host.$('[data-testid="admin-heart-profile-status"]'), '管理员心动资料详情缺少状态条');
   assert(await host.$('[data-testid="admin-heart-profile-toggle"]'), '管理员心动资料详情缺少显示/隐藏按钮');
 }
@@ -1230,7 +1234,9 @@ async function testVisualSnapshots(miniProgram, envId, options) {
     {
       name: 'heart-deck',
       route: '/pages/heart/heart',
-      ready: (page) => waitForData(page, (d) => d.loading === false && d.needsProfile === false, '心动 Lobby 视觉加载'),
+      // Wait for a fully-populated front card (not just loading=false) so the
+      // snapshot never races an empty `current`; settle for the photo to paint.
+      ready: (page) => waitForData(page, (d) => d.loading === false && d.needsProfile === false && d.current && d.current.displayName, '心动 Lobby 视觉加载').then(() => sleep(800)),
     },
     {
       name: 'my-heart-profile',

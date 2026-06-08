@@ -91,7 +91,10 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
   top: 50%;
   transform: translate(-50%, -50%);
   height: 38px;
-  width: auto;
+  /* WeChat <image> can't derive width from the image like a web <img>; `width:auto`
+     collapses the box to 0 so the wordmark renders invisibly. Pin the width to the
+     asset aspect ratio (720×482 → 38×1.494 ≈ 57px); aspectFit shows it undistorted. */
+  width: 57px;
 }
 .fl-topbar__plaque { display: flex; align-items: center; gap: 10px; color: var(--fl-screen-fg); }
 .fl-topbar__caption {

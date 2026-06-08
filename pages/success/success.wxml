@@ -38,9 +38,9 @@
   </view>
 
   <view class="fl-confirm__cta">
-    <view class="fl-cta" bindtap="goMy">
+    <view class="fl-cta" data-testid="success-my-events-button" bindtap="goMy">
       查看我的活动 · My Events <fl-icon name="arrow-right" size="13" color="#000000"></fl-icon>
     </view>
-    <view class="fl-welcome__alt" bindtap="goDiscover">回到发现 · Back to Discover</view>
+    <view class="fl-welcome__alt" data-testid="success-discover-button" bindtap="goDiscover">回到发现 · Back to Discover</view>
   </view>
 </view>
