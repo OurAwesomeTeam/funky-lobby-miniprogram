@@ -104,7 +104,9 @@ Component({
         resetCardDrag: () => this.resetCardDrag(),
         // the my-heart panel now lives behind the sub-nav; route there instead.
         openMineSheet: () => overlayRouter.replaceAll('/pages/my-heart/my-heart?tab=results'),
-        openEditor: () => overlayRouter.open('/pages/heart-edit/heart-edit'),
+        // First-time creation goes through the step-by-step wizard. Editing an
+        // existing profile (empty-deck CTA, my-heart) still routes to heart-edit.
+        openEditor: () => overlayRouter.open('/pages/heart-wizard/heart-wizard'),
         showToast: (opts) => wx.showToast(opts),
       });
       return this._session;

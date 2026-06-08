@@ -7,6 +7,7 @@ const OVERLAY_ROUTES = {
   'pages/my-heart/my-heart': true,
   'pages/heart-discover/heart-discover': true,
   'pages/heart-edit/heart-edit': true,
+  'pages/heart-wizard/heart-wizard': true,
   'pages/admin-events/admin-events': true,
   'pages/admin-edit/admin-edit': true,
   'pages/admin-registrations/admin-registrations': true,

@@ -1,0 +1,218 @@
+/* Reuse the editor's field / chip / photo / picker control styles verbatim so
+   every wizard step matches the single-page editor pixel-for-pixel. */
+@import "../heart-edit/heart-edit.wxss";
+
+.fl-wiz {
+  display: flex;
+  flex-direction: column;
+}
+.fl-wiz-scroll {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  padding-bottom: 18px;
+}
+
+.fl-wiz__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(242, 193, 46, 0.1);
+}
+
+/* ── Progress ── */
+.fl-wiz-prog {
+  margin: 12px var(--fl-pad-x) 2px;
+  padding: 12px 14px;
+  border: 1rpx solid rgba(242, 193, 46, 0.28);
+  border-radius: 10px;
+  background: rgba(242, 193, 46, 0.06);
+}
+.fl-wiz-prog__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.fl-wiz-prog__phase {
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fl-screen-mute);
+}
+.fl-wiz-prog__phase--req {
+  color: var(--fl-yellow, #F2C12E);
+}
+.fl-wiz-prog__count {
+  font-size: 12px;
+  color: var(--fl-screen-soft);
+}
+.fl-wiz-prog__track {
+  height: 4px;
+  margin-top: 10px;
+  background: rgba(242, 193, 46, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.fl-wiz-prog__fill {
+  height: 100%;
+  min-width: 2px;
+  background: var(--fl-yellow);
+  border-radius: 999px;
+  transition: width 0.28s ease;
+}
+
+/* ── Step head ── */
+.fl-wiz-step {
+  padding: 16px var(--fl-pad-x) 4px;
+}
+.fl-wiz-step__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.fl-wiz-step__n {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1rpx solid rgba(242, 193, 46, 0.5);
+  color: var(--fl-yellow, #F2C12E);
+  font-family: var(--fl-font-display);
+  font-size: 16px;
+  line-height: 34px;
+  text-align: center;
+}
+.fl-wiz-step__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fl-wiz-step__en {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+}
+.fl-wiz-step__zh {
+  font-family: var(--fl-font-zh-body);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--fl-screen-fg);
+}
+.fl-wiz-step__body .fl-field {
+  margin-bottom: 14px;
+}
+
+/* ── Phone verify (mock) ── */
+.fl-wiz-phone__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fl-wiz-phone__code {
+  flex: 1;
+  min-width: 0;
+}
+.fl-wiz-phone__send {
+  flex-shrink: 0;
+  height: 44px;
+  padding: 0 14px;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1rpx solid rgba(242, 193, 46, 0.5);
+  color: var(--fl-yellow, #F2C12E);
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fl-wiz-phone__send--wait {
+  color: var(--fl-screen-mute);
+  border-color: rgba(242, 193, 46, 0.22);
+}
+.fl-wiz-phone__confirm {
+  margin-top: 4px;
+}
+.fl-wiz-phone__ok {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  font-weight: 700;
+  color: #6FA85B;
+}
+
+/* ── Success interstitial ── */
+.fl-wiz-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 60px 32px 0;
+}
+.fl-wiz-success__mark {
+  margin-bottom: 22px;
+}
+.fl-wiz-success__title {
+  font-family: var(--fl-font-display);
+  font-size: 40px;
+  color: var(--fl-yellow);
+  margin-bottom: 14px;
+}
+.fl-wiz-success__sub {
+  font-family: var(--fl-font-zh-body);
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--fl-screen-soft);
+  max-width: 300px;
+}
+
+/* ── Footer / nav ── */
+.fl-wiz__footer {
+  display: flex;
+  gap: 10px;
+}
+.fl-wiz__btn-back,
+.fl-wiz__btn-skip {
+  flex: 0 0 auto;
+  width: 110px;
+  min-width: 110px;
+}
+.fl-wiz__btn-next {
+  flex: 1;
+  min-width: 0;
+}
+.fl-cta--disabled {
+  opacity: 0.42;
+}
+
+.fl-wiz-err {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px var(--fl-pad-x) 0;
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  color: #E5564B;
+}
+
+.fl-wiz__skip-all {
+  flex-shrink: 0;
+  padding: 12px 0 4px;
+  text-align: center;
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  color: var(--fl-screen-mute);
+  text-decoration: underline;
+}

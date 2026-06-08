@@ -336,7 +336,7 @@ async function testCreateProfileButtonStillOpensEditorWhenMissing() {
 
   view.goEdit();
   await flushAll();
-  assert.deepStrictEqual(opened, ['/pages/heart-edit/heart-edit']);
+  assert.deepStrictEqual(opened, ['/pages/heart-wizard/heart-wizard']);
 }
 
 async function testActivateRefreshesExhaustedDeck() {
@@ -561,7 +561,7 @@ async function testBrowseReturnsPublicDeckWithoutProfile() {
   await test('详情页跳过只会推进匹配的当前卡', testDetailSkipAdvancesMatchingCurrentCardOnly);
   await test('详情页屏蔽只会移除匹配的当前卡', testDetailBlockRemovesMatchingCurrentCardOnly);
   await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeckAfterRemovingCurrent);
-  await test('创建资料按钮在登录后无资料时仍进入编辑资料', testCreateProfileButtonStillOpensEditorWhenMissing);
+  await test('创建资料按钮在登录后无资料时进入创建向导', testCreateProfileButtonStillOpensEditorWhenMissing);
   await test('划完候选后重新进入 Heart Lobby 会刷新候选', testActivateRefreshesExhaustedDeck);
   await test('公开心动资料变化会通过 watch 刷新当前 deck', testProfileWatchRefreshesDeckOnChange);
   await test('心动资料 watch 首次未启动时会重试', testProfileWatchRetriesWhenStartReturnsEmpty);

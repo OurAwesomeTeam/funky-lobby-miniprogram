@@ -19,6 +19,7 @@
     "overlay-my-heart": "/components/page-overlays/my-heart/my-heart",
     "overlay-heart-discover": "/components/page-overlays/heart-discover/heart-discover",
     "overlay-heart-edit": "/components/page-overlays/heart-edit/heart-edit",
+    "overlay-heart-wizard": "/components/page-overlays/heart-wizard/heart-wizard",
     "overlay-admin-events": "/components/page-overlays/admin-events/admin-events",
     "overlay-admin-edit": "/components/page-overlays/admin-edit/admin-edit",
     "overlay-admin-registrations": "/components/page-overlays/admin-registrations/admin-registrations",

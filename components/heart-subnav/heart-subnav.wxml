@@ -7,7 +7,7 @@
       data-testid="heart-subnav-{{item.id}}"
       data-id="{{item.id}}"
       bindtap="go">
-      <fl-icon name="{{item.icon}}" size="16" color="#F2C12E"></fl-icon>
+      <fl-icon name="{{item.icon}}" size="16" color="{{active === item.id ? '#000000' : '#F2C12E'}}"></fl-icon>
       <text>{{item.label}}</text>
     </view>
   </view>

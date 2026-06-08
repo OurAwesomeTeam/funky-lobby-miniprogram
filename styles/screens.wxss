@@ -1180,11 +1180,17 @@
   transition: color 0.14s ease, background 0.14s ease;
 }
 .fl-heart-subnav__tab::after { border: none; }
+/* Icon follows the label colour like the prototype's currentColor SVGs.
+   The label uses --fl-screen-mute (rgba(242,193,46,0.42)); the icon is baked
+   bright #F2C12E and dimmed to 0.42 opacity to match it exactly (same trick as
+   .fl-tabbar__item). Active flips the baked colour to #000000 at full opacity. */
+.fl-heart-subnav__tab .fl-icon { opacity: 0.42; }
 .fl-heart-subnav__tab--active {
   background: var(--fl-yellow);
   color: var(--fl-black);
   font-weight: 600;
 }
+.fl-heart-subnav__tab--active .fl-icon { opacity: 1; }
 
 /* ── 10. Heart Discover grid ── */
 .fl-hd-head { padding: 18px var(--fl-pad-x) 4px; }
