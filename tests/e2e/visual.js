@@ -46,16 +46,12 @@ async function captureVisualSnapshot(miniProgram, name, context) {
   const baselinePath = path.join(context.baselineDir, fileName);
   const diffPath = path.join(context.diffDir, fileName);
 
-  const frontmostAppId = focusDevtoolsForScreenshot();
-  try {
-    await withTimeout(
-      miniProgram.screenshot({ path: currentPath }),
-      context.screenshotTimeoutMs,
-      `视觉快照 ${name} 截图超时`,
-    );
-  } finally {
-    restoreFrontmostApp(frontmostAppId);
-  }
+  focusDevtoolsForScreenshot();
+  await withTimeout(
+    miniProgram.screenshot({ path: currentPath }),
+    context.screenshotTimeoutMs,
+    `视觉快照 ${name} 截图超时`,
+  );
   const current = await Jimp.read(currentPath);
   assertUsefulImage(current, name);
 
@@ -133,16 +129,9 @@ function runAppleScript(script) {
 }
 
 function focusDevtoolsForScreenshot() {
-  if (!shouldFocusDevtools()) return '';
-  try {
-    const frontmostAppId = runAppleScript(
-      'tell application "System Events" to get bundle identifier of first application process whose frontmost is true',
-    );
-    runAppleScript(`tell application id "${DEVTOOLS_BUNDLE_ID}" to activate`);
-    return frontmostAppId;
-  } catch (e) {
-    return '';
-  }
+  if (!shouldFocusDevtools()) return;
+  // open -b 恢复最小化窗口 + 置顶,无需 Accessibility 权限;测试期间保持 DevTools 前台。
+  try { execFileSync('open', ['-b', DEVTOOLS_BUNDLE_ID], { stdio: 'ignore' }); } catch (e) {}
 }
 
 function restoreFrontmostApp(frontmostAppId) {

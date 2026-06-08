@@ -39,20 +39,12 @@ function prepareDesignRun() {
 function shouldFocus() {
   return process.platform === 'darwin' && process.env.E2E_VISUAL_FOCUS_DEVTOOLS !== '0';
 }
-function osa(s) {
-  return execFileSync('osascript', ['-e', s], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-}
+// 整个测试期间把 DevTools 固定在最前台。`open -b` 会恢复最小化的窗口并置顶,
+// 且无需 Accessibility 权限(比 osascript activate 更可靠)。截图需要模拟器可见,
+// 故不在截图后切回用户应用——测试期间 DevTools 保持前台。
 function focusDevtools() {
-  if (!shouldFocus()) return '';
-  try {
-    const front = osa('tell application "System Events" to get bundle identifier of first application process whose frontmost is true');
-    osa(`tell application id "${DEVTOOLS_BUNDLE_ID}" to activate`);
-    return front;
-  } catch (e) { return ''; }
-}
-function restoreFront(id) {
-  if (!shouldFocus() || !id || id === DEVTOOLS_BUNDLE_ID) return;
-  try { osa(`tell application id "${id}" to activate`); } catch (e) {}
+  if (!shouldFocus()) return;
+  try { execFileSync('open', ['-b', DEVTOOLS_BUNDLE_ID], { stdio: 'ignore' }); } catch (e) {}
 }
 function withTimeout(p, ms, label) {
   let t = null;
@@ -71,10 +63,8 @@ async function captureDesignSnapshot(miniProgram, name, ctx, perSpec) {
   const currentPath = path.join(ctx.currentDir, file);
   const baselinePath = path.join(ctx.baselineDir, file);
 
-  const front = focusDevtools();
-  try {
-    await withTimeout(miniProgram.screenshot({ path: currentPath }), SCREENSHOT_TIMEOUT_MS, `设计基线 ${name} 截图超时`);
-  } finally { restoreFront(front); }
+  focusDevtools();
+  await withTimeout(miniProgram.screenshot({ path: currentPath }), SCREENSHOT_TIMEOUT_MS, `设计基线 ${name} 截图超时`);
 
   if (!fs.existsSync(baselinePath)) {
     throw new Error(`设计基线不存在：${baselinePath}（先跑 node tests/e2e/design-render.js ${slug(name)} 生成）`);
