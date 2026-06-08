@@ -61,7 +61,7 @@
 
     <view style="padding:8px var(--fl-pad-x) 0;display:flex;align-items:center;gap:10px;">
       <fl-icon name="flower" size="10" color="rgba(242,193,46,0.42)"></fl-icon>
-      <text class="fl-mutecaps">Stay free &amp; stay funky</text>
+      <text class="fl-mutecaps">Stay free {{ '&' }} stay funky</text>
     </view>
     <view style="height:14px;"></view>
   </scroll-view>

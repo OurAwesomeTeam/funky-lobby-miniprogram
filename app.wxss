@@ -28,10 +28,10 @@ page {
   --fl-screen-cta-bg: #F2C12E;
   --fl-screen-cta-fg: #000;
 
-  --fl-font-body: 'Enzia', -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif;
-  --fl-font-display: 'Enzia', -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif;
-  --fl-font-zh: 'PingFang SC', 'Noto Serif SC', serif;
-  --fl-font-zh-body: 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  --fl-font-body: 'Enzia', 'NotoSCSubset', -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --fl-font-display: 'Enzia', 'NotoSCSubset', -apple-system, 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --fl-font-zh: 'NotoSCSubset', 'PingFang SC', 'Noto Serif SC', serif;
+  --fl-font-zh-body: 'NotoSCSubset', 'PingFang SC', 'Microsoft YaHei', sans-serif;
 
   --fl-pad-x: 22px;
   --fl-pad-y: 18px;

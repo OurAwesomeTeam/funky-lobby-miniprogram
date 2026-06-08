@@ -75,6 +75,10 @@ async function main() {
   const projectPath = copyProject();
   const miniProgram = await launch(projectPath);
   attachDebugLogs(miniProgram);
+  // 中文字体经 jsDelivr(loadFontFace 网络加载)异步就绪,这里等首次加载完成,
+  // 否则视觉基线可能在字体加载前截图导致回退系统字体、基线抖动。仅首次等待,
+  // 后续 case 共用同一已加载字体。可用 E2E_FONT_WARMUP_MS 调整(默认 8000)。
+  await new Promise((resolve) => setTimeout(resolve, Number(process.env.E2E_FONT_WARMUP_MS) || 8000));
   try {
     console.log(`E2E cases: ${selected.map((c) => c.name).join(' / ')}`);
     for (const testCase of selected) {
