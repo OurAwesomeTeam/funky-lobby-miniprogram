@@ -37,6 +37,16 @@ const {
   CURRENT_PROFILE,
 } = require('./fixtures');
 const { buildFlowCases } = require('./flows');
+const { execFileSync } = require('child_process');
+
+// 通过 Hammerspoon 把 e2e 的微信开发者工具窗口移到专用显示器(脚本 funky-e2e-devtools.lua):
+// snapshot 在 launch 前记录现有窗口;moveOut 在 launch 后把"新出现的"窗口移到 WechatDevMonitor
+// 并铺满(模拟器始终可见 → 截图稳定,不被主屏窗口遮挡);moveBack 在结束后移回原屏。
+// 没装 Hammerspoon / 没配 ipc 的环境会静默跳过,不影响测试;用 E2E_DEVTOOLS_MONITOR=0 显式禁用。
+function hsDevtools(fn) {
+  if (process.env.E2E_DEVTOOLS_MONITOR === '0') return;
+  try { execFileSync('hs', ['-c', `funkyE2E and funkyE2E.${fn}()`], { stdio: 'ignore', timeout: 5000 }); } catch (e) {}
+}
 
 const CASES = [
   { suite: 'events', name: '活动 CRUD', fn: testEventCrud },
@@ -78,8 +88,10 @@ async function main() {
 
   const envId = assertEnv();
   const projectPath = copyProject();
+  hsDevtools('snapshot');            // launch 前记录现有 DevTools 窗口(用于识别 e2e 新开的那个)
   const miniProgram = await launch(projectPath);
   attachDebugLogs(miniProgram);
+  hsDevtools('moveOut');             // 把 e2e 的 DevTools 窗口移到专用显示器(WechatDevMonitor)
   // 中文字体经 jsDelivr(loadFontFace 网络加载)异步就绪,这里等首次加载完成,
   // 否则视觉基线可能在字体加载前截图导致回退系统字体、基线抖动。仅首次等待,
   // 后续 case 共用同一已加载字体。可用 E2E_FONT_WARMUP_MS 调整(默认 8000)。
@@ -94,6 +106,7 @@ async function main() {
     throw e;
   } finally {
     await miniProgram.close();
+    hsDevtools('moveBack');            // e2e 结束:把 DevTools 窗口移回原屏
   }
 }
 
