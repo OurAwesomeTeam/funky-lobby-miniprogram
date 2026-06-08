@@ -245,6 +245,124 @@ async function dumpState(miniProgram) {
   return JSON.stringify(pages, null, 2);
 }
 
+// Element geometry: combine offset() (position) + size() into one rect.
+async function rectOf(el) {
+  const [offset, size] = await Promise.all([el.offset(), el.size()]);
+  return {
+    left: offset.left,
+    top: offset.top,
+    width: size.width,
+    height: size.height,
+    right: offset.left + size.width,
+    bottom: offset.top + size.height,
+  };
+}
+
+// Assert a ROW (or column) of sibling elements lays out cleanly. Catches the
+// class of visual bug that throws no error and logs no warning: a button/chip
+// group that renders overlapping, unequal-width, misaligned, or jammed (e.g. a
+// design <button> ported to a <view> losing default centering/sizing).
+//
+// `scope` is either a resolved element array, or an element/page to query with
+// `selector` (use the component element that owns the markup so the query stays
+// in scope — e.g. mineEl(page) for .fl-heart-cat__btn).
+//
+// opts: { direction:'horizontal'|'vertical', count, equalMain, equalCross,
+//   alignedCross, noOverlap, minSize, tol, container, label }
+async function assertRowLayout(scope, selector, opts) {
+  if (Array.isArray(scope)) { opts = selector || {}; }
+  else { opts = opts || {}; }
+  const {
+    direction = 'horizontal',
+    count,
+    equalMain = true,    // equal main-axis size (width if horizontal)
+    equalCross = true,   // equal cross-axis size (height if horizontal)
+    alignedCross = true, // shared cross-axis start (top if horizontal)
+    noOverlap = true,
+    minSize = 8,
+    tol = 1.5,
+    container,           // element/selector the items must fit inside
+    centeredInner,       // selector for each item's content (e.g. 'text'): assert it sits centered in the item
+    centerTol = 6,       // px tolerance for the content centering check
+    label = Array.isArray(scope) ? 'row' : String(selector),
+  } = opts;
+
+  const els = Array.isArray(scope)
+    ? scope.filter(Boolean)
+    : await scope.$$(selector);
+  assert(els.length > 0, `布局检查：未找到元素 ${label}`);
+  if (count != null) {
+    assert.strictEqual(els.length, count, `布局检查：${label} 数量应为 ${count}，实际 ${els.length}`);
+  }
+
+  const rects = await Promise.all(els.map(rectOf));
+  rects.forEach((r, i) => {
+    assert(r.width > minSize && r.height > minSize,
+      `布局检查：${label}[${i}] 尺寸异常 ${JSON.stringify(r)}`);
+  });
+
+  const horiz = direction !== 'vertical';
+  const mainStart = (r) => (horiz ? r.left : r.top);
+  const mainEnd = (r) => (horiz ? r.right : r.bottom);
+  const mainSize = (r) => (horiz ? r.width : r.height);
+  const crossStart = (r) => (horiz ? r.top : r.left);
+  const crossSize = (r) => (horiz ? r.height : r.width);
+  const fmt = (a) => a.map((v) => v.toFixed(1)).join(', ');
+
+  if (noOverlap) {
+    const sorted = rects.slice().sort((a, b) => mainStart(a) - mainStart(b));
+    for (let i = 1; i < sorted.length; i += 1) {
+      assert(mainStart(sorted[i]) >= mainEnd(sorted[i - 1]) - tol,
+        `布局检查：${label} 元素重叠（#${i} 起点 ${mainStart(sorted[i]).toFixed(1)} < #${i - 1} 终点 ${mainEnd(sorted[i - 1]).toFixed(1)}）`);
+    }
+  }
+  if (equalMain) {
+    const sizes = rects.map(mainSize);
+    assert(Math.max(...sizes) - Math.min(...sizes) <= tol + 0.5,
+      `布局检查：${label} ${horiz ? '宽度' : '高度'}不一致 [${fmt(sizes)}]`);
+  }
+  if (equalCross) {
+    const sizes = rects.map(crossSize);
+    assert(Math.max(...sizes) - Math.min(...sizes) <= tol + 0.5,
+      `布局检查：${label} ${horiz ? '高度' : '宽度'}不一致 [${fmt(sizes)}]`);
+  }
+  if (alignedCross) {
+    const starts = rects.map(crossStart);
+    assert(Math.max(...starts) - Math.min(...starts) <= tol,
+      `布局检查：${label} ${horiz ? '顶部' : '左边'}未对齐 [${fmt(starts)}]`);
+  }
+  if (container) {
+    const cEl = typeof container === 'string'
+      ? (Array.isArray(scope) ? null : await scope.$(container))
+      : container;
+    assert(cEl, `布局检查：未找到容器 ${container}`);
+    const c = await rectOf(cEl);
+    rects.forEach((r, i) => {
+      assert(
+        r.left >= c.left - tol && r.right <= c.right + tol
+        && r.top >= c.top - tol && r.bottom <= c.bottom + tol,
+        `布局检查：${label}[${i}] 溢出容器（item ${JSON.stringify(r)} vs container ${JSON.stringify(c)}）`,
+      );
+    });
+  }
+  // Content centering: catches "text jammed to a corner of an otherwise
+  // correctly-sized box" — exactly the <button>→<view> bug, which the box-level
+  // checks above CANNOT see (the box stays equal-width and non-overlapping).
+  if (centeredInner) {
+    for (let i = 0; i < els.length; i += 1) {
+      const inner = await els[i].$(centeredInner);
+      assert(inner, `布局检查：${label}[${i}] 找不到内部元素 ${centeredInner}（无法判断居中）`);
+      const r = rects[i];
+      const ir = await rectOf(inner);
+      const dx = Math.abs((ir.left + ir.width / 2) - (r.left + r.width / 2));
+      const dy = Math.abs((ir.top + ir.height / 2) - (r.top + r.height / 2));
+      assert(dx <= centerTol && dy <= centerTol,
+        `布局检查：${label}[${i}] 内容未居中（偏移 dx=${dx.toFixed(1)} dy=${dy.toFixed(1)} > ${centerTol}px）`);
+    }
+  }
+  return rects;
+}
+
 module.exports = {
   launch,
   relaunch,
@@ -263,4 +381,6 @@ module.exports = {
   autoConfirmModals,
   dumpState,
   sleep,
+  rectOf,
+  assertRowLayout,
 };

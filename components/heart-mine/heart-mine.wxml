@@ -1,9 +1,9 @@
 <view class="fl-mine">
   <!-- Results view: 3 flat category buttons (NOT tabs), pinned below the title bar. -->
   <view wx:if="{{tab === 'results'}}" class="fl-heart-cat">
-    <view class="fl-heart-cat__btn {{cat === 'received' ? 'fl-heart-cat__btn--active' : ''}}" data-testid="heart-cat-received" data-cat="received" bindtap="switchCat">收到点赞</view>
-    <view class="fl-heart-cat__btn {{cat === 'match' ? 'fl-heart-cat__btn--active' : ''}}" data-testid="heart-cat-match" data-cat="match" bindtap="switchCat">我的 Match</view>
-    <view class="fl-heart-cat__btn {{cat === 'liked' ? 'fl-heart-cat__btn--active' : ''}}" data-testid="heart-cat-liked" data-cat="liked" bindtap="switchCat">赞过谁</view>
+    <view class="fl-heart-cat__btn {{cat === 'received' ? 'fl-heart-cat__btn--active' : ''}}" data-testid="heart-cat-received" data-cat="received" bindtap="switchCat"><text>收到点赞</text></view>
+    <view class="fl-heart-cat__btn {{cat === 'match' ? 'fl-heart-cat__btn--active' : ''}}" data-testid="heart-cat-match" data-cat="match" bindtap="switchCat"><text>我的 Match</text></view>
+    <view class="fl-heart-cat__btn {{cat === 'liked' ? 'fl-heart-cat__btn--active' : ''}}" data-testid="heart-cat-liked" data-cat="liked" bindtap="switchCat"><text>赞过谁</text></view>
   </view>
 
   <scroll-view class="screen-scroll fl-mine-scroll" scroll-y enable-flex="{{true}}">

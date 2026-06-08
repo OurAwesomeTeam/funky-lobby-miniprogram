@@ -22,6 +22,7 @@ const {
   dumpState,
   helper,
   sleep,
+  assertRowLayout,
 } = require('./harness');
 const {
   EVENT_ID,
@@ -46,6 +47,7 @@ const CASES = [
   { suite: 'heart', name: '喜欢、跳过、屏蔽与互相心动', fn: testHeartActions },
   { suite: 'heart', name: '管理员心动管理可见互相心动', fn: testAdminHeartMatches },
   { suite: 'heart', name: '通过子导航打开我的心动', fn: testHeartOpenMineViaSubnav },
+  { suite: 'ui', name: '心动按钮行布局（等宽不重叠）', fn: testHeartLayoutInvariants },
   { suite: 'ui', name: 'UI 不被系统区域遮挡', fn: testSystemChromeSafeDisplay },
   { suite: 'visual', name: '视觉快照', fn: testVisualSnapshots },
 ];
@@ -1139,6 +1141,37 @@ async function testSystemChromeSafeDisplay(miniProgram, envId) {
   }
 }
 
+// Geometry-based layout invariants for the redesigned button rows. Catches the
+// class of visual bug that throws no error / logs no warning: a chip or nav row
+// rendering overlapping, unequal-width, or jammed (e.g. a design <button>
+// ported to a <view> losing default centering/sizing — the bug that broke the
+// 收到点赞 / 我的 Match / 赞过谁 chips).
+async function testHeartLayoutInvariants(miniProgram, envId) {
+  // Pure layout check — the chips / sub-nav render from static markup whenever
+  // tab === 'results', so it needs no cloud data (keeps it off the flaky reset
+  // path and fast).
+  const page = await relaunch(miniProgram, '/pages/my-heart/my-heart?tab=results');
+  await waitForMine(page, (d) => d.tab === 'results', '点赞结果页加载');
+
+  // 三个分类按钮：等宽 + 等高 + 顶部对齐 + 不重叠 + 在 .fl-heart-cat 容器内。
+  const mine = await mineEl(page);
+  await assertRowLayout(mine, '.fl-heart-cat__btn', {
+    count: 3,
+    container: '.fl-heart-cat',
+    centeredInner: 'text', // catches the actual bug: label not centered in the chip
+    label: '点赞分类按钮',
+  });
+
+  // 心动子导航 4 个 tab：等宽 + 不重叠。按精确 testid 取元素（跨组件可靠）。
+  const subnavIds = ['heart-subnav-swipe', 'heart-subnav-discover', 'heart-subnav-match', 'heart-subnav-profile'];
+  const subnavEls = await Promise.all(subnavIds.map((id) => page.$(`[data-testid="${id}"]`)));
+  assert(
+    subnavEls.every(Boolean),
+    `心动子导航 tab 缺失：${subnavIds.filter((id, i) => !subnavEls[i]).join(', ') || '(none)'}`,
+  );
+  await assertRowLayout(subnavEls, { count: 4, label: '心动子导航' });
+}
+
 async function testVisualSnapshots(miniProgram, envId, options) {
   const visual = prepareVisualRun({
     updateBaseline: options && options.updateVisualBaseline,
@@ -1225,6 +1258,21 @@ async function testVisualSnapshots(miniProgram, envId, options) {
         (d) => d.totalMatches === 1 && (d.matchPairs || []).length === 1,
         '管理员心动视觉加载',
       ),
+    },
+    {
+      name: 'heart-discover',
+      route: '/pages/heart-discover/heart-discover',
+      ready: (page) => waitForData(page, (d) => d.loading === false, '心动发现网格视觉加载'),
+    },
+    {
+      name: 'candidate-matched',
+      route: `/pages/candidate/candidate?id=${HEART.mutualTargetId}&matched=1`,
+      ready: (page) => waitForData(page, (d) => d.c && d.c.displayName, '已 Match 资料视觉加载'),
+    },
+    {
+      name: 'admin-heart-profile',
+      route: `/pages/admin-heart-profile/admin-heart-profile?id=${HEART.mutualTargetId}`,
+      ready: (page) => waitForData(page, (d) => d.c && d.c.displayName, '管理员资料详情视觉加载'),
     },
   ];
 
