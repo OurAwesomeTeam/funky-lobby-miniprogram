@@ -6,6 +6,10 @@ const {
   summarizeVisualResults,
 } = require('./visual');
 const {
+  prepareDesignRun,
+  captureDesignSnapshot,
+} = require('./design-compare');
+const {
   launch,
   relaunch,
   waitForRoute,
@@ -51,6 +55,7 @@ const CASES = [
   { suite: 'ui', name: '心动按钮行布局（等宽不重叠）', fn: testHeartLayoutInvariants },
   { suite: 'ui', name: 'UI 不被系统区域遮挡', fn: testSystemChromeSafeDisplay },
   { suite: 'visual', name: '视觉快照', fn: testVisualSnapshots },
+  { suite: 'design', name: '设计基线对比', fn: testDesignSnapshots },
   // Navigation-flow suite: data-driven "在 X 屏，做 O 操作，应到达 Y 屏" cases,
   // generated from the design baseline transition graph (see tests/e2e/flows.js).
   ...buildFlowCases(),
@@ -1310,6 +1315,94 @@ async function testVisualSnapshots(miniProgram, envId, options) {
   process.stdout.write(`${publicDeckResult.status}`);
 
   console.log(`\n  ${summarizeVisualResults(results, visual)}`);
+}
+
+// design 套件:小程序当前渲染 vs 设计基线(design-baselines/,由 design-render.js 从设计稿生成)。
+// 这是"设计一致性"测试(实现是否还原设计稿),区别于 visual 套件的"回归"自比。
+//
+// TODO(设计基线扩展 / 新 feature):
+//   后续会对小程序引入设计稿里已有、当前小程序还缺的 feature——「心动介绍屏」(heart-intro)与
+//   「心动资料创建向导」(heart-create-wizard,设计稿见 .design-ref/project/screens/heart-profile-edit.jsx)。
+//   这两个 feature 落地后,需要把它们的屏幕也纳入设计基线对比:
+//     1) 在 tests/e2e/design-render.js 的 SCREENS 里新增这些屏(从设计稿渲染出 design-baselines/*.png);
+//     2) 在下面的 specs 里加对应的小程序路由 + ready 等待,把它们纳入本套件。
+//   同时按 Workflow 屏幕映射表逐屏补齐其余可对照的屏(welcome / discover / profile / event-detail /
+//   register / heart-* / admin-* 等,共约 20 屏),让设计基线覆盖全量而不止 my-events 这一张 MVP。
+async function testDesignSnapshots(miniProgram, envId) {
+  const ctx = prepareDesignRun();
+
+  // seed 分 4 组:同组复用一次 resetData(adminMatch 组额外补一次 like 造互相心动);
+  // specs 按组顺序排列,把重置降到 4 次。resetData 仅认 currentProfile/incomingLike/pastEvents/userRole。
+  const SEED_GROUPS = {
+    base: { currentProfile: true },
+    past: { currentProfile: true, pastEvents: true },
+    adminMatch: { currentProfile: true, incomingLike: true, userRole: 'admin' },
+    admin: { userRole: 'admin' },
+  };
+  const NEEDS_MUTUAL = new Set(['adminMatch']);
+
+  const specs = [
+    // ── base 组 ──
+    { seedGroup: 'base', name: 'welcome', route: '/pages/welcome/welcome', ready: (p) => waitForData(p, (d) => d.venue || d.error, 'welcome') },
+    { seedGroup: 'base', name: 'discover', route: '/pages/discover/discover', ready: (p) => waitForData(p, (d) => d.loading === false || d.venue || d.error, 'discover') },
+    { seedGroup: 'base', name: 'event-detail', method: 'ssim', route: `/pages/detail/detail?id=${EVENT_ID}`, ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'event-detail') },
+    { seedGroup: 'base', name: 'event-detail-unregistered', method: 'ssim', route: `/pages/detail/detail?id=${EVENT_ID}`, ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'event-detail-unregistered') },
+    { seedGroup: 'base', name: 'event-register', route: `/pages/register/register?id=${EVENT_ID}`, ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'event-register') },
+    { seedGroup: 'base', name: 'register-success', route: `/pages/success/success?id=${EVENT_ID}`, ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'register-success') },
+    { seedGroup: 'base', name: 'my-events-incoming', route: '/pages/my-events/my-events?view=upcoming', ready: (p) => waitForData(p, (d) => d.loading === false, 'my-events-incoming') },
+    { seedGroup: 'base', name: 'heart-discover-grid', route: '/pages/heart-discover/heart-discover', ready: (p) => waitForData(p, (d) => d.loading === false, 'heart-discover-grid') },
+    { seedGroup: 'base', name: 'heart-my-profile', route: '/pages/my-heart/my-heart', ready: (p) => waitForMine(p, (d) => d.loading === false && d.tab === 'profile' && d.hasProfile === true, 'heart-my-profile') },
+    { seedGroup: 'base', name: 'heart-edit-profile', method: 'ssim', route: '/pages/heart-edit/heart-edit', ready: (p) => waitForData(p, (d) => d.form && d.form.displayName, 'heart-edit-profile') },
+    // ── past 组 ──
+    { seedGroup: 'past', name: 'my-events-past', route: '/pages/my-events/my-events?view=past', ready: (p) => waitForData(p, (d) => d.view === 'past' && d.loading === false, 'my-events-past') },
+    { seedGroup: 'past', name: 'user-profile', route: '/pages/profile/profile', ready: (p) => waitForData(p, (d) => d.loggedIn === true && d.statsLoading === false, 'user-profile') },
+    // ── adminMatch 组(resetData 后补 like 造互相心动)──
+    { seedGroup: 'adminMatch', name: 'heart-lobby-swipe', route: '/pages/heart/heart', ready: (p) => waitForData(p, (d) => d.loading === false && d.needsProfile === false && d.current && d.current.displayName, 'heart-lobby-swipe').then(() => sleep(800)) },
+    { seedGroup: 'adminMatch', name: 'heart-candidate-profile', method: 'ssim', route: `/pages/candidate/candidate?id=${HEART.mutualTargetId}`, ready: (p) => waitForData(p, (d) => d.c && d.c.displayName, 'heart-candidate-profile') },
+    { seedGroup: 'adminMatch', name: 'heart-my-results', route: '/pages/my-heart/my-heart?tab=results', ready: (p) => waitForMine(p, (d) => d.loading === false && d.tab === 'results' && d.stats && d.stats.matchCount === 1, 'heart-my-results') },
+    { seedGroup: 'adminMatch', name: 'admin-heart-lobby', route: '/pages/admin-heart/admin-heart', ready: (p) => waitForData(p, (d) => d.totalMatches === 1 && (d.matchPairs || []).length === 1, 'admin-heart-lobby') },
+    { seedGroup: 'adminMatch', name: 'admin-heart-profile', method: 'ssim', route: `/pages/admin-heart-profile/admin-heart-profile?id=${HEART.mutualTargetId}`, ready: (p) => waitForData(p, (d) => d.c && d.c.displayName, 'admin-heart-profile') },
+    // ── admin 组 ──
+    { seedGroup: 'admin', name: 'admin-workbench', route: '/pages/admin/admin', ready: (p) => waitForData(p, (d) => d.venue || (d.events || []).length > 0, 'admin-workbench') },
+    { seedGroup: 'admin', name: 'admin-event-list', route: '/pages/admin-events/admin-events', ready: (p) => waitForData(p, (d) => d.loading === false || (d.events || []).length > 0, 'admin-event-list') },
+    { seedGroup: 'admin', name: 'admin-edit-event', method: 'ssim', route: `/pages/admin-edit/admin-edit?id=${EVENT_ID}`, ready: (p) => waitForData(p, (d) => d.form && d.form.title, 'admin-edit-event') },
+    // 注:heart-intro 设计基线已生成,但小程序的介绍屏内联在心动 tab 的 needsProfile 态、无独立路由,
+    //     故暂不在此对照(待 heart-intro/heart-wizard 新 feature 落地后补 spec)。
+  ];
+
+  const results = [];
+  let activeGroup = null;
+  for (const spec of specs) {
+    if (spec.seedGroup !== activeGroup) {
+      await resetData(miniProgram, envId, SEED_GROUPS[spec.seedGroup]);
+      if (NEEDS_MUTUAL.has(spec.seedGroup)) {
+        const liked = await callCloudRaw(miniProgram, 'like', { action: 'like', targetProfileId: HEART.mutualTargetId });
+        assert.strictEqual(liked && liked.code, 0, '设计快照准备互相心动失败');
+      }
+      activeGroup = spec.seedGroup;
+    }
+    process.stdout.write(`\n  design ${spec.name}... `);
+    // 单屏失败不中断:部分屏因两端数据(活动/人物)不一致或页面缺失会天然对不齐,逐屏记录。
+    try {
+      const page = await relaunch(miniProgram, spec.route);
+      await spec.ready(page);
+      await sleep(500);
+      const result = await captureDesignSnapshot(miniProgram, spec.name, ctx, spec);
+      results.push(result);
+      process.stdout.write(`${result.status} ${result.metric}`);
+    } catch (e) {
+      results.push({ name: spec.name, status: 'failed', metric: String((e && e.message) || e).slice(0, 100) });
+      process.stdout.write(`FAILED ${String((e && e.message) || e).slice(0, 100)}`);
+    }
+  }
+
+  const matched = results.filter((r) => r.status === 'matched');
+  console.log(`\n  design snapshots: ${matched.length}/${results.length} matched`);
+  const failed = results.filter((r) => r.status !== 'matched');
+  if (failed.length) {
+    console.log('  未通过(逐屏):');
+    failed.forEach((r) => console.log(`    - ${r.name}: ${r.metric}`));
+  }
 }
 
 async function installNotchedDisplayProfile(miniProgram) {
