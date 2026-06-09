@@ -1,6 +1,5 @@
 const api = require('../../utils/api.js');
 const data = require('../../utils/data.js');
-const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const heartProfileEvents = require('../../utils/heart-profile-events.js');
 const form = require('../../utils/heart-profile-form.js');
@@ -103,15 +102,6 @@ module.exports = {
       patch.phone = { number: '', code: '', sent: false, countdown: 0, verified: true };
     }
     this.setData(patch);
-  },
-
-  onReady() {
-    // The Heart CTA already gates login before opening the wizard; this only
-    // matters for a direct standalone-page navigation fallback.
-    if (auth.isLoggedIn()) return;
-    auth.ensureLogin(this).then((ok) => {
-      if (!ok) overlayRouter.back({ fallbackUrl: '/pages/home/home?view=heart' });
-    });
   },
 
   onUnload() {

@@ -338,5 +338,3 @@
 
   <fl-tabbar active="heart"></fl-tabbar>
 </view>
-
-<login-sheet id="login"></login-sheet>

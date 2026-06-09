@@ -1,5 +1,4 @@
 const api = require('../../../utils/api.js');
-const auth = require('../../../utils/auth.js');
 const realtime = require('../../../utils/realtime.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const heartProfileEvents = require('../../../utils/heart-profile-events.js');
@@ -87,11 +86,9 @@ Component({
       if (this._session) return this._session;
       this._session = createHeartLobbySession({
         api,
-        auth,
         realtime,
         heartProfileEvents,
         heartMatchEvents,
-        loginContext: this,
         deckLimit: 30,
         emptyDeckRefreshMs: EMPTY_DECK_REFRESH_MS,
         watchRefreshMs: HEART_PROFILE_WATCH_REFRESH_MS,

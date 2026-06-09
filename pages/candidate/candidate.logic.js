@@ -1,5 +1,4 @@
 const api = require('../../utils/api.js');
-const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
 const heartMatchEvents = require('../../utils/heart-match-events.js');
@@ -84,7 +83,6 @@ module.exports = {
   },
 
   like() {
-    if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.like(); }); return; }
     api.likeHeartUser(this.id)
       .then((r) => {
         if (r && r.matched) heartMatchEvents.setPendingMatch(r.profile);
@@ -100,7 +98,6 @@ module.exports = {
     this.back();
   },
   block() {
-    if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.block(); }); return; }
     api.blockHeartUser(this.id)
       .then(() => {
         if (this.fromHeart) {
@@ -116,7 +113,6 @@ module.exports = {
       });
   },
   undo() {
-    if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) this.undo(); }); return; }
     api.cancelHeartUserLike(this.id).then(() => this.back()).catch(() => this.back());
   },
 

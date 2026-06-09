@@ -4,7 +4,6 @@
 // live in one place. The results view has three flat categories (收到点赞 /
 // 我的 Match / 赞过谁) switched locally via `cat`.
 const api = require('../../utils/api.js');
-const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
 const heartProfileEvents = require('../../utils/heart-profile-events.js');
@@ -19,20 +18,6 @@ function lockSlots(count) {
   const slots = [];
   for (let i = 0; i < n; i += 1) slots.push(i);
   return slots;
-}
-
-function signedOutState() {
-  return {
-    loading: false,
-    hasProfile: false,
-    me: null,
-    stats: { receivedLikeCount: 0, matchCount: 0 },
-    matches: [],
-    liked: [],
-    lockSlots: [],
-    genderLabel: '—',
-    genderMark: '',
-  };
 }
 
 Component({
@@ -86,15 +71,10 @@ Component({
     load() {
       const seq = (this._loadSeq || 0) + 1;
       this._loadSeq = seq;
-      if (!auth.isLoggedIn()) {
-        this.stopMyHeartProfileWatch();
-        this.setData(signedOutState());
-        return;
-      }
       this.startMyHeartProfileWatch();
       this.setData({ loading: true });
       api.myHeartProfile().then((doc) => {
-        if (this._loadSeq !== seq || !auth.isLoggedIn()) return;
+        if (this._loadSeq !== seq) return;
         if (!doc) { this.setData({ hasProfile: false, me: null, loading: false }); return; }
         const me = heartDetail.decorateProfile(doc);
         this.setData({
@@ -111,7 +91,7 @@ Component({
         api.myMatches().catch(() => []),
         api.myLikes().catch(() => []),
       ]).then(([s, list, liked]) => {
-        if (this._loadSeq !== seq || !auth.isLoggedIn()) return;
+        if (this._loadSeq !== seq) return;
         const matches = list || [];
         const stats = Object.assign({}, s || { receivedLikeCount: 0 }, { matchCount: matches.length });
         this.setData({

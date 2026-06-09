@@ -1,6 +1,6 @@
-// design 套件 —— 小程序当前截图 vs 设计基线(design-baselines/)。
+// design-baseline 套件 —— 小程序当前截图 vs 设计基线(design-baselines/)。
 // 基线是设计稿渲染(由 design-render.js 生成),代表"设计意图";本套件不支持 --update,
-// 不能用小程序截图覆盖设计基线。与 visual 套件(小程序自比回归)并存、互不污染。
+// 不能用小程序截图覆盖设计基线。与 visual-regression 套件(小程序自比回归)并存、互不污染。
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');

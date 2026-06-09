@@ -296,6 +296,4 @@
     </view>
 
   <heart-subnav active="swipe"></heart-subnav>
-
-  <login-sheet id="login"></login-sheet>
 </view>

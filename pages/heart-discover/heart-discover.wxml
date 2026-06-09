@@ -65,5 +65,3 @@
   <heart-subnav active="discover"></heart-subnav>
   <fl-tabbar active="heart"></fl-tabbar>
 </view>
-
-<login-sheet id="login"></login-sheet>

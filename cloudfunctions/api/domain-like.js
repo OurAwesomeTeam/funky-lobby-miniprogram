@@ -2,7 +2,7 @@
 // one user can currently hold a `like` or `block` attitude toward another user.
 const { db, _ } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
-const { requireAdmin, requireOnboarded } = require('./lib-auth');
+const { requireAdmin } = require('./lib-auth');
 const { myProfile, canActOnProfile, publicProfile } = require('./lib-heart');
 
 const attitudes = db.collection('attitudes');
@@ -116,8 +116,6 @@ async function currentLikeAttitudesForHeartUsers() {
 }
 
 async function writeAttitude(targetProfileId, attitude, ctx) {
-  const loggedOut = await requireOnboarded(ctx.OPENID);
-  if (loggedOut) return loggedOut;
   if (!targetProfileId) return fail(400, 'missing_targetProfileId');
   const me = await myProfile(ctx.OPENID);
   if (!me) return fail(409, 'no_profile');
@@ -159,8 +157,6 @@ async function block(event, ctx) {
 }
 
 async function cancel(event, ctx) {
-  const loggedOut = await requireOnboarded(ctx.OPENID);
-  if (loggedOut) return loggedOut;
   const targetProfileId = event.targetProfileId;
   if (!targetProfileId) return fail(400, 'missing_targetProfileId');
   const toDoc = await db.collection('heartProfiles').doc(targetProfileId).get().catch(() => null);
@@ -175,8 +171,6 @@ async function cancel(event, ctx) {
 }
 
 async function receivedCount(event, ctx) {
-  const loggedOut = await requireOnboarded(ctx.OPENID);
-  if (loggedOut) return loggedOut;
   const incoming = await attitudes.where({ toOpenid: ctx.OPENID, attitude: 'like' }).limit(500).get();
   const outgoing = await attitudes.where({ _openid: ctx.OPENID, attitude: 'like' }).limit(500).get();
   return ok({
@@ -186,8 +180,6 @@ async function receivedCount(event, ctx) {
 }
 
 async function myMatches(event, ctx) {
-  const loggedOut = await requireOnboarded(ctx.OPENID);
-  if (loggedOut) return loggedOut;
   const incoming = await attitudes.where({ toOpenid: ctx.OPENID, attitude: 'like' }).limit(500).get();
   const outgoing = await attitudes.where({ _openid: ctx.OPENID, attitude: 'like' }).limit(500).get();
   const mutuals = mutualsFromAttitudes(incoming.data, outgoing.data);
@@ -208,8 +200,6 @@ async function myMatches(event, ctx) {
 // 赞过谁 — profiles the current user has liked who have NOT (yet) liked back.
 // Mutual likes live under myMatches, so they are excluded here.
 async function myLikes(event, ctx) {
-  const loggedOut = await requireOnboarded(ctx.OPENID);
-  if (loggedOut) return loggedOut;
   const outgoing = await attitudes.where({ _openid: ctx.OPENID, attitude: 'like' }).limit(500).get();
   const incoming = await attitudes.where({ toOpenid: ctx.OPENID, attitude: 'like' }).limit(500).get();
   const reciprocated = {};

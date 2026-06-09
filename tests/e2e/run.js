@@ -74,14 +74,14 @@ const CASES = [
   { suite: 'heart', name: '个人中心心动入口显隐', fn: testProfileHeartLobbyVisibility },
   { suite: 'heart', name: '心动候选可见性', fn: testHeartCandidateVisibility },
   { suite: 'heart', name: '心动空 deck 收到资料更新后显示新卡', fn: testHeartRealtimeProfileUpdateRefillsEmptyDeck },
-  { suite: 'heart', name: '心动未登录操作门禁', fn: testHeartLoginGateActions },
+  { suite: 'heart', name: '心动资料门禁(无资料→介绍页)', fn: testHeartProfileGate },
   { suite: 'heart', name: '喜欢、跳过、屏蔽与互相心动', fn: testHeartActions },
   { suite: 'heart', name: '管理员心动管理可见互相心动', fn: testAdminHeartMatches },
   { suite: 'heart', name: '通过子导航打开我的心动', fn: testHeartOpenMineViaSubnav },
   { suite: 'ui', name: '心动按钮行布局（等宽不重叠）', fn: testHeartLayoutInvariants },
   { suite: 'ui', name: 'UI 不被系统区域遮挡', fn: testSystemChromeSafeDisplay },
-  { suite: 'visual', name: '视觉快照', fn: testVisualSnapshots },
-  { suite: 'design', name: '设计基线对比', fn: testDesignSnapshots },
+  { suite: 'visual-regression', name: '视觉回归快照', fn: testVisualSnapshots },
+  { suite: 'design-baseline', name: '设计基线对比', fn: testDesignSnapshots },
   // Navigation-flow suite: data-driven "在 X 屏，做 O 操作，应到达 Y 屏" cases,
   // generated from the design baseline transition graph (see tests/e2e/flows.js).
   ...buildFlowCases(),
@@ -137,7 +137,7 @@ function attachDebugLogs(miniProgram) {
 }
 
 function parseArgs(args) {
-  const options = { suites: [], cases: [], list: false, help: false, updateVisualBaseline: false };
+  const options = { suites: [], cases: [], list: false, help: false, updateVisualRegression: false };
   args.forEach((arg) => {
     if (arg === '--help' || arg === '-h') {
       options.help = true;
@@ -147,8 +147,8 @@ function parseArgs(args) {
       options.suites.push(...splitValues(arg.slice('--suite='.length)));
     } else if (arg.startsWith('--case=')) {
       options.cases.push(...splitValues(arg.slice('--case='.length)));
-    } else if (arg === '--update-visual-baseline') {
-      options.updateVisualBaseline = true;
+    } else if (arg === '--update-visual-regression') {
+      options.updateVisualRegression = true;
     } else if (arg.trim()) {
       throw new Error(`未知 E2E 参数：${arg}`);
     }
@@ -198,13 +198,13 @@ function printHelp() {
     '  npm run test:e2e',
     '  npm run test:e2e -- --suite=events',
     '  npm run test:e2e -- --suite=heart',
-    '  npm run test:e2e -- --suite=visual',
+    '  npm run test:e2e -- --suite=visual-regression',
     '  npm run test:e2e -- --case=管理员心动管理可见互相心动',
     '',
     'Options:',
     '  --suite=<name>[,<name>]  Run suites: ' + suiteNames().join(', '),
     '  --case=<name>[,<name>]   Run case names exactly as listed',
-    '  --update-visual-baseline Update visual baseline images instead of comparing',
+    '  --update-visual-regression Update visual-regression baseline images instead of comparing',
     '  --list                  Print suites and cases without launching DevTools',
   ].join('\n'));
 }
@@ -353,53 +353,10 @@ async function waitForSnapshot(miniProgram, envId, predicate, label, timeout) {
   throw new Error(`${label || '云端快照'} 等待超时：${JSON.stringify(last)}`);
 }
 
-async function signOutCurrentUser(miniProgram) {
-  const loggedOut = await callCloudRaw(miniProgram, 'login', { action: 'logout' });
-  assert.strictEqual(loggedOut && loggedOut.code, 0, '测试用户登出失败');
-  await miniProgram.evaluate(() => new Promise((resolve) => {
-    const app = getApp();
-    if (!app || !app.bootstrap) {
-      resolve(null);
-      return;
-    }
-    Promise.resolve(app.bootstrap()).then(resolve).catch(resolve);
-  }));
-}
-
-async function heartLoginSheetData(miniProgram) {
-  return miniProgram.evaluate(() => {
-    const pages = getCurrentPages();
-    const page = pages[pages.length - 1];
-    const heart = (page && page.selectComponent && page.selectComponent('#view-heart')) || page;
-    const login = heart && heart.selectComponent && heart.selectComponent('#login');
-    return login ? login.data : null;
-  });
-}
-
-async function waitForHeartLoginSheet(miniProgram, open, label, timeout) {
-  const deadline = Date.now() + (timeout || 8000);
-  let last = null;
-  while (Date.now() < deadline) {
-    last = await heartLoginSheetData(miniProgram);
-    if (last && last.open === open) return last;
-    await sleep(300);
-  }
-  throw new Error(`${label || '登录弹层'} 等待超时：${JSON.stringify(last)}`);
-}
-
-async function completeHeartLogin(miniProgram, nickName) {
-  const ok = await miniProgram.evaluate((name) => {
-    const pages = getCurrentPages();
-    const page = pages[pages.length - 1];
-    const heart = (page && page.selectComponent && page.selectComponent('#view-heart')) || page;
-    const login = heart && heart.selectComponent && heart.selectComponent('#login');
-    if (!login) return false;
-    login.setData({ nickName: name, avatarUrl: '' });
-    login.confirm();
-    return true;
-  }, nickName || 'E2E Login');
-  assert.strictEqual(ok, true, '找不到 Heart Lobby 登录弹层');
-}
+// NOTE: the heart login-sheet helpers (signOutCurrentUser / waitForHeartLoginSheet
+// / completeHeartLogin) were removed with the product-login concept. Per ADR
+// docs/adr/0001 the heart module is OpenID-only: identity is the OpenID and the
+// gate is profile existence, so there is no signed-out state or login sheet.
 
 async function testEventCrud(miniProgram, envId) {
   await resetData(miniProgram, envId);
@@ -847,56 +804,41 @@ async function testHeartRealtimeProfileUpdateRefillsEmptyDeck(miniProgram, envId
   assert.strictEqual(data.current.displayName, 'E2E Realtime Target', '新出现的卡片不是更新后的资料');
 }
 
-async function testHeartLoginGateActions(miniProgram, envId) {
-  await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
-  await signOutCurrentUser(miniProgram);
-
+// Per ADR docs/adr/0001 the heart tab is OpenID-only: the gate is purely "does
+// this OpenID have a heart profile?" — no login step, no anonymous public deck.
+async function testHeartProfileGate(miniProgram, envId) {
+  // No profile → the heart tab shows the create-profile intro directly. There is
+  // no public deck and no login sheet, so there is no like button to tap either.
+  await resetData(miniProgram, envId, { userRole: 'user' });
   let page = await relaunch(miniProgram, '/pages/heart/heart');
   let data = await waitForData(
     page,
-    (d) => d.loading === false && d.needsProfile === false && d.current,
-    '未登录有资料用户心动 deck 加载',
+    (d) => d.loading === false && d.needsProfile === true,
+    '无资料用户进入心动页直接显示创建资料门禁',
   );
-  assert.strictEqual(data.needsProfile, false, '未登录用户进入心动页不应直接显示创建资料提示');
-  const likeTargetId = data.current.id || data.current._id;
-  await tap(page, '[data-testid="heart-like-button"]');
-  await waitForHeartLoginSheet(miniProgram, true, '点击喜欢后登录弹层打开');
-  await completeHeartLogin(miniProgram, 'E2E Gate Login');
-  await waitForHeartLoginSheet(miniProgram, false, '点击喜欢后登录弹层关闭');
-  let snap = await waitForSnapshot(
-    miniProgram,
-    envId,
-    (s) => hasLikeAttitude(s, likeTargetId),
-    '登录后已有资料继续执行喜欢动作',
-  );
-  assert(hasLikeAttitude(snap, likeTargetId), '登录后已有资料时没有继续执行喜欢动作');
+  assert.strictEqual(data.needsProfile, true, '无资料时心动页应显示创建资料门禁');
+  assert(!data.current, '无资料时不应展示任何候选卡(无公开 deck)');
+  assert(await page.$('[data-testid="heart-create-profile-button"]'), '门禁页应有创建资料按钮');
+  assert(!(await page.$('[data-testid="heart-like-button"]')), '无资料门禁页不应出现点赞按钮');
 
-  await resetData(miniProgram, envId, { userRole: 'user' });
-  await signOutCurrentUser(miniProgram);
+  // With a profile → the deck loads and liking writes an attitude directly,
+  // with no login step in between.
+  await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
   page = await relaunch(miniProgram, '/pages/heart/heart');
   data = await waitForData(
     page,
     (d) => d.loading === false && d.needsProfile === false && d.current,
-    '未登录无资料用户心动 deck 加载',
+    '有资料用户进入心动页加载划卡',
   );
-  const blockedLikeTargetId = data.current.id || data.current._id;
+  const likeTargetId = data.current.id || data.current._id;
   await tap(page, '[data-testid="heart-like-button"]');
-  await waitForHeartLoginSheet(miniProgram, true, '无资料用户点击喜欢后登录弹层打开');
-  await completeHeartLogin(miniProgram, 'E2E Needs Profile');
-  await waitForData(page, (d) => d.loading === false && d.needsProfile === true, '登录后无资料提示创建资料');
-  snap = await snapshot(miniProgram, envId);
-  assert(
-    !hasLikeAttitude(snap, blockedLikeTargetId, snap.openid),
-    '登录后无资料时不应写入喜欢记录',
+  const snap = await waitForSnapshot(
+    miniProgram,
+    envId,
+    (s) => hasLikeAttitude(s, likeTargetId),
+    '有资料用户点赞直接写入(无登录步骤)',
   );
-
-  // Redesign: the old swipe-up "我的心动" sheet (and its heart-mine-handle login
-  // gate + d.sheetOpen state) was removed. The mine panel now opens via the Heart
-  // sub-nav, which routes to /pages/my-heart/my-heart unconditionally (the panel
-  // itself renders a signed-out state rather than forcing a login sheet). So the
-  // former third block — asserting an unauthenticated mine-open is login-gated — no
-  // longer has a UI surface to exercise and has been dropped. The like-action login
-  // gate above still fully covers this test's intent.
+  assert(hasLikeAttitude(snap, likeTargetId), '有资料时点赞没有写入 like 态度');
 }
 
 async function testHeartActions(miniProgram, envId) {
@@ -1216,7 +1158,7 @@ async function testHeartLayoutInvariants(miniProgram, envId) {
 
 async function testVisualSnapshots(miniProgram, envId, options) {
   const visual = prepareVisualRun({
-    updateBaseline: options && options.updateVisualBaseline,
+    updateBaseline: options && options.updateVisualRegression,
   });
   const results = [];
 
@@ -1230,8 +1172,8 @@ async function testVisualSnapshots(miniProgram, envId, options) {
     action: 'like',
     targetProfileId: HEART.mutualTargetId,
   });
-  assert.strictEqual(liked && liked.code, 0, '视觉快照准备互相心动失败');
-  assert.strictEqual(liked.data && liked.data.matched, true, '视觉快照没有生成互相心动');
+  assert.strictEqual(liked && liked.code, 0, '视觉回归快照准备互相心动失败');
+  assert.strictEqual(liked.data && liked.data.matched, true, '视觉回归快照没有生成互相心动');
 
   const specs = [
     {
@@ -1331,23 +1273,23 @@ async function testVisualSnapshots(miniProgram, envId, options) {
   }
 
   await resetData(miniProgram, envId, { userRole: 'user' });
-  process.stdout.write('\n  capture heart-public-deck-no-profile... ');
-  const publicHeart = await relaunch(miniProgram, '/pages/heart/heart');
+  process.stdout.write('\n  capture heart-intro-no-profile... ');
+  const introHeart = await relaunch(miniProgram, '/pages/heart/heart');
   await waitForData(
-    publicHeart,
-    (d) => d.loading === false && d.needsProfile === false && d.current,
-    '无心动资料公开 deck 视觉加载',
+    introHeart,
+    (d) => d.loading === false && d.needsProfile === true,
+    '无资料创建资料门禁视觉加载',
   );
   await sleep(500);
-  const publicDeckResult = await captureVisualSnapshot(miniProgram, 'heart-public-deck-no-profile', visual);
-  results.push(publicDeckResult);
-  process.stdout.write(`${publicDeckResult.status}`);
+  const introResult = await captureVisualSnapshot(miniProgram, 'heart-intro-no-profile', visual);
+  results.push(introResult);
+  process.stdout.write(`${introResult.status}`);
 
   console.log(`\n  ${summarizeVisualResults(results, visual)}`);
 }
 
-// design 套件:小程序当前渲染 vs 设计基线(design-baselines/,由 design-render.js 从设计稿生成)。
-// 这是"设计一致性"测试(实现是否还原设计稿),区别于 visual 套件的"回归"自比。
+// design-baseline 套件:小程序当前渲染 vs 设计基线(design-baselines/,由 design-render.js 从设计稿生成)。
+// 这是"设计一致性"测试(实现是否还原设计稿),区别于 visual-regression 套件的"回归"自比。
 //
 // TODO(设计基线扩展 / 新 feature):
 //   后续会对小程序引入设计稿里已有、当前小程序还缺的 feature——「心动介绍屏」(heart-intro)与

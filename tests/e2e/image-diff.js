@@ -1,6 +1,6 @@
 // 跨引擎图像对比(设计稿渲染 vs 小程序 webview 截图)。
 // 默认 pixelmatch + includeAA:false(忽略抗锯齿像素,吸收两引擎字体平滑差异);
-// 文字密集屏可切 ssim(结构相似度)。供 design 套件使用,visual 套件后续可迁移共用。
+// 文字密集屏可切 ssim(结构相似度)。供 design-baseline 套件使用,visual-regression 套件后续可迁移共用。
 const fs = require('fs');
 const { PNG } = require('pngjs');
 const pixelmatch = require('pixelmatch').default; // pixelmatch v7 是 ESM,CJS interop 取 .default

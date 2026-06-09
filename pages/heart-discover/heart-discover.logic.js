@@ -20,7 +20,12 @@ module.exports = {
         const people = (list || []).map((doc) => heartDetail.decorateProfile(doc));
         this.setData({ people, loading: false, error: false });
       })
-      .catch(() => this.setData({ people: [], loading: false, error: true }));
+      .catch((e) => {
+        // OpenID-only: browse needs the caller's own profile. no_profile here is
+        // not an error — just an empty deck (the create gate lives on the heart tab).
+        const noProfile = e && e.msg === 'no_profile';
+        this.setData({ people: [], loading: false, error: !noProfile });
+      });
   },
 
   openCandidate(e) {

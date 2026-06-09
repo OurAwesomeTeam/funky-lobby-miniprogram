@@ -5,8 +5,8 @@ const path = require('path');
 const Jimp = require('jimp');
 
 const ROOT = path.resolve(__dirname, '../..');
-const BASELINE_DIR = path.join(__dirname, 'visual-baselines');
-const RESULT_DIR = path.join(ROOT, 'test-results', 'e2e-visual');
+const BASELINE_DIR = path.join(__dirname, 'visual-regression-baselines');
+const RESULT_DIR = path.join(ROOT, 'test-results', 'e2e-visual-regression');
 const CURRENT_DIR = path.join(RESULT_DIR, 'current');
 const DIFF_DIR = path.join(RESULT_DIR, 'diff');
 
@@ -50,7 +50,7 @@ async function captureVisualSnapshot(miniProgram, name, context) {
   await withTimeout(
     miniProgram.screenshot({ path: currentPath }),
     context.screenshotTimeoutMs,
-    `视觉快照 ${name} 截图超时`,
+    `视觉回归快照 ${name} 截图超时`,
   );
   const current = await Jimp.read(currentPath);
   assertUsefulImage(current, name);
@@ -80,14 +80,14 @@ async function captureVisualSnapshot(miniProgram, name, context) {
   assert.strictEqual(
     `${current.bitmap.width}x${current.bitmap.height}`,
     `${baseline.bitmap.width}x${baseline.bitmap.height}`,
-    `视觉快照 ${name} 尺寸变化：current=${current.bitmap.width}x${current.bitmap.height}, baseline=${baseline.bitmap.width}x${baseline.bitmap.height}`,
+    `视觉回归快照 ${name} 尺寸变化：current=${current.bitmap.width}x${current.bitmap.height}, baseline=${baseline.bitmap.width}x${baseline.bitmap.height}`,
   );
 
   const diff = Jimp.diff(baseline, current, context.pixelThreshold);
   if (diff.percent > context.maxDiffPercent) {
     await writeImage(diff.image, diffPath);
     throw new Error(
-      `视觉快照 ${name} 差异过大：${formatPercent(diff.percent)} > ${formatPercent(context.maxDiffPercent)}，diff=${diffPath}`,
+      `视觉回归快照 ${name} 差异过大：${formatPercent(diff.percent)} > ${formatPercent(context.maxDiffPercent)}，diff=${diffPath}`,
     );
   }
 
@@ -163,7 +163,7 @@ function slug(name) {
 
 function assertUsefulImage(image, name) {
   const { width, height, data } = image.bitmap;
-  assert(width >= 100 && height >= 100, `视觉快照 ${name} 尺寸异常：${width}x${height}`);
+  assert(width >= 100 && height >= 100, `视觉回归快照 ${name} 尺寸异常：${width}x${height}`);
 
   const colors = new Set();
   const stepX = Math.max(1, Math.floor(width / 24));
@@ -175,7 +175,7 @@ function assertUsefulImage(image, name) {
       if (colors.size >= 4) return;
     }
   }
-  throw new Error(`视觉快照 ${name} 看起来像空白图，采样颜色数=${colors.size}`);
+  throw new Error(`视觉回归快照 ${name} 看起来像空白图，采样颜色数=${colors.size}`);
 }
 
 function writeImage(image, targetPath) {

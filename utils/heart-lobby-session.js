@@ -49,7 +49,6 @@ function matchProfileFromCard(card) {
 function createHeartLobbySession(adapter) {
   adapter = adapter || {};
   const api = adapter.api || {};
-  const auth = adapter.auth || {};
   const realtime = adapter.realtime || {};
   const heartProfileEvents = adapter.heartProfileEvents || { currentVersion: () => 0 };
   const heartMatchEvents = adapter.heartMatchEvents || { consumePendingMatch: () => null };
@@ -70,7 +69,6 @@ function createHeartLobbySession(adapter) {
     loaded: false,
     loadingDeck: false,
     reloadAfterCurrentLoad: false,
-    loggedInSeen: undefined,
     profileVersionSeen: undefined,
     matchedProfile: null,
     profileActionPending: false,
@@ -96,10 +94,6 @@ function createHeartLobbySession(adapter) {
     if (adapter.showToast) adapter.showToast(opts);
   }
 
-  function isLoggedIn() {
-    return !!(auth.isLoggedIn && auth.isLoggedIn());
-  }
-
   function render(options) {
     const deck = state.deck || [];
     const current = deck[state.idx] || null;
@@ -112,7 +106,6 @@ function createHeartLobbySession(adapter) {
   }
 
   function setLoadedMarkers() {
-    state.loggedInSeen = isLoggedIn();
     state.profileVersionSeen = heartProfileEvents.currentVersion();
   }
 
@@ -261,19 +254,11 @@ function createHeartLobbySession(adapter) {
     });
   }
 
-  function runProfileActionAfterLogin(action) {
-    const ensureLogin = auth.ensureLogin || (() => Promise.resolve(false));
-    return Promise.resolve(ensureLogin(adapter.loginContext)).then((ok) => (
-      ok ? runProfileAction(action) : false
-    ));
-  }
-
   function likeCurrent(card) {
     const current = card || viewState().current;
     if (!current) return Promise.resolve(false);
     const data = viewState();
     if (data.matchCelebrating || data.matchActionPending) return Promise.resolve(false);
-    if (!isLoggedIn()) return runProfileActionAfterLogin(() => likeCurrent(current));
     return runProfileAction(() => {
       const id = current.id || current._id;
       setViewState({ matchActionPending: true });
@@ -339,34 +324,14 @@ function createHeartLobbySession(adapter) {
 
   function openMineWithProfileGate() {
     const openMine = adapter.openMineSheet || noop;
-    if (!isLoggedIn()) return runProfileActionAfterLogin(openMine);
     return runProfileAction(openMine);
   }
 
+  // Identity is the OpenID; the create-profile CTA just opens the wizard. The
+  // gate (no profile) is already decided by load(), so there is nothing to log in.
   function openCreateProfileAfterLogin() {
-    if (isLoggedIn()) {
-      if (adapter.openEditor) adapter.openEditor();
-      return Promise.resolve(true);
-    }
-    const ensureLogin = auth.ensureLogin || (() => Promise.resolve(false));
-    return Promise.resolve(ensureLogin(adapter.loginContext)).then((ok) => {
-      if (!ok) return false;
-      const mine = api.myHeartProfile || (() => Promise.resolve(null));
-      return Promise.resolve(mine()).then((profile) => {
-        if (!profile) {
-          if (adapter.openEditor) adapter.openEditor();
-          return true;
-        }
-        showToast({ title: '登录成功', icon: 'success' });
-        state.loggedInSeen = isLoggedIn();
-        load({ refresh: true });
-        return true;
-      }).catch(() => {
-        showToast({ title: '资料检查失败，请重试', icon: 'none' });
-        load({ refresh: true });
-        return false;
-      });
-    });
+    if (adapter.openEditor) adapter.openEditor();
+    return Promise.resolve(true);
   }
 
   function scheduleHeartProfileWatchRetry() {
@@ -460,16 +425,14 @@ function createHeartLobbySession(adapter) {
     startEmptyDeckRefresh();
     startHeartProfileWatch();
     if (consumePendingMatch()) return;
-    const loggedIn = isLoggedIn();
     const version = heartProfileEvents.currentVersion();
     const data = viewState();
     const profileChanged = state.profileVersionSeen !== undefined && state.profileVersionSeen !== version;
-    const loginChanged = state.loggedInSeen !== undefined && state.loggedInSeen !== loggedIn;
     const deckEmpty = state.loaded && !data.current && !data.loading && !data.needsProfile;
-    if (state.loaded && !data.needsProfile && !profileChanged && !loginChanged && !deckEmpty) return;
+    if (state.loaded && !data.needsProfile && !profileChanged && !deckEmpty) return;
     state.loaded = true;
     setLoadedMarkers();
-    load({ refresh: profileChanged || loginChanged || deckEmpty, silent: deckEmpty });
+    load({ refresh: profileChanged || deckEmpty, silent: deckEmpty });
   }
 
   function deactivate() {

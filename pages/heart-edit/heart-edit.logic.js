@@ -1,6 +1,5 @@
 const api = require('../../utils/api.js');
 const data = require('../../utils/data.js');
-const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const heartProfileEvents = require('../../utils/heart-profile-events.js');
 const form = require('../../utils/heart-profile-form.js');
@@ -63,18 +62,8 @@ module.exports = {
   },
 
   onLoad() {
-    if (auth.isLoggedIn()) this.loadProfile();
-  },
-
-  onReady() {
-    if (auth.isLoggedIn()) return;
-    auth.ensureLogin(this).then((ok) => {
-      if (!ok) {
-        overlayRouter.back({ fallbackUrl: '/pages/home/home?view=discover' });
-        return;
-      }
-      this.loadProfile();
-    });
+    // Identity = OpenID; editing requires an existing profile but no login step.
+    this.loadProfile();
   },
 
   loadProfile() {

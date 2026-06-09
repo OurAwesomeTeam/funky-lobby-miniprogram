@@ -191,15 +191,15 @@ const SETUPS = {
 // ───────────────────────── visual check of screen Y ─────────────────────────
 // Reuse the existing visual harness (visual.js). One shared context per process
 // (prepareVisualRun wipes the current/diff dirs + reads E2E_VISUAL_* + the
-// --update-visual-baseline flag once). Each flow snapshots its destination screen
-// and diffs against tests/e2e/visual-baselines/<slug>.png. There are NO continuous
+// --update-visual-regression flag once). Each flow snapshots its destination
+// screen and diffs against tests/e2e/visual-regression-baselines/<slug>.png. No continuous
 // CSS animations in the app (only finite ≤280ms entrance animations), so a short
 // settle delay makes every destination — including the It's-a-Match takeover —
 // pixel-stable.
 let _visualCtx = null;
 function visualContext(options) {
   if (!_visualCtx) {
-    _visualCtx = prepareVisualRun({ updateBaseline: !!(options && options.updateVisualBaseline) });
+    _visualCtx = prepareVisualRun({ updateBaseline: !!(options && options.updateVisualRegression) });
   }
   return _visualCtx;
 }
@@ -442,14 +442,11 @@ const SPECS = [
   },
 
   // ───── B · 心动划卡 + Match (Heart deck) ─────
-  // NOTE: the design's heart-intro(心动介绍页)→创建资料→heart-edit transition is
-  // intentionally NOT modelled here. In the real app the heart deck's intro
-  // (needsProfile) only appears for a signed-OUT user (cloud `browse` returns
-  // public profiles for any logged-in user, so a logged-in profile-less user sees
-  // the deck, not the intro), and its 创建资料 button is login-gated — it opens a
-  // login sheet first, not heart-edit directly. The equivalent "no profile →
-  // 创建资料 → heart-edit" intent is covered deterministically below by the
-  // my-heart 个人资料(无资料)→创建 flow (a logged-in, single-tap path).
+  // NOTE: per ADR docs/adr/0001 the heart tab is OpenID-only — a profile-less
+  // OpenID lands straight on the create-profile intro (needsProfile), with no
+  // login step and no anonymous public deck, and its 创建资料 button opens the
+  // heart-wizard overlay. The "no profile → 创建资料 → editor" intent is covered
+  // deterministically below by the my-heart 个人资料(无资料)→创建 flow.
   {
     name: '划卡→Match：在心动划卡页点赞已心动我的人，应到达 It\'s a Match 弹层',
     fromScreen: 'heart 划卡', toScreen: 'match takeover (It\'s a Match 弹层)',

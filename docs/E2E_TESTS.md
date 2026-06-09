@@ -1,6 +1,6 @@
 # E2E 自动化测试
 
-这套测试用 `miniprogram-automator` 驱动微信开发者工具模拟器，覆盖活动、收藏、报名、Profile 统计区、过往活动页、详情页取消报名、心动资料、个人中心心动入口显隐、心动未登录操作门禁、喜欢/跳过/屏蔽/互相心动、管理员心动管理页的互相心动明细，以及主要页面是否避开状态栏、灵动岛、微信右上角胶囊和底部安全区。
+这套测试用 `miniprogram-automator` 驱动微信开发者工具模拟器，覆盖活动、收藏、报名、Profile 统计区、过往活动页、详情页取消报名、心动资料、个人中心心动入口显隐、心动资料门禁(无资料→介绍页)、喜欢/跳过/屏蔽/互相心动、管理员心动管理页的互相心动明细，以及主要页面是否避开状态栏、灵动岛、微信右上角胶囊和底部安全区。
 
 ## 前置条件
 
@@ -37,7 +37,8 @@ npm run test:e2e:events
 npm run test:e2e:heart
 npm run test:e2e:profile
 npm run test:e2e:ui
-npm run test:e2e:visual
+npm run test:e2e:visual-regression
+npm run test:e2e:design-baseline
 ```
 
 也可以直接传参数：
@@ -45,7 +46,8 @@ npm run test:e2e:visual
 ```sh
 npm run test:e2e -- --suite=events
 npm run test:e2e -- --suite=heart
-npm run test:e2e -- --suite=visual
+npm run test:e2e -- --suite=visual-regression
+npm run test:e2e -- --suite=design-baseline
 npm run test:e2e -- --case=管理员心动管理可见互相心动
 ```
 
@@ -53,9 +55,10 @@ npm run test:e2e -- --case=管理员心动管理可见互相心动
 
 - `events`：活动 CRUD、收藏/报名/撤销、过往活动、详情页取消报名。
 - `profile`：个人中心统计区。
-- `heart`：心动资料、入口显隐、候选可见性、空 deck 收到资料更新后补卡、未登录操作门禁、喜欢/跳过/屏蔽/互相心动、管理员心动管理、上滑打开我的心动。
+- `heart`：心动资料、入口显隐、候选可见性、空 deck 收到资料更新后补卡、资料门禁(无资料→介绍页)、喜欢/跳过/屏蔽/互相心动、管理员心动管理、上滑打开我的心动。
 - `ui`：主要页面避开状态栏、灵动岛、微信右上角胶囊和底部安全区。
-- `visual`：关键页面和状态的截图快照，包括欢迎页、发现页、活动详情、报名确认、报名成功、个人中心、心动 Lobby、我的心动结果、管理员心动管理、无心动资料公开划卡页。
+- `visual-regression`：小程序**自截图**回归基线,覆盖欢迎页、发现页、活动详情、报名确认、报名成功、个人中心、心动 Lobby、我的心动结果、管理员心动管理、无资料创建门禁(介绍页)。验证改动有没有意外改变小程序自身渲染。
+- `design-baseline`：小程序当前渲染 vs **设计稿原型基线**(还原度)。基线由 `node tests/e2e/design-render.js` 从 `.design-ref` 渲染生成,代表「设计意图」,**不支持 `--update`**。
 
 如果同时有多个开发流程在跑，给当前流程设置独立的 `WECHAT_DEVTOOLS_PORT`，不要复用别的 DevTools 实例正在使用的端口：
 
@@ -63,35 +66,55 @@ npm run test:e2e -- --case=管理员心动管理可见互相心动
 WECHAT_DEVTOOLS_PORT=19473 npm run test:e2e:heart
 ```
 
-## 视觉快照
+## 两套视觉测试
 
-`visual` suite 会把当前截图写到 `test-results/e2e-visual/current/`。这个目录已被 git 忽略，用来查看本次运行结果。
+- **`visual-regression`（视觉回归）**：基线是小程序**自截图**(`tests/e2e/visual-regression-baselines/`),验证改动有没有意外改变小程序自身渲染,基线用 `--update-visual-regression` 刷新。
+- **`design-baseline`（设计基线）**：基线是 `.design-ref` 设计稿原型的渲染(`tests/e2e/design-baselines/`,由 `node tests/e2e/design-render.js` 生成),验证小程序对设计意图的还原度。基线**只能从设计稿重渲**,本套件不支持 `--update`。
+
+## 视觉回归 (visual-regression)
+
+`visual-regression` suite 会把当前截图写到 `test-results/e2e-visual-regression/current/`。这个目录已被 git 忽略，用来查看本次运行结果。
 
 ```sh
-WECHAT_DEVTOOLS_PORT=19475 npm run test:e2e:visual
+WECHAT_DEVTOOLS_PORT=19475 npm run test:e2e:visual-regression
 ```
 
-如果 `tests/e2e/visual-baselines/` 里有同名 baseline，测试会自动做截图 diff。diff 图会写到 `test-results/e2e-visual/diff/`。默认允许 1% 以内的像素差异，可以用环境变量调整：
+如果 `tests/e2e/visual-regression-baselines/` 里有同名 baseline，测试会自动做截图 diff。diff 图会写到 `test-results/e2e-visual-regression/diff/`。默认允许 1% 以内的像素差异，可以用环境变量调整：
 
 ```sh
-E2E_VISUAL_MAX_DIFF_PERCENT=0.005 npm run test:e2e:visual
+E2E_VISUAL_MAX_DIFF_PERCENT=0.005 npm run test:e2e:visual-regression
 ```
 
 第一次建立或人工确认新版视觉后，可以更新 baseline：
 
 ```sh
-WECHAT_DEVTOOLS_PORT=19475 npm run test:e2e:visual:update
+WECHAT_DEVTOOLS_PORT=19475 npm run test:e2e:visual-regression:update
 ```
 
 如果希望缺少 baseline 时直接失败：
 
 ```sh
-E2E_VISUAL_REQUIRE_BASELINE=1 npm run test:e2e:visual
+E2E_VISUAL_REQUIRE_BASELINE=1 npm run test:e2e:visual-regression
+```
+
+## 设计基线 (design-baseline)
+
+基线由设计稿原型渲染生成（与小程序无关，代表「设计意图」）：
+
+```sh
+node tests/e2e/design-render.js            # 渲染全部设计屏
+node tests/e2e/design-render.js heart-intro   # 只渲染某一屏
+```
+
+然后跑对比（小程序当前渲染 vs 设计基线，**不支持 `--update`**）：
+
+```sh
+npm run test:e2e:design-baseline
 ```
 
 ## 截图期间的 DevTools 窗口管理（可选）
 
-`visual` / `design` suite 截图时，如果开发者工具窗口被最小化或被别的窗口遮挡，`miniProgram.screenshot()` 可能超时或报 `Connection closed`。`tests/e2e/run.js` 会在跑测试前后调用一个跨平台 Python 助手 `tools/e2e-devtools-window.py`，把本次 e2e 打开的那个开发者工具窗口移到一块空闲显示器上（默认名 `WechatDevMonitor`），跑完再还原回原位置。靠窗口移到“空屏”来保证不被遮挡是关键；铺满屏幕是尽力而为（macOS 上 DevTools 窗口会拒绝改大小，但截图走 SDK 渲染，与窗口像素尺寸无关）。
+`visual-regression` / `design-baseline` suite 截图时，如果开发者工具窗口被最小化或被别的窗口遮挡，`miniProgram.screenshot()` 可能超时或报 `Connection closed`。`tests/e2e/run.js` 会在跑测试前后调用一个跨平台 Python 助手 `tools/e2e-devtools-window.py`，把本次 e2e 打开的那个开发者工具窗口移到一块空闲显示器上（默认名 `WechatDevMonitor`），跑完再还原回原位置。靠窗口移到“空屏”来保证不被遮挡是关键；铺满屏幕是尽力而为（macOS 上 DevTools 窗口会拒绝改大小，但截图走 SDK 渲染，与窗口像素尺寸无关）。
 
 它用 `pywinctl` 操作窗口，macOS / Windows 通用（微信开发者工具没有 Linux 版）。一次性安装：
 
@@ -128,7 +151,7 @@ tools/.venv/bin/pip install -r tools/requirements-e2e.txt   # Windows: tools\.ve
 - `云函数 e2eTestHelper 调用失败`：确认 helper 已部署到测试环境，且临时项目里的 `config.js` 指向同一个环境。
 - 页面元素找不到：先确认开发者工具打开的是 `.e2e-tmp/project`，再看失败日志里打印的当前页面和 page data。
 - `UI 不被系统区域遮挡` 失败：错误里会打印被遮挡元素的 `data-testid` 或 class、元素坐标和系统区域坐标。这个用例会 mock `getWindowInfo` / `getSystemInfoSync` / `getMenuButtonBoundingClientRect`，并检查主要页面里的文本、图片、按钮、CTA、自定义导航栏、固定底栏和 sheet。
-- `视觉快照` 失败：先看 `test-results/e2e-visual/current/` 和 `test-results/e2e-visual/diff/`。如果视觉变化是预期的，人工确认后再运行 `npm run test:e2e:visual:update` 更新 baseline。
-- `视觉快照截图超时` / `Connection closed`：开发者工具窗口被最小化或被遮挡了。按上面《截图期间的 DevTools 窗口管理》装好 `tools/.venv`，让窗口在截图期间自动移到空闲显示器；或手动把开发者工具窗口放到前台、别最小化。macOS 上还要确认终端有「辅助功能」权限。
+- `视觉回归快照` 失败：先看 `test-results/e2e-visual-regression/current/` 和 `test-results/e2e-visual-regression/diff/`。如果视觉变化是预期的，人工确认后再运行 `npm run test:e2e:visual-regression:update` 更新 baseline。
+- `视觉回归快照截图超时` / `Connection closed`：开发者工具窗口被最小化或被遮挡了。按上面《截图期间的 DevTools 窗口管理》装好 `tools/.venv`，让窗口在截图期间自动移到空闲显示器；或手动把开发者工具窗口放到前台、别最小化。macOS 上还要确认终端有「辅助功能」权限。
 - 发现页加载失败：检查测试环境是否部署了 `api` 网关函数，`settings` 里是否存在 `_id: "venue"`。
 - 报错 `unknown_domain` / `unknown_action`：确认 `api` 已部署，且 `cloudfunctions/api/constants.js` 与 `utils/contract.js` 的 `DOMAIN_OF` 一致。

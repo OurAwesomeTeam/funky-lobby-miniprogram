@@ -503,13 +503,10 @@ function loadHeartDomain(db) {
   return require(domainPath);
 }
 
-async function testBrowseReturnsPublicDeckWithoutProfile() {
+async function testBrowseReturnsNoProfileWithoutOwnProfile() {
+  // OpenID-only model: a deck requires the caller's own profile. With no profile,
+  // browse returns the create gate (no_profile) — there is no anonymous public deck.
   const captured = [];
-  let browseCalls = 0;
-  const publicDocs = [
-    { _id: 'public-a', _openid: 'other-a', visible: true, status: 'published', photos: ['/a.jpg'] },
-    { _id: 'public-b', _openid: 'other-b', visible: true, status: 'published', photos: ['/b.jpg'] },
-  ];
   const db = {
     serverDate: () => 'now',
     collection(name) {
@@ -517,24 +514,14 @@ async function testBrowseReturnsPublicDeckWithoutProfile() {
       return {
         where(query) {
           captured.push(query);
-          const isMineLookup = query && query._openid === 'anon-openid';
+          // The only query that runs is the caller's own-profile lookup, which
+          // finds nothing → browse short-circuits before scanning candidates.
           return {
             limit() {
-              return {
-                get: async () => ({ data: isMineLookup ? [] : publicDocs }),
-              };
+              return { get: async () => ({ data: [] }) };
             },
             skip() {
-              return {
-                limit() {
-                  return {
-                    get: async () => {
-                      browseCalls += 1;
-                      return { data: browseCalls === 1 ? publicDocs : [] };
-                    },
-                  };
-                },
-              };
+              return { limit() { return { get: async () => ({ data: [] }) }; } };
             },
           };
         },
@@ -544,13 +531,8 @@ async function testBrowseReturnsPublicDeckWithoutProfile() {
   const domain = loadHeartDomain(db);
 
   const res = await domain.actions.browse({ limit: 2 }, { OPENID: 'anon-openid' });
-  assert.strictEqual(res.code, 0);
-  assert.deepStrictEqual(res.data.map((p) => p._id), ['public-a', 'public-b']);
-  assert.deepStrictEqual(captured[1], {
-    visible: true,
-    status: 'published',
-    _openid: { $neq: 'anon-openid' },
-  });
+  assert.strictEqual(res.code, 404);
+  assert.strictEqual(res.msg, 'no_profile');
 }
 
 (async () => {
@@ -565,7 +547,7 @@ async function testBrowseReturnsPublicDeckWithoutProfile() {
   await test('划完候选后重新进入 Heart Lobby 会刷新候选', testActivateRefreshesExhaustedDeck);
   await test('公开心动资料变化会通过 watch 刷新当前 deck', testProfileWatchRefreshesDeckOnChange);
   await test('心动资料 watch 首次未启动时会重试', testProfileWatchRetriesWhenStartReturnsEmpty);
-  await test('heartProfile.browse 对无资料用户返回公开划卡资料', testBrowseReturnsPublicDeckWithoutProfile);
+  await test('heartProfile.browse 对无资料用户返回创建门禁(no_profile)', testBrowseReturnsNoProfileWithoutOwnProfile);
   resetGlobals();
   console.log('\nheartLobbyAuth: ' + passed + ' passed');
 })().catch((err) => {
