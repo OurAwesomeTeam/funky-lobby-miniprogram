@@ -43,6 +43,9 @@ const SCREENS = [
   { name: 'my-events-past', deps: ['screens/common.jsx', 'screens/discover.jsx', 'screens/my-events.jsx'], setup: '', render: "React.createElement(window.FL_MyEventsScreen, { coverDate: 'bar', when: 'past' })" },
   { name: 'heart-intro', deps: ['screens/common.jsx', 'screens/heart-profile-edit.jsx'], setup: '', render: 'React.createElement(window.FL_HeartIntroScreen)' },
   { name: 'heart-lobby-swipe', deps: ['screens/common.jsx', 'screens/heart-lobby.jsx', 'screens/heart-candidate.jsx'], setup: '', render: 'React.createElement(window.FL_HeartLobbyScreen, { candidateIndex: 0, swipeThreshold: 110 })' },
+  // "It's a Match" takeover — same screen with forceMatch (default FL_HEART_STATS
+  // has matchCount>0 + FL_HEART_DAISY/FL_HEART_ME, so the modal renders).
+  { name: 'heart-its-a-match', deps: ['screens/common.jsx', 'screens/heart-lobby.jsx', 'screens/heart-candidate.jsx'], setup: '', render: 'React.createElement(window.FL_HeartLobbyScreen, { candidateIndex: 0, swipeThreshold: 110, forceMatch: true })' },
   { name: 'heart-discover-grid', deps: ['screens/common.jsx', 'screens/heart-discover.jsx'], setup: '', render: 'React.createElement(window.FL_HeartDiscoverScreen)' },
   { name: 'heart-candidate-profile', deps: ['screens/common.jsx', 'screens/heart-candidate.jsx'], setup: '', render: 'React.createElement(window.FL_HeartCandidateScreen, { candidate: window.FL_HEART_CANDIDATES[0], matched: false })' },
   { name: 'heart-my-profile', deps: ['screens/common.jsx', 'screens/heart-candidate.jsx', 'screens/heart-profile.jsx'], setup: '', render: "React.createElement(window.FL_HeartProfileScreen, { tab: 'profile' })" },
