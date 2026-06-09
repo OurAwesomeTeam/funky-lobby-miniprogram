@@ -118,7 +118,12 @@ function screenshotTimeoutMs() {
 }
 
 function shouldFocusDevtools() {
-  return process.platform === 'darwin' && process.env.E2E_VISUAL_FOCUS_DEVTOOLS !== '0';
+  // Off by default: the e2e run already parks the DevTools window on a spare
+  // monitor (run.js devtoolsWindow('move-out')), so it isn't occluded and
+  // miniProgram.screenshot() doesn't need it frontmost. Per-screenshot
+  // foregrounding also fights that monitor-move and steals focus. Opt back in
+  // with E2E_VISUAL_FOCUS_DEVTOOLS=1 when running without the monitor-move helper.
+  return process.platform === 'darwin' && process.env.E2E_VISUAL_FOCUS_DEVTOOLS === '1';
 }
 
 function runAppleScript(script) {
@@ -130,7 +135,8 @@ function runAppleScript(script) {
 
 function focusDevtoolsForScreenshot() {
   if (!shouldFocusDevtools()) return;
-  // open -b 恢复最小化窗口 + 置顶,无需 Accessibility 权限;测试期间保持 DevTools 前台。
+  // Opt-in fallback (E2E_VISUAL_FOCUS_DEVTOOLS=1) for runs without the spare-monitor
+  // helper: open -b restores a minimized window + brings it front, no Accessibility needed.
   try { execFileSync('open', ['-b', DEVTOOLS_BUNDLE_ID], { stdio: 'ignore' }); } catch (e) {}
 }
 

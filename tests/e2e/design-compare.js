@@ -35,15 +35,15 @@ function prepareDesignRun() {
   };
 }
 
-// —— 截图:复用 visual 的 DevTools 前台聚焦 + 超时保护(miniProgram.screenshot 需 DevTools 在前台)——
+// —— 截图超时保护。前台聚焦默认关闭:跑测前已把 DevTools 窗口移到专屏(run.js
+// devtoolsWindow('move-out')),不被遮挡即可截图,无需每张图置顶(置顶反而会跟移屏
+// 策略打架、抢焦点)。没配专屏时用 E2E_VISUAL_FOCUS_DEVTOOLS=1 opt-in 兜底。——
 function shouldFocus() {
-  return process.platform === 'darwin' && process.env.E2E_VISUAL_FOCUS_DEVTOOLS !== '0';
+  return process.platform === 'darwin' && process.env.E2E_VISUAL_FOCUS_DEVTOOLS === '1';
 }
-// 整个测试期间把 DevTools 固定在最前台。`open -b` 会恢复最小化的窗口并置顶,
-// 且无需 Accessibility 权限(比 osascript activate 更可靠)。截图需要模拟器可见,
-// 故不在截图后切回用户应用——测试期间 DevTools 保持前台。
 function focusDevtools() {
   if (!shouldFocus()) return;
+  // opt-in 兜底:open -b 恢复最小化窗口 + 置顶,无需 Accessibility 权限。
   try { execFileSync('open', ['-b', DEVTOOLS_BUNDLE_ID], { stdio: 'ignore' }); } catch (e) {}
 }
 function withTimeout(p, ms, label) {

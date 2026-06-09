@@ -152,6 +152,6 @@ tools/.venv/bin/pip install -r tools/requirements-e2e.txt   # Windows: tools\.ve
 - 页面元素找不到：先确认开发者工具打开的是 `.e2e-tmp/project`，再看失败日志里打印的当前页面和 page data。
 - `UI 不被系统区域遮挡` 失败：错误里会打印被遮挡元素的 `data-testid` 或 class、元素坐标和系统区域坐标。这个用例会 mock `getWindowInfo` / `getSystemInfoSync` / `getMenuButtonBoundingClientRect`，并检查主要页面里的文本、图片、按钮、CTA、自定义导航栏、固定底栏和 sheet。
 - `视觉回归快照` 失败：先看 `test-results/e2e-visual-regression/current/` 和 `test-results/e2e-visual-regression/diff/`。如果视觉变化是预期的，人工确认后再运行 `npm run test:e2e:visual-regression:update` 更新 baseline。
-- `视觉回归快照截图超时` / `Connection closed`：开发者工具窗口被最小化或被遮挡了。按上面《截图期间的 DevTools 窗口管理》装好 `tools/.venv`，让窗口在截图期间自动移到空闲显示器；或手动把开发者工具窗口放到前台、别最小化。macOS 上还要确认终端有「辅助功能」权限。
+- `视觉回归快照截图超时` / `Connection closed`：开发者工具窗口被最小化或被遮挡了。按上面《截图期间的 DevTools 窗口管理》装好 `tools/.venv`，让窗口在截图期间自动移到空闲显示器（这是默认机制，所以截图前不再每张图把 DevTools 置顶）；或手动把开发者工具窗口放到前台、别最小化；没配专屏时也可以设 `E2E_VISUAL_FOCUS_DEVTOOLS=1`，让脚本在每张截图前自动 `open -b` 置顶兜底。macOS 上还要确认终端有「辅助功能」权限。
 - 发现页加载失败：检查测试环境是否部署了 `api` 网关函数，`settings` 里是否存在 `_id: "venue"`。
 - 报错 `unknown_domain` / `unknown_action`：确认 `api` 已部署，且 `cloudfunctions/api/constants.js` 与 `utils/contract.js` 的 `DOMAIN_OF` 一致。
