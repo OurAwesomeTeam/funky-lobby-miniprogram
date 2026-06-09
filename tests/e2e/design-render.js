@@ -24,13 +24,12 @@ const DEVICE = { width: 390, height: 844, dpr: 3, safeBottom: 34 };
 const SCREENS = [
   {
     name: 'my-events-incoming',
-    // Use the default FL_EVENTS fixture (NOT an empty list). "即将到来" shows
-    // non-past events you registered for or favorited; favorites need localStorage
-    // (unreliable under file://), so mark a couple more upcoming events registered
-    // to render a representative multi-item list instead of the empty state.
+    // Default FL_EVENTS fixture. "即将到来" shows the user's registered upcoming
+    // events — here just funky-open-night (the fixture's registered upcoming event),
+    // matching the e2e seed's registration state (funky upcoming + screenplay past).
     // deps include discover.jsx for FL_EventCard (the empty-list version hid this).
     deps: ['screens/common.jsx', 'screens/discover.jsx', 'screens/my-events.jsx'],
-    setup: "['dj-night-1999', 'wine-night-stand-808'].forEach(function (id) { var e = window.FL_EVENTS.find(function (x) { return x.id === id; }); if (e) e.registered = true; });",
+    setup: '',
     render: "React.createElement(window.FL_MyEventsScreen, { when: 'incoming', coverDate: 'bar' })",
   },
   // ── 全量映射屏(setup 注释 = 用 data.js 默认数据;render 组件名/props 由 design-render 渲染时验证)──

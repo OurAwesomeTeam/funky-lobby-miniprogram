@@ -169,6 +169,31 @@ function pastEventDoc(id, title, date, room, cover) {
   };
 }
 
+function designEvent(o) {
+  return Object.assign({
+    room: '1680', startTime: '19:00', endTime: '22:00', tags: [],
+    capacity: 0, going: 0, price: 'FREE', priceMode: 'free', priceAmount: '0',
+    schedule: [{ time: '19:00', title: '签到入场', place: 'Lobby' }],
+    status: 'published', createdAt: db.serverDate(), updatedAt: db.serverDate(),
+  }, o);
+}
+
+// The 7 events from .design-ref/project/data.js — used by the designFixture seed so
+// the design-baseline suite compares like-for-like data. Past events (date before the
+// design's FL_NOW=2026-06-01) carry status:'completed' to match the design's
+// date-derived split; the market pop-up is a draft.
+function designEvents() {
+  return [
+    designEvent({ _id: 'funky-open-night', room: '1680', title: 'Funky Open Night', subtitle: '轻松认识新朋友的开放社交夜。', blurb: '下班后到 Funky Lobby 坐一会儿，通过轻量破冰、自由聊天和小组换桌认识附近的新朋友。', date: '2026-06-12', weekday: '周五', shortDate: '6月12日', startTime: '19:00', endTime: '22:00', category: '社交', tags: ['社交', '开放夜'], cover: E2E_IMAGES.eventCover, capacity: 32, going: 21, price: 'FREE', priceMode: 'free', priceAmount: '0', status: 'published', schedule: [{ time: '19:00', title: '签到入场', place: 'Lobby Front Desk' }, { time: '19:30', title: '主题破冰', place: 'Yellow Room' }, { time: '20:30', title: '自由交流', place: 'Lounge' }] }),
+    designEvent({ _id: 'screenplay-salon', room: '0508', title: 'Screenplay Salon', subtitle: '带一个故事点子，现场聊成更清楚的方案。', blurb: '适合编剧、导演和内容创作者。每个人带一个故事点子，现场用角色、冲突和场景三个角度梳理。', date: '2026-05-08', weekday: '周五', shortDate: '5月8日', startTime: '19:00', endTime: '22:00', category: '工作坊', tags: ['工作坊', '剧本'], cover: E2E_IMAGES.spaceDining, capacity: 16, going: 11, price: '¥ 88', priceMode: 'paid', priceAmount: '88', status: 'completed', schedule: [{ time: '19:00', title: '点子介绍', place: 'Lobby Desk' }, { time: '20:00', title: '小组讨论', place: 'Wine Room' }, { time: '21:00', title: '反馈整理', place: 'Lounge' }] }),
+    designEvent({ _id: 'city-night-exhibit', room: '0522', title: 'City Night Screening', subtitle: '看短片、聊城市生活和影像表达。', blurb: '放映几支城市主题短片，现场进行轻量导览和开放讨论，适合喜欢影像、城市观察和创作交流的人。', date: '2026-05-22', weekday: '周五', shortDate: '5月22日', startTime: '19:00', endTime: '22:00', category: '展览', tags: ['展览', '影像'], cover: E2E_IMAGES.spaceNightShisha, capacity: 40, going: 28, price: '¥ 60', priceMode: 'paid', priceAmount: '60', status: 'completed', schedule: [{ time: '19:00', title: '入场观影', place: 'Black Room' }, { time: '20:20', title: '映后交流', place: 'Lobby' }] }),
+    designEvent({ _id: 'dj-night-1999', room: '1999', title: 'DJ Night · 1999', subtitle: 'B-side 黑胶到深夜，跳一晚 80s 90s。', blurb: '客座 DJ 翻出 80s / 90s 的 B-side 黑胶，灯光打成日落色。带耳机过来不行，得带身体。', date: '2026-07-03', weekday: '周五', shortDate: '7月3日', startTime: '22:00', endTime: '02:00', category: 'DJ', tags: ['DJ', '深夜', '黑胶'], cover: E2E_IMAGES.spaceNightShisha, capacity: 80, going: 64, price: '¥ 120', priceMode: 'paid', priceAmount: '120', status: 'published', schedule: [{ time: '22:00', title: '开场 Set · Resident', place: 'Lobby Floor' }, { time: '23:30', title: '客座 DJ · 王 Eight', place: 'Lobby Floor' }, { time: '01:00', title: 'Late Late Set', place: 'Lobby Floor' }] }),
+    designEvent({ _id: 'wine-night-stand-808', room: '0808', title: 'Wine Night Stand', subtitle: '每杯 38 起，单杯也行，整瓶更好。', blurb: '从自然酒到老世界都有，店里的人会站在桌旁聊一会儿，不是品酒会，是夜摊。', date: '2026-07-10', weekday: '周五', shortDate: '7月10日', startTime: '20:00', endTime: '00:00', category: '酒', tags: ['酒', '夜摊'], cover: E2E_IMAGES.spaceDining, capacity: 28, going: 18, price: 'PWYC', priceMode: 'pwyc', priceAmount: '88', status: 'published', schedule: [{ time: '20:00', title: '开瓶', place: 'Wine Bar' }, { time: '21:30', title: '盲品小局', place: 'Wine Bar' }] }),
+    designEvent({ _id: 'shisha-late-237', room: '0237', title: 'Late Shisha', subtitle: '凌晨场。烟、灯、慢话题。', blurb: '不是派对、不是社交，是凌晨在一起。带一个不急着回答的问题来。', date: '2026-07-17', weekday: '周五', shortDate: '7月17日', startTime: '23:00', endTime: '03:00', category: '深夜', tags: ['深夜', '水烟'], cover: E2E_IMAGES.spaceNightShisha, capacity: 20, going: 14, price: '¥ 158', priceMode: 'paid', priceAmount: '158', status: 'published', schedule: [{ time: '23:00', title: '点火', place: 'Red Room' }, { time: '00:00', title: '不急着回答', place: 'Red Room' }] }),
+    designEvent({ _id: 'pop-up-404', room: '0404', title: 'Pop-Up · Looby Goods', subtitle: '一年一次的 Looby 周边市集。', blurb: '玩偶、贴纸、明信片、房卡复制品。卖光为止。Looby Lu 本人会出现。', date: '2026-07-24', weekday: '周六', shortDate: '7月24日', startTime: '14:00', endTime: '20:00', category: '市集', tags: ['市集', '周边'], cover: E2E_IMAGES.spaceStorefront, capacity: 0, going: 0, price: 'FREE', priceMode: 'free', priceAmount: '0', status: 'draft', schedule: [{ time: '14:00', title: '开市', place: 'Lobby' }, { time: '17:00', title: 'Looby Lu Live', place: 'Lobby' }] }),
+  ];
+}
+
 function heartProfile(id, openid, name, extra) {
   return Object.assign({
     _id: id,
@@ -295,11 +320,17 @@ async function reset(event) {
   const removed = await clearAll();
 
   await addDoc('settings', venue());
-  await addDoc('events', eventDoc());
-  if (event.pastEvents) {
-    await addDoc('events', pastEventDoc(PAST_REGISTERED_ONLY, 'Screenplay Salon', '2026-05-03', 'P001', E2E_IMAGES.spaceDining));
-    await addDoc('events', pastEventDoc(PAST_FAVORITE_ONLY, 'City Night Screening', '2026-05-10', 'P002', E2E_IMAGES.spaceNightShisha));
-    await addDoc('events', pastEventDoc(PAST_BOTH, 'Wine Night Stand', '2026-05-17', 'P003', E2E_IMAGES.spaceStorefront));
+  if (event.designFixture) {
+    // design-baseline alignment: seed the 7 .design-ref events verbatim so the
+    // mini-program renders the same content the design baselines were drawn from.
+    for (const ev of designEvents()) await addDoc('events', ev);
+  } else {
+    await addDoc('events', eventDoc());
+    if (event.pastEvents) {
+      await addDoc('events', pastEventDoc(PAST_REGISTERED_ONLY, 'Screenplay Salon', '2026-05-03', 'P001', E2E_IMAGES.spaceDining));
+      await addDoc('events', pastEventDoc(PAST_FAVORITE_ONLY, 'City Night Screening', '2026-05-10', 'P002', E2E_IMAGES.spaceNightShisha));
+      await addDoc('events', pastEventDoc(PAST_BOTH, 'Wine Night Stand', '2026-05-17', 'P003', E2E_IMAGES.spaceStorefront));
+    }
   }
   await setDoc('users', OPENID, {
     _id: OPENID,
@@ -312,7 +343,12 @@ async function reset(event) {
     createdAt: db.serverDate(),
     updatedAt: db.serverDate(),
   });
-  if (event.pastEvents) {
+  if (event.designFixture) {
+    // funky-open-night (upcoming) + screenplay-salon (completed/past) are the
+    // fixture's registered events → my-events incoming/past show them.
+    await seedRegistration(OPENID, 'funky-open-night');
+    await seedRegistration(OPENID, 'screenplay-salon');
+  } else if (event.pastEvents) {
     await seedRegistration(OPENID, PAST_REGISTERED_ONLY);
     await seedRegistration(OPENID, PAST_BOTH);
   }

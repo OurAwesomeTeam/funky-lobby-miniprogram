@@ -1305,10 +1305,10 @@ async function testDesignSnapshots(miniProgram, envId) {
   // seed 分 4 组:同组复用一次 resetData(adminMatch 组额外补一次 like 造互相心动);
   // specs 按组顺序排列,把重置降到 4 次。resetData 仅认 currentProfile/incomingLike/pastEvents/userRole。
   const SEED_GROUPS = {
-    base: { currentProfile: true },
-    past: { currentProfile: true, pastEvents: true },
+    base: { currentProfile: true, designFixture: true },
+    past: { currentProfile: true, designFixture: true },
     adminMatch: { currentProfile: true, incomingLike: true, userRole: 'admin' },
-    admin: { userRole: 'admin' },
+    admin: { userRole: 'admin', designFixture: true },
   };
   const NEEDS_MUTUAL = new Set(['adminMatch']);
 
@@ -1316,10 +1316,10 @@ async function testDesignSnapshots(miniProgram, envId) {
     // ── base 组 ──
     { seedGroup: 'base', name: 'welcome', route: '/pages/welcome/welcome', ready: (p) => waitForData(p, (d) => d.venue || d.error, 'welcome') },
     { seedGroup: 'base', name: 'discover', route: '/pages/discover/discover', ready: (p) => waitForData(p, (d) => d.loading === false || d.venue || d.error, 'discover') },
-    { seedGroup: 'base', name: 'event-detail', method: 'ssim', route: `/pages/detail/detail?id=${EVENT_ID}`, ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'event-detail') },
-    { seedGroup: 'base', name: 'event-detail-unregistered', method: 'ssim', route: `/pages/detail/detail?id=${EVENT_ID}`, ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'event-detail-unregistered') },
-    { seedGroup: 'base', name: 'event-register', route: `/pages/register/register?id=${EVENT_ID}`, ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'event-register') },
-    { seedGroup: 'base', name: 'register-success', route: `/pages/success/success?id=${EVENT_ID}`, ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'register-success') },
+    { seedGroup: 'base', name: 'event-detail', method: 'ssim', route: '/pages/detail/detail?id=funky-open-night', ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'event-detail') },
+    { seedGroup: 'base', name: 'event-detail-unregistered', method: 'ssim', route: '/pages/detail/detail?id=dj-night-1999', ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'event-detail-unregistered') },
+    { seedGroup: 'base', name: 'event-register', route: '/pages/register/register?id=dj-night-1999', ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'event-register') },
+    { seedGroup: 'base', name: 'register-success', route: '/pages/success/success?id=dj-night-1999', ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'register-success') },
     { seedGroup: 'base', name: 'my-events-incoming', route: '/pages/my-events/my-events?view=upcoming', ready: (p) => waitForData(p, (d) => d.loading === false, 'my-events-incoming') },
     { seedGroup: 'base', name: 'heart-discover-grid', route: '/pages/heart-discover/heart-discover', ready: (p) => waitForData(p, (d) => d.loading === false, 'heart-discover-grid') },
     { seedGroup: 'base', name: 'heart-my-profile', route: '/pages/my-heart/my-heart', ready: (p) => waitForMine(p, (d) => d.loading === false && d.tab === 'profile' && d.hasProfile === true, 'heart-my-profile') },
@@ -1336,7 +1336,7 @@ async function testDesignSnapshots(miniProgram, envId) {
     // ── admin 组 ──
     { seedGroup: 'admin', name: 'admin-workbench', route: '/pages/admin/admin', ready: (p) => waitForData(p, (d) => d.venue || (d.events || []).length > 0, 'admin-workbench') },
     { seedGroup: 'admin', name: 'admin-event-list', route: '/pages/admin-events/admin-events', ready: (p) => waitForData(p, (d) => d.loading === false || (d.events || []).length > 0, 'admin-event-list') },
-    { seedGroup: 'admin', name: 'admin-edit-event', method: 'ssim', route: `/pages/admin-edit/admin-edit?id=${EVENT_ID}`, ready: (p) => waitForData(p, (d) => d.form && d.form.title, 'admin-edit-event') },
+    { seedGroup: 'admin', name: 'admin-edit-event', method: 'ssim', route: '/pages/admin-edit/admin-edit?id=dj-night-1999', ready: (p) => waitForData(p, (d) => d.form && d.form.title, 'admin-edit-event') },
     // 注:heart-intro 设计基线已生成,但小程序的介绍屏内联在心动 tab 的 needsProfile 态、无独立路由,
     //     故暂不在此对照(待 heart-intro/heart-wizard 新 feature 落地后补 spec)。
   ];
