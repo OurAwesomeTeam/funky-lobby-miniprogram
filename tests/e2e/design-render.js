@@ -6,6 +6,8 @@
 //    780×1688(= @2x),模拟小程序"@3x 渲染→截图输出"的管线,使两侧渲染 DPI 一致。
 //  - 纯内容渲染(去掉 .design-ref 的 iOS 设备外框),并注入底部安全区,让 TabBar 与小程序对齐。
 //  - 本地子集思源黑体(确定性,不依赖网络),与小程序 jsDelivr 用同一字体子集(同字形)。
+//  - 默认 Tweak 不在本脚本里硬编码,而是直接读取设计稿自己的权威默认值
+//    (.design-ref/project/app.jsx 的 TWEAK_DEFAULTS),整套写到 <html> 上 —— 见 buildTweakDoc()。
 //
 // 用法: node tests/e2e/design-render.js [screen-name]   (省略则渲染全部)
 
@@ -17,6 +19,43 @@ const Jimp = require('jimp');
 const DREF = path.resolve(__dirname, '../../.design-ref/project');
 const OUT = path.join(__dirname, 'design-baselines');
 const DEVICE = { width: 390, height: 844, dpr: 3, safeBottom: 34 };
+
+// 设计稿的「默认 Tweak」是唯一权威源:.design-ref/project/app.jsx 里的 TWEAK_DEFAULTS
+// (一个 /*EDITMODE-*/ 块,设计工具会原地改它)。基线必须等于原型的默认态,所以这里直接
+// 读它、把整套 Tweak 都写到 <html> 上,而不是在渲染器里另维护一份会漂移的子集。
+// (历史 bug:这里曾只写 palette/font 等 4 个属性,漏了 data-cover-size="fullbleed",
+//  导致封面回退到 152px 默认值,卡片比真实设计矮一大截。)
+function readTweakDefaults() {
+  const appJsx = fs.readFileSync(path.join(DREF, 'app.jsx'), 'utf8');
+  const m = appJsx.match(/EDITMODE-BEGIN\*\/([\s\S]*?)\/\*EDITMODE-END/);
+  if (!m) throw new Error('design-render: 在 app.jsx 里找不到 TWEAK_DEFAULTS(EDITMODE 块)');
+  return JSON.parse(m[1]);
+}
+
+// 与 app.jsx 的 useEffect 同一套 tweak→documentElement 映射,确保基线 = 活的原型默认态。
+function buildTweakDoc(t) {
+  const attrs = {
+    'data-density': t.density,
+    'data-palette': t.palette,
+    'data-display-font': t.displayFont,
+    'data-zh-font': t.zhFont,
+    'data-cover-size': t.coverSize,
+    'data-card-style': t.cardStyle,
+    'data-floatfx': t.floatFx || 'lift',
+    'data-passfill': t.passFill || 'wine',
+    'data-text-shadow': t.textShadow ? 'on' : 'off',
+  };
+  const vars = {
+    '--fl-fullbleed-grad-start': `${t.gradientStart}%`,
+    '--fl-fullbleed-grad-strength': String(t.gradientStrength / 100),
+  };
+  return {
+    attrs: Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(' '),
+    style: Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';'),
+  };
+}
+
+const TWEAK_DOC = buildTweakDoc(readTweakDefaults());
 
 // 屏幕清单(MVP 先含 my-events;后续按 Workflow 调研的映射逐步补全)。
 // 每屏:name=基线标识;deps=要加载的 jsx(common 必加);setup=渲染前的数据准备;
@@ -68,7 +107,7 @@ const SCREENS = [
 function harnessHtml(screen) {
   const deps = screen.deps.map((d) => `<script type="text/babel" src="${d}"></script>`).join('\n  ');
   return `<!doctype html>
-<html lang="zh-cn" data-palette="black" data-display-font="enzia" data-zh-font="noto" data-density="regular">
+<html lang="zh-cn" ${TWEAK_DOC.attrs} style="${TWEAK_DOC.style}">
 <head>
   <meta charset="utf-8" />
   <link rel="stylesheet" href="styles.css" />
