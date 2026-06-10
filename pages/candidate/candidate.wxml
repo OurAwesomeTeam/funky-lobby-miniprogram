@@ -1,14 +1,13 @@
 <view class="screen" wx:if="{{c}}">
-  <!-- Matched/liked profiles open as the fullscreen detail (design 07/07b):
-       name header instead of the logo topbar, no sub-nav / tab bar. -->
-  <view wx:if="{{fullscreen}}" class="fl-heart-detail__header" data-testid="candidate-fullscreen-header">
+  <!-- Always the fullscreen detail (design 07/07b), for every entry incl.
+       发现平铺: name header instead of the logo topbar, no sub-nav / tab bar. -->
+  <view class="fl-heart-detail__header" data-testid="candidate-fullscreen-header">
     <view class="fl-heart-detail__name">
       {{c.displayName}}
       <text wx:if="{{ageNum}}" class="fl-heart-detail__age">{{ageNum}}</text>
       <view wx:if="{{c.genderIcon}}" class="fl-gender-mark"><fl-icon name="{{c.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon></view>
     </view>
   </view>
-  <fl-topbar wx:else back="{{true}}" logo="{{true}}" caption="Funky Lobby" title="{{c.displayName}}"></fl-topbar>
 
   <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <!-- Shared 全屏资料详情 content: photo carousel, meta line, info sections,
@@ -44,7 +43,4 @@
       <fl-icon name="heart-filled" size="26" color="#000000"></fl-icon>
     </view>
   </view>
-
-  <heart-subnav wx:if="{{!fullscreen}}" active="{{matched ? 'match' : 'discover'}}"></heart-subnav>
-  <fl-tabbar wx:if="{{!fullscreen}}" active="heart"></fl-tabbar>
 </view>

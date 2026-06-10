@@ -23,9 +23,11 @@ function findHeartView() {
 module.exports = {
   data: {
     c: null,
-    matched: false,
     relation: 'none',
-    fullscreen: false,
+    // The candidate page always renders as the fullscreen detail (design
+    // 07/07b) — every entry (发现平铺 / 点赞页 / Match 弹层) uses this form.
+    // Kept in data because flow tests assert it.
+    fullscreen: true,
     ageNum: '',
     genderLabel: '',
     seekLabel: '',
@@ -61,10 +63,10 @@ module.exports = {
       if (!doc) return;
       const c = heartDetail.decorateProfile(doc);
       this.setData({
-        c, matched: this.matchedFlag,
+        c,
+        // Relation drives the stamp and the bottom actions (返回 pill vs
+        // 点赞/跳过), not the chrome — the page is always fullscreen.
         relation: this.relation,
-        // Matched/liked profiles render as the fullscreen detail (design 07/07b).
-        fullscreen: this.relation === 'matched' || this.relation === 'liked',
         ageNum: ageNumFromRange(c.ageRange),
         genderLabel: c.genderLabel || '—',
         seekLabel: c.seekingLabel || '',
