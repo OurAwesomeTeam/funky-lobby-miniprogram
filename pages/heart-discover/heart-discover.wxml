@@ -39,7 +39,8 @@
           data-id="{{item._id}}"
           bindtap="openCandidate"
         >
-          <view class="fl-hd-card__photo" style="background-image:url('{{item.photo}}');">
+          <view class="fl-hd-card__photo">
+            <image wx:if="{{item.photo}}" class="fl-fill-img" src="{{item.photo}}" mode="aspectFill"></image>
             <view class="fl-heart-card__photo-tint"></view>
           </view>
           <view class="fl-hd-card__body">

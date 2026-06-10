@@ -49,6 +49,15 @@
     </view>
   </block>
 
+  <!-- ───────── Load error (browse failed for a non-gate reason) ───────── -->
+  <view wx:elif="{{loadError && !loading}}" class="fl-heart-empty">
+    <view class="fl-heart-empty__title">加载失败</view>
+    <view class="fl-heart-empty__text">网络好像开小差了，点一下再试。</view>
+    <view class="fl-cta fl-cta--outline" style="width:auto;display:inline-flex;padding:0 24px;height:46px;" data-testid="heart-load-retry" bindtap="retryLoad">
+      重新加载 <fl-icon name="arrow-right" size="13" color="#F2C12E" stroke-width="1.8"></fl-icon>
+    </view>
+  </view>
+
   <!-- ───────── Empty deck ───────── -->
   <view wx:elif="{{empty && !loading}}" class="fl-heart-empty">
     <view class="fl-heart-empty__title">今天的人划完啦</view>
@@ -62,7 +71,8 @@
       <view class="fl-heart-dv__photo">
         <!-- BACK card — next candidate revealed as the front flies off -->
         <view wx:if="{{next}}" class="fl-heart-dv__back" aria-hidden="true">
-          <view class="fl-heart-card__photo" style="background-image: url('{{next.photo}}');">
+          <view class="fl-heart-card__photo">
+            <image wx:if="{{next.photo}}" class="fl-fill-img" src="{{next.photo}}" mode="aspectFill"></image>
             <view class="fl-heart-card__photo-tint"></view>
           </view>
           <view class="fl-heart-card__overlay">
@@ -87,7 +97,8 @@
           bindtouchmove="onCardTouchMove"
           bindtouchend="onCardTouchEnd"
           bindtouchcancel="onCardTouchEnd">
-          <view class="fl-heart-card__photo" style="background-image: url('{{current.photo}}');">
+          <view class="fl-heart-card__photo">
+            <image wx:if="{{current.photoItems[detailPhotoIdx] || current.photo}}" class="fl-fill-img" src="{{current.photoItems[detailPhotoIdx] || current.photo}}" mode="aspectFill"></image>
             <view class="fl-heart-card__photo-tint"></view>
           </view>
           <view wx:if="{{current.hasMultiplePhotos}}" class="fl-heart-card__bars">
@@ -153,8 +164,12 @@
           <view class="fl-match-full__sub">{{matchedName}} 与你点赞了彼此</view>
         </view>
         <view class="fl-match-full__photos">
-          <view class="fl-match-ava" style="background-image: url('{{matchedPhoto}}');"></view>
-          <view class="fl-match-ava" style="background-image: url('{{mePhoto}}');"></view>
+          <view class="fl-match-ava">
+            <image wx:if="{{matchedPhoto}}" class="fl-fill-img" src="{{matchedPhoto}}" mode="aspectFill"></image>
+          </view>
+          <view class="fl-match-ava">
+            <image wx:if="{{mePhoto}}" class="fl-fill-img" src="{{mePhoto}}" mode="aspectFill"></image>
+          </view>
         </view>
         <view class="fl-match-full__actions">
           <view class="fl-match-full__btn fl-match-full__btn--primary" data-testid="heart-match-detail-button" catchtap="openMatched">查看 TA 的资料</view>
@@ -176,95 +191,20 @@
     </view>
 
     <scroll-view class="fl-heart-detail__scroll" scroll-y enable-flex="{{true}}">
-        <!-- 3:4 photo carousel -->
-        <view class="fl-heart-dvphoto">
-          <view class="fl-heart-dvphoto__img" style="background-image: url('{{current.photoItems[detailPhotoIdx]}}');">
-            <view class="fl-heart-card__photo-tint"></view>
-          </view>
-          <view wx:if="{{current.hasMultiplePhotos}}" class="fl-heart-dvphoto__bars">
-            <view
-              wx:for="{{current.photoItems}}"
-              wx:key="index"
-              class="fl-heart-dvphoto__bar {{index === detailPhotoIdx ? 'fl-heart-dvphoto__bar--on' : ''}}"></view>
-          </view>
-          <view wx:if="{{current.hasMultiplePhotos}}" class="fl-heart-dvphoto__zone fl-heart-dvphoto__zone--l" catchtap="detailPhotoPrev">
-            <view class="fl-heart-dvphoto__chev"><fl-icon name="back" size="20" color="#FFFFFF"></fl-icon></view>
-          </view>
-          <view wx:if="{{current.hasMultiplePhotos}}" class="fl-heart-dvphoto__zone fl-heart-dvphoto__zone--r" catchtap="detailPhotoNext">
-            <view class="fl-heart-dvphoto__chev"><fl-icon name="chev" size="20" color="#FFFFFF"></fl-icon></view>
-          </view>
-        </view>
+      <!-- Shared 全屏资料详情 content: photo carousel, meta line, info sections,
+           danger zone + confirm dialogs (see components/profile-detail). The
+           photo index is shared with the deck card so stepping stays in sync. -->
+      <profile-detail
+        profile="{{current}}"
+        relation="none"
+        seek-label="{{seekLabel}}"
+        photo-index="{{detailPhotoIdx}}"
+        bind:photochange="onDetailPhotoChange"
+        bind:block="onDetailBlock"
+      ></profile-detail>
 
-        <view class="fl-heart-detail__sub">
-          <text>{{current.city}}</text>
-          <text class="fl-heart-card__meta-dot">·</text>
-          <text>{{current.occupation}}</text>
-          <text class="fl-heart-card__meta-dot">·</text>
-          <text class="fl-heart-card__seek">想认识 {{seekLabel}}</text>
-        </view>
-
-        <!-- 交友目标 · Looking For -->
-        <view wx:if="{{current.datingGoal}}" class="fl-section">
-          <view class="fl-section__rule"></view>
-          <view class="fl-section__head">
-            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
-            <view class="fl-section__head-col">
-              <text class="fl-section__label">交友目标 · Looking For</text>
-            </view>
-          </view>
-          <view class="fl-heart-goal-text">{{current.datingGoal}}</view>
-        </view>
-
-        <!-- About · 介绍 -->
-        <view wx:if="{{current.bio}}" class="fl-section">
-          <view class="fl-section__rule"></view>
-          <view class="fl-section__head">
-            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
-            <view class="fl-section__head-col">
-              <text class="fl-section__label">About · 介绍</text>
-            </view>
-          </view>
-          <view class="fl-heart-cand-bio">{{current.bio}}</view>
-        </view>
-
-        <!-- Key Info · 关键信息 -->
-        <view class="fl-section">
-          <view class="fl-section__rule"></view>
-          <view class="fl-section__head">
-            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
-            <view class="fl-section__head-col">
-              <text class="fl-section__label">Key Info · 关键信息</text>
-            </view>
-          </view>
-          <view class="fl-fact-list">
-            <view wx:if="{{current.occupation}}" class="fl-fact-row">
-              <fl-icon class="fl-fact-row__icon" name="briefcase" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
-              <text class="fl-fact-row__value">{{current.occupation}}</text>
-              <text class="fl-fact-row__label">职业 · Job</text>
-            </view>
-            <view wx:if="{{current.genderLabel}}" class="fl-fact-row">
-              <fl-icon class="fl-fact-row__icon" name="user" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
-              <text class="fl-fact-row__value">{{current.genderLabel}}</text>
-              <text class="fl-fact-row__label">性别 · Gender</text>
-            </view>
-            <view wx:if="{{current.city}}" class="fl-fact-row">
-              <fl-icon class="fl-fact-row__icon" name="pin" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
-              <text class="fl-fact-row__value">{{current.city}}</text>
-              <text class="fl-fact-row__label">居住地 · Location</text>
-            </view>
-          </view>
-        </view>
-
-        <!-- Danger zone -->
-        <view class="fl-profile-danger">
-          <view class="fl-profile-danger__btn fl-profile-danger__btn--block" data-testid="heart-detail-block" catchtap="openBlockDialog">
-            <fl-icon name="x" size="15" color="#E5564B"></fl-icon>
-            屏蔽此用户
-          </view>
-        </view>
-
-        <view style="height: 124px;"></view>
-      </scroll-view>
+      <view style="height: 124px;"></view>
+    </scroll-view>
 
       <!-- Bottom action trio in detail -->
       <view class="fl-heart-float-actions fl-heart-float-actions--trio">
@@ -279,20 +219,6 @@
         </view>
       </view>
 
-      <!-- Block confirm dialog -->
-      <view wx:if="{{blockDialog}}" class="fl-blockdlg-scrim" catchtap="closeBlockDialog">
-        <view class="fl-blockdlg" catchtap="noop">
-          <view class="fl-blockdlg__close" catchtap="closeBlockDialog">
-            <fl-icon name="x" size="22" color="rgba(242,193,46,0.7)"></fl-icon>
-          </view>
-          <view class="fl-blockdlg__title">要屏蔽{{current.displayName}}吗?</view>
-          <view class="fl-blockdlg__body">屏蔽后你们将不再出现在彼此的心动 Lobby 里，可随时在设置中解除。</view>
-          <view class="fl-blockdlg__actions">
-            <view class="fl-blockdlg__btn fl-blockdlg__btn--danger" data-testid="heart-block-confirm" catchtap="confirmBlock">是的，屏蔽</view>
-            <view class="fl-blockdlg__btn fl-blockdlg__btn--text" catchtap="closeBlockDialog">不，返回个人资料</view>
-          </view>
-        </view>
-      </view>
     </view>
 
   <!-- 非划卡页触发的 Match 弹层期间,子导航按来源页高亮(对齐设计原型) -->

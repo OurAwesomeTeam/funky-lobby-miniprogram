@@ -339,6 +339,56 @@ async function testCreateProfileButtonStillOpensEditorWhenMissing() {
   assert.deepStrictEqual(opened, ['/pages/heart-wizard/heart-wizard']);
 }
 
+async function testBrowseServerErrorShowsRetryState() {
+  resetGlobals();
+  let fail = true;
+  const view = loadHeartView({
+    api: {
+      browseHeartProfiles() {
+        if (fail) return Promise.reject({ code: 500, msg: 'internal_error' });
+        return Promise.resolve([card('fresh-target')]);
+      },
+    },
+    auth: {
+      isLoggedIn: () => true,
+      ensureLogin: () => Promise.resolve(true),
+    },
+  });
+
+  view.load();
+  await flushAll();
+  assert.strictEqual(view.data.loadError, true);
+  assert.strictEqual(view.data.loading, false);
+  assert.strictEqual(view.data.needsProfile, false);
+  assert.strictEqual(view.data.current, null);
+
+  // The retry CTA in the error state reloads and clears the error.
+  fail = false;
+  view.retryLoad();
+  await flushAll();
+  assert.strictEqual(view.data.loadError, false);
+  assert.strictEqual(view.data.current.id, 'fresh-target');
+  assert.strictEqual(view.data.empty, false);
+}
+
+async function testBrowseNoProfileShowsGateNotRetryState() {
+  resetGlobals();
+  const view = loadHeartView({
+    api: {
+      browseHeartProfiles: () => Promise.reject({ code: 404, msg: 'no_profile' }),
+    },
+    auth: {
+      isLoggedIn: () => true,
+      ensureLogin: () => Promise.resolve(true),
+    },
+  });
+
+  view.load();
+  await flushAll();
+  assert.strictEqual(view.data.needsProfile, true);
+  assert.strictEqual(view.data.loadError, false);
+}
+
 async function testActivateRefreshesExhaustedDeck() {
   resetGlobals();
   const calls = [];
@@ -480,7 +530,7 @@ async function testProfileWatchRetriesWhenStartReturnsEmpty() {
   }
 }
 
-function loadHeartDomain(db) {
+function loadHeartDomain(db, cloud) {
   const libDbPath = path.join(ROOT, 'cloudfunctions/api/lib-db.js');
   const domainPath = DOMAIN_HEART;
   const libHeartPath = path.join(ROOT, 'cloudfunctions/api/lib-heart.js');
@@ -488,6 +538,7 @@ function loadHeartDomain(db) {
 
   [domainPath, libDbPath, libHeartPath, libAuthPath].forEach(clearModule);
   stubModule(libDbPath, {
+    cloud: cloud || { getTempFileURL: async () => ({ fileList: [] }) },
     db,
     _: {
       neq: (value) => ({ $neq: value }),
@@ -535,6 +586,73 @@ async function testBrowseReturnsNoProfileWithoutOwnProfile() {
   assert.strictEqual(res.msg, 'no_profile');
 }
 
+async function testBrowseSwapsCloudPhotosForTempUrls() {
+  // Release users' photos are cloud:// fileIDs, which WXSS background-image
+  // cannot load — browse must hand the client https temp URLs instead. Local
+  // bundle paths (e2e fixtures) must pass through untouched.
+  const me = {
+    _id: 'mine', _openid: 'me-openid', gender: 'female', seekingGenders: ['male'],
+    visible: true, status: 'published',
+  };
+  const candidate = {
+    _id: 'cand', _openid: 'cand-openid', gender: 'male', seekingGenders: ['female'],
+    visible: true, status: 'published',
+    photos: ['cloud://env.bucket-123/heart/a.jpg', '/images/local.png'],
+  };
+  const db = {
+    serverDate: () => 'now',
+    collection(name) {
+      if (name === 'attitudes') {
+        return {
+          where() {
+            return { limit() { return { get: async () => ({ data: [] }) }; } };
+          },
+        };
+      }
+      assert.strictEqual(name, 'heartProfiles');
+      return {
+        where(query) {
+          if (query._openid === 'me-openid') {
+            return { limit() { return { get: async () => ({ data: [me] }) }; } };
+          }
+          return {
+            skip(offset) {
+              return {
+                limit() {
+                  return { get: async () => ({ data: offset === 0 ? [candidate] : [] }) };
+                },
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+  const requested = [];
+  const cloud = {
+    getTempFileURL: async ({ fileList }) => {
+      requested.push(...fileList);
+      return {
+        fileList: fileList.map((f) => ({
+          fileID: f.fileID,
+          tempFileURL: 'https://tmp.example.com/' + f.fileID.split('/').pop(),
+          status: 0,
+        })),
+      };
+    },
+  };
+  const domain = loadHeartDomain(db, cloud);
+
+  const res = await domain.actions.browse({ limit: 5 }, { OPENID: 'me-openid' });
+  assert.strictEqual(res.code, 0);
+  assert.deepStrictEqual(res.data[0].photos, [
+    'https://tmp.example.com/a.jpg',
+    '/images/local.png',
+  ]);
+  assert.deepStrictEqual(requested.map((f) => f.fileID), ['cloud://env.bucket-123/heart/a.jpg'],
+    'only cloud:// fileIDs should be sent to getTempFileURL');
+}
+
 (async () => {
   await test('未登录进入 Heart Lobby 也会加载划卡资料', testAnonymousLoadShowsDeck);
   await test('未登录点喜欢，登录后已有资料会继续喜欢', testLikeContinuesAfterLoginWhenProfileExists);
@@ -544,10 +662,13 @@ async function testBrowseReturnsNoProfileWithoutOwnProfile() {
   await test('详情页屏蔽只会移除匹配的当前卡', testDetailBlockRemovesMatchingCurrentCardOnly);
   await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeckAfterRemovingCurrent);
   await test('创建资料按钮在登录后无资料时进入创建向导', testCreateProfileButtonStillOpensEditorWhenMissing);
+  await test('browse 服务端失败显示加载失败并可重试', testBrowseServerErrorShowsRetryState);
+  await test('browse 返回 no_profile 走创建门禁而不是加载失败态', testBrowseNoProfileShowsGateNotRetryState);
   await test('划完候选后重新进入 Heart Lobby 会刷新候选', testActivateRefreshesExhaustedDeck);
   await test('公开心动资料变化会通过 watch 刷新当前 deck', testProfileWatchRefreshesDeckOnChange);
   await test('心动资料 watch 首次未启动时会重试', testProfileWatchRetriesWhenStartReturnsEmpty);
   await test('heartProfile.browse 对无资料用户返回创建门禁(no_profile)', testBrowseReturnsNoProfileWithoutOwnProfile);
+  await test('heartProfile.browse 把 cloud:// 照片换成临时 URL，本地路径透传', testBrowseSwapsCloudPhotosForTempUrls);
   resetGlobals();
   console.log('\nheartLobbyAuth: ' + passed + ' passed');
 })().catch((err) => {

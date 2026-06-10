@@ -1095,6 +1095,8 @@
   filter: drop-shadow(0 4px 10px rgba(0,0,0,0.45));
 }
 .fl-match-ava {
+  position: relative;
+  overflow: hidden;
   width: 108px;
   height: 108px;
   border-radius: 999px;

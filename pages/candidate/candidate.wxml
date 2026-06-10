@@ -1,134 +1,39 @@
 <view class="screen" wx:if="{{c}}">
-  <fl-topbar back="{{true}}" logo="{{true}}" caption="Funky Lobby" title="{{c.displayName}}"></fl-topbar>
+  <!-- Matched/liked profiles open as the fullscreen detail (design 07/07b):
+       name header instead of the logo topbar, no sub-nav / tab bar. -->
+  <view wx:if="{{fullscreen}}" class="fl-heart-detail__header" data-testid="candidate-fullscreen-header">
+    <view class="fl-heart-detail__name">
+      {{c.displayName}}
+      <text wx:if="{{ageNum}}" class="fl-heart-detail__age">{{ageNum}}</text>
+      <view wx:if="{{c.genderIcon}}" class="fl-gender-mark"><fl-icon name="{{c.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon></view>
+    </view>
+  </view>
+  <fl-topbar wx:else back="{{true}}" logo="{{true}}" caption="Funky Lobby" title="{{c.displayName}}"></fl-topbar>
 
   <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
-    <!-- 3:4 portrait photo carousel -->
-    <view class="fl-heart-dvphoto" data-testid="candidate-photo">
-      <swiper
-        class="fl-heart-dvphoto__swiper"
-        data-testid="candidate-photo-swiper"
-        current="{{photoIndex}}"
-        circular="{{c.hasMultiplePhotos}}"
-        bindchange="onPhotoSwiperChange"
-      >
-        <swiper-item wx:for="{{c.photoItems}}" wx:key="*this" class="fl-heart-dvphoto__slide">
-          <image src="{{item}}" mode="aspectFill"></image>
-        </swiper-item>
-      </swiper>
-
-      <!-- Segment bars (one per photo, active = yellow) -->
-      <view wx:if="{{c.hasMultiplePhotos}}" class="fl-heart-dvphoto__bars">
-        <view
-          wx:for="{{c.photoItems}}"
-          wx:key="*this"
-          class="fl-heart-dvphoto__bar {{index === photoIndex ? 'fl-heart-dvphoto__bar--on' : ''}}"
-        ></view>
-      </view>
-
-      <!-- Photo top-right relation stamp -->
-      <view wx:if="{{relation === 'matched'}}" class="fl-heart-dvphoto__stamp" data-testid="candidate-mutual-stamp">
-        <fl-icon name="heart-filled" size="13" color="#1a1106"></fl-icon>
-        <text>已 Match</text>
-      </view>
-      <view wx:elif="{{relation === 'liked'}}" class="fl-heart-dvphoto__stamp fl-heart-dvphoto__stamp--liked" data-testid="candidate-liked-stamp">
-        <fl-icon name="heart-filled" size="13" color="#F2C12E"></fl-icon>
-        <text>已点赞</text>
-      </view>
-    </view>
-
-    <!-- Sub meta line: city · occupation · 想认识 seeking -->
-    <view class="fl-heart-detail__sub" data-testid="candidate-sub">
-      <text wx:if="{{c.city}}">{{c.city}}</text>
-      <text wx:if="{{c.city && c.occupation}}">·</text>
-      <text wx:if="{{c.occupation}}">{{c.occupation}}</text>
-      <text wx:if="{{(c.city || c.occupation) && seekLabel}}">·</text>
-      <text wx:if="{{seekLabel}}">想认识 <text class="fl-heart-card__seek">{{seekLabel}}</text></text>
-    </view>
-
-    <!-- 交友目标 · Looking For -->
-    <view wx:if="{{c.datingGoal}}" class="fl-section">
-      <view class="fl-section__rule"></view>
-      <view class="fl-section__head">
-        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
-        <view class="fl-section__head-col">
-          <text class="fl-section__label">交友目标 · Looking For</text>
-        </view>
-      </view>
-      <view class="fl-heart-goal-text" data-testid="candidate-goal">{{c.datingGoal}}</view>
-    </view>
-
-    <!-- About · 介绍 -->
-    <view wx:if="{{c.bio}}" class="fl-section">
-      <view class="fl-section__rule"></view>
-      <view class="fl-section__head">
-        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
-        <view class="fl-section__head-col">
-          <text class="fl-section__label">About · 介绍</text>
-        </view>
-      </view>
-      <view class="fl-heart-cand-bio" data-testid="candidate-bio">{{c.bio}}</view>
-    </view>
-
-    <!-- Key Info · 关键信息 -->
-    <view class="fl-section">
-      <view class="fl-section__rule"></view>
-      <view class="fl-section__head">
-        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
-        <view class="fl-section__head-col">
-          <text class="fl-section__label">Key Info · 关键信息</text>
-        </view>
-      </view>
-      <view class="fl-fact-list" data-testid="candidate-fact-list">
-        <view wx:if="{{c.occupation}}" class="fl-fact-row" data-testid="candidate-fact-job">
-          <fl-icon class="fl-fact-row__icon" name="briefcase" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
-          <text class="fl-fact-row__value">{{c.occupation}}</text>
-          <text class="fl-fact-row__label">职业 · Job</text>
-        </view>
-        <view class="fl-fact-row" data-testid="candidate-fact-gender">
-          <fl-icon class="fl-fact-row__icon" name="user" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
-          <text class="fl-fact-row__value">{{genderLabel}}</text>
-          <text class="fl-fact-row__label">性别 · Gender</text>
-        </view>
-        <view wx:if="{{c.city}}" class="fl-fact-row" data-testid="candidate-fact-location">
-          <fl-icon class="fl-fact-row__icon" name="pin" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
-          <text class="fl-fact-row__value">{{c.city}}</text>
-          <text class="fl-fact-row__label">居住地 · Location</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- Bottom danger zone -->
-    <view class="fl-profile-danger" data-testid="candidate-danger">
-      <view
-        wx:if="{{relation === 'matched' || relation === 'liked'}}"
-        class="fl-profile-danger__btn"
-        data-testid="candidate-unlike-button"
-        bindtap="openUnlikeDialog"
-      >
-        <fl-icon name="x" size="15" color="rgba(242,193,46,0.7)" stroke-width="1.7"></fl-icon>
-        取消点赞
-      </view>
-      <view
-        class="fl-profile-danger__btn fl-profile-danger__btn--block"
-        data-testid="candidate-block-button"
-        bindtap="openBlockDialog"
-      >
-        <fl-icon name="lock" size="15" color="#E5564B" stroke-width="1.7"></fl-icon>
-        屏蔽此用户
-      </view>
-    </view>
+    <!-- Shared 全屏资料详情 content: photo carousel, meta line, info sections,
+         danger zone + confirm dialogs (see components/profile-detail). -->
+    <profile-detail
+      profile="{{c}}"
+      relation="{{relation}}"
+      seek-label="{{seekLabel}}"
+      photo-index="{{photoIndex}}"
+      bind:photochange="onDetailPhotoChange"
+      bind:unlike="onDetailUnlike"
+      bind:block="onDetailBlock"
+    ></profile-detail>
 
     <view style="height:140px;"></view>
   </scroll-view>
 
-  <!-- Floating bottom bar -->
+  <!-- Floating bottom bar — same yellow 返回 pill as the deck's matched detail -->
   <view
     wx:if="{{relation === 'matched' || relation === 'liked'}}"
-    class="fl-heart-float-actions fl-heart-float-actions--matched-detail"
+    class="fl-heart-float-actions fl-heart-float-actions--trio fl-heart-float-actions--matched-detail fl-heart-float-actions--pair"
   >
-    <view class="fl-heart-pill fl-heart-pill--undo" data-testid="candidate-back-pill" bindtap="back">
-      <fl-icon name="back" size="16" color="#F2C12E" stroke-width="1.8"></fl-icon>
-      返回
+    <view class="fl-heart-pill fl-heart-pill--mutual" data-testid="candidate-back-pill" bindtap="backFromDetail">
+      <fl-icon name="back" size="18" color="#000000" stroke-width="1.8"></fl-icon>
+      <text>返回</text>
     </view>
   </view>
   <view wx:else class="fl-heart-float-actions">
@@ -140,47 +45,6 @@
     </view>
   </view>
 
-  <!-- Block confirm dialog -->
-  <view
-    wx:if="{{confirmBlock}}"
-    class="fl-blockdlg-scrim"
-    data-testid="candidate-block-dialog"
-    bindtap="closeBlockDialog"
-  >
-    <view class="fl-blockdlg" catchtap="noop">
-      <view class="fl-blockdlg__close" data-testid="candidate-block-dialog-close" bindtap="closeBlockDialog">
-        <fl-icon name="x" size="22" color="rgba(242,193,46,0.7)" stroke-width="1.6"></fl-icon>
-      </view>
-      <view class="fl-blockdlg__title">要屏蔽{{c.displayName}}吗?</view>
-      <view class="fl-blockdlg__body">屏蔽后你们将不再出现在彼此的心动 Lobby 里，可随时在设置中解除。</view>
-      <view class="fl-blockdlg__actions">
-        <view class="fl-blockdlg__btn fl-blockdlg__btn--danger" data-testid="candidate-block-confirm" bindtap="confirmBlockAction">是的，屏蔽</view>
-        <view class="fl-blockdlg__btn fl-blockdlg__btn--text" bindtap="closeBlockDialog">不，返回个人资料</view>
-      </view>
-    </view>
-  </view>
-
-  <!-- Unlike confirm dialog -->
-  <view
-    wx:if="{{confirmUnlike}}"
-    class="fl-blockdlg-scrim"
-    data-testid="candidate-unlike-dialog"
-    bindtap="closeUnlikeDialog"
-  >
-    <view class="fl-blockdlg" catchtap="noop">
-      <view class="fl-blockdlg__close" data-testid="candidate-unlike-dialog-close" bindtap="closeUnlikeDialog">
-        <fl-icon name="x" size="22" color="rgba(242,193,46,0.7)" stroke-width="1.6"></fl-icon>
-      </view>
-      <view class="fl-blockdlg__title">取消点赞{{c.displayName}}吗?</view>
-      <view class="fl-blockdlg__body" wx:if="{{relation === 'matched'}}">取消后你们的match会被移除，此操作无法撤销。</view>
-      <view class="fl-blockdlg__body" wx:else>取消后将撤回你对 TA 的点赞，TA 不会知道你曾点赞过。</view>
-      <view class="fl-blockdlg__actions">
-        <view class="fl-blockdlg__btn fl-blockdlg__btn--danger" data-testid="candidate-unlike-confirm" bindtap="confirmUnlikeAction">是的，取消点赞</view>
-        <view class="fl-blockdlg__btn fl-blockdlg__btn--text" bindtap="closeUnlikeDialog">不，返回个人资料</view>
-      </view>
-    </view>
-  </view>
-
-  <heart-subnav active="{{matched ? 'match' : 'discover'}}"></heart-subnav>
-  <fl-tabbar active="heart"></fl-tabbar>
+  <heart-subnav wx:if="{{!fullscreen}}" active="{{matched ? 'match' : 'discover'}}"></heart-subnav>
+  <fl-tabbar wx:if="{{!fullscreen}}" active="heart"></fl-tabbar>
 </view>

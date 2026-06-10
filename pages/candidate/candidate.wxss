@@ -1,13 +1,2 @@
-/* Photo carousel: swiper fills the 3:4 fl-heart-dvphoto box */
-.fl-heart-dvphoto__swiper {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.fl-heart-dvphoto__slide image {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.fl-heart-dvphoto__stamp text { line-height: 1; }
+/* Page-level styles only — the profile content styles live in
+   components/profile-detail/profile-detail.wxss. */

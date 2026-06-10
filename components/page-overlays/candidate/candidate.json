@@ -5,6 +5,7 @@
     "fl-topbar": "/components/topbar/topbar",
     "fl-tabbar": "/components/tabbar/tabbar",
     "heart-subnav": "/components/heart-subnav/heart-subnav",
-    "login-sheet": "/components/login-sheet/login-sheet"
+    "login-sheet": "/components/login-sheet/login-sheet",
+    "profile-detail": "/components/profile-detail/profile-detail"
   }
 }

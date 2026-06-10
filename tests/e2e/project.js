@@ -9,6 +9,8 @@ const TMP_PROJECT = path.join(TMP_ROOT, 'project');
 const E2E_LIB_VERSION = process.env.E2E_LIB_VERSION || '3.15.2';
 
 const EXCLUDED = new Set([
+  '.claude',
+  '.design-ref',
   '.git',
   '.e2e-tmp',
   'node_modules',
@@ -56,9 +58,12 @@ function pinDevtoolsLibVersion(projectPath) {
   // 判定失效(宁可不动),从而 move-out 不生效、截图可能被遮挡。
   config.projectname = 'funky-lobby-e2e';
   if (config.packOptions && Array.isArray(config.packOptions.ignore)) {
+    // The release package ships only the images the app itself references; all
+    // fixture photos under images/ are pack-ignored. The e2e copy needs them
+    // back so the simulator can serve the seeded profiles' local photo paths.
     config.packOptions.ignore = config.packOptions.ignore.filter((item) => {
       const value = item && item.value;
-      return !(item && item.type === 'file' && /^images\/e2e_/.test(String(value || '')));
+      return !(item && item.type === 'file' && /^images\//.test(String(value || '')));
     });
   }
   fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + os.EOL);

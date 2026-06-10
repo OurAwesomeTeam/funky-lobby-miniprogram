@@ -40,6 +40,7 @@ function createHarness(overrides) {
     loading: true,
     empty: false,
     needsProfile: false,
+    loadError: false,
     matchCelebrating: false,
     matchActionPending: false,
   }, overrides.view || {});
@@ -271,6 +272,84 @@ async function testActivateRefreshesExhaustedDeck() {
   assert.strictEqual(view.current.id, 'fresh-target');
 }
 
+async function testBrowseServerErrorShowsLoadError() {
+  let fail = true;
+  const { session, view } = createHarness({
+    api: {
+      browseHeartProfiles() {
+        if (fail) return Promise.reject({ code: 500, msg: 'internal_error' });
+        return Promise.resolve([card('fresh-target')]);
+      },
+    },
+  });
+
+  await session.load();
+  assert.strictEqual(view.loadError, true);
+  assert.strictEqual(view.current, null);
+  assert.strictEqual(view.loading, false);
+  assert.strictEqual(view.needsProfile, false);
+
+  // The retry CTA reloads with refresh and clears the error on success.
+  fail = false;
+  await session.load({ refresh: true });
+  assert.strictEqual(view.loadError, false);
+  assert.strictEqual(view.current.id, 'fresh-target');
+}
+
+async function testNoProfileErrorShowsGateNotLoadError() {
+  const { session, view } = createHarness({
+    api: {
+      browseHeartProfiles: () => Promise.reject({ code: 404, msg: 'no_profile' }),
+    },
+  });
+
+  await session.load();
+  assert.strictEqual(view.needsProfile, true);
+  assert.strictEqual(view.loadError, false);
+  assert.strictEqual(view.empty, true);
+}
+
+async function testSilentRefreshKeepsLoadErrorUntilSuccess() {
+  let fail = true;
+  const { session, view } = createHarness({
+    api: {
+      browseHeartProfiles() {
+        if (fail) return Promise.reject({ code: 500, msg: 'internal_error' });
+        return Promise.resolve([card('fresh-target')]);
+      },
+    },
+  });
+
+  await session.load();
+  assert.strictEqual(view.loadError, true);
+
+  // Background empty-deck refreshes are silent: a still-failing retry keeps
+  // the error banner up instead of flickering back to the empty state.
+  await session.load({ refresh: true, silent: true });
+  assert.strictEqual(view.loadError, true);
+  assert.strictEqual(view.loading, false);
+
+  fail = false;
+  await session.load({ refresh: true, silent: true });
+  assert.strictEqual(view.loadError, false);
+  assert.strictEqual(view.current.id, 'fresh-target');
+}
+
+async function testLoadFailureWithVisibleCardSkipsLoadError() {
+  const { session, view } = createHarness({
+    api: {
+      browseHeartProfiles: () => Promise.reject({ code: 500, msg: 'internal_error' }),
+    },
+  });
+  setDeck(session, view, [card('kept-target')], 0);
+
+  // Non-refresh reload (e.g. activate after profile edit) failing while a card
+  // is on screen should not replace the deck with the error state.
+  await session.load();
+  assert.strictEqual(view.loadError, false);
+  assert.strictEqual(view.current.id, 'kept-target');
+}
+
 async function testWatchRefreshesDeckOnChange() {
   let handlers = null;
   let browseCount = 0;
@@ -342,6 +421,76 @@ async function testIncomingMatchCelebratesForFirstLiker() {
   assert.strictEqual((view.current && view.current.id), 'p-daisy');
 }
 
+// 组合回归(merge):加载失败态下收到 match 推送 → 庆祝层取代加载失败态。
+async function testIncomingMatchClearsLoadError() {
+  let attitudesHandlers = null;
+  const matchesByCall = [[], [{ profileId: 'p-daisy', displayName: 'Daisy 戴茜', photo: 'x.jpg' }]];
+  let matchCalls = 0;
+  const { session, view } = createHarness({
+    api: {
+      browseHeartProfiles() { return Promise.reject({ code: 500, msg: 'internal_error' }); },
+      myMatches() { return Promise.resolve(matchesByCall[Math.min(matchCalls++, matchesByCall.length - 1)]); },
+    },
+    realtime: {
+      startCollectionWatch(options) {
+        if (options.collection === 'attitudes') {
+          attitudesHandlers = options;
+          return { close() {} };
+        }
+        return { close() {} };
+      },
+    },
+  });
+
+  session.activate();
+  await flushAll();
+  assert.strictEqual(view.loadError, true, '浏览失败应先进入加载失败态');
+  assert.strictEqual(view.matchCelebrating, false);
+
+  attitudesHandlers.onRefresh(); // 对方回赞 → 互相列表出现 Daisy
+  await flushAll();
+  assert.strictEqual(view.matchCelebrating, true, '失败态不应挡住被动庆祝层');
+  assert.strictEqual(view.loadError, false, 'match 推送应清除加载失败态');
+  assert.strictEqual((view.current && view.current.id), 'p-daisy');
+}
+
+// 组合回归(merge):庆祝层活跃期间后台加载失败不得把弹层顶掉(同 render 的约定)。
+async function testLoadFailureUnderCelebrationKeepsScrim() {
+  let fail = false;
+  let attitudesHandlers = null;
+  const matchesByCall = [[], [{ profileId: 'p-daisy', displayName: 'Daisy 戴茜', photo: 'x.jpg' }]];
+  let matchCalls = 0;
+  const { session, view } = createHarness({
+    api: {
+      browseHeartProfiles() {
+        if (fail) return Promise.reject({ code: 500, msg: 'internal_error' });
+        return Promise.resolve([card('someone-else')]);
+      },
+      myMatches() { return Promise.resolve(matchesByCall[Math.min(matchCalls++, matchesByCall.length - 1)]); },
+    },
+    realtime: {
+      startCollectionWatch(options) {
+        if (options.collection === 'attitudes') {
+          attitudesHandlers = options;
+          return { close() {} };
+        }
+        return { close() {} };
+      },
+    },
+  });
+
+  session.activate();
+  await flushAll();
+  attitudesHandlers.onRefresh(); // 对方回赞 → 庆祝层
+  await flushAll();
+  assert.strictEqual(view.matchCelebrating, true);
+
+  fail = true;
+  await session.load({ refresh: true, silent: true }); // 弹层下的后台刷新失败
+  assert.strictEqual(view.loadError, false, '庆祝层活跃期间失败不得切到失败态');
+  assert.strictEqual(view.matchCelebrating, true, '庆祝层应保持显示');
+}
+
 async function testWatchRetriesWhenStartReturnsEmpty() {
   let starts = 0;
   const { session, timers } = createHarness({
@@ -373,8 +522,14 @@ async function testWatchRetriesWhenStartReturnsEmpty() {
   await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeck);
   await test('互相心动时保留当前卡并进入庆祝态', testMatchedKeepsCurrentCard);
   await test('划完候选后重新进入 Heart Lobby 会刷新候选', testActivateRefreshesExhaustedDeck);
+  await test('browse 服务端失败会进入加载失败态，重试成功后恢复', testBrowseServerErrorShowsLoadError);
+  await test('browse 返回 no_profile 走创建门禁而不是加载失败态', testNoProfileErrorShowsGateNotLoadError);
+  await test('静默刷新失败保持加载失败态，成功后清除', testSilentRefreshKeepsLoadErrorUntilSuccess);
+  await test('屏幕上还有卡时加载失败不会切到失败态', testLoadFailureWithVisibleCardSkipsLoadError);
   await test('公开心动资料变化会通过 watch 刷新当前 deck', testWatchRefreshesDeckOnChange);
   await test('先点赞的一方在对方回赞后会被动收到庆祝层', testIncomingMatchCelebratesForFirstLiker);
+  await test('加载失败态下收到 match 推送会清除失败态并庆祝', testIncomingMatchClearsLoadError);
+  await test('庆祝层活跃期间后台加载失败不会顶掉弹层', testLoadFailureUnderCelebrationKeepsScrim);
   await test('心动资料 watch 首次未启动时会重试', testWatchRetriesWhenStartReturnsEmpty);
   console.log('\nheartLobbySession: ' + passed + ' passed');
 })().catch((err) => {

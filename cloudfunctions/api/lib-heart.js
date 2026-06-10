@@ -1,6 +1,57 @@
 // Heart-lobby shared helpers: a user's own profile, and the gender/visibility
 // gate used by both browse (heart) and like/block (like).
-const { db } = require('./lib-db');
+const { cloud, db } = require('./lib-db');
+
+const CLOUD_FILE_PREFIX = 'cloud://';
+const TEMP_URL_CHUNK = 50; // getTempFileURL hard limit per call
+const TEMP_URL_MAX_AGE = 86400;
+
+// WXSS background-image cannot load cloud:// fileIDs (only <image> can), and
+// shipped clients render deck photos via background-image. Public read paths
+// swap fileIDs for temp https URLs; non-cloud values (https, the bundle paths
+// e2e fixtures use) pass through untouched. Lookup failures fall back to the
+// raw value instead of failing the whole request.
+async function tempUrlMap(values) {
+  const seen = {};
+  const ids = [];
+  (values || []).forEach((v) => {
+    if (typeof v !== 'string' || v.indexOf(CLOUD_FILE_PREFIX) !== 0 || seen[v]) return;
+    seen[v] = true;
+    ids.push(v);
+  });
+  const chunks = [];
+  for (let i = 0; i < ids.length; i += TEMP_URL_CHUNK) chunks.push(ids.slice(i, i + TEMP_URL_CHUNK));
+  const map = {};
+  await Promise.all(chunks.map(async (chunk) => {
+    const r = await cloud.getTempFileURL({
+      fileList: chunk.map((fileID) => ({ fileID, maxAge: TEMP_URL_MAX_AGE })),
+    }).catch(() => null);
+    ((r && r.fileList) || []).forEach((f) => {
+      if (f.fileID && f.tempFileURL) map[f.fileID] = f.tempFileURL;
+    });
+  }));
+  return map;
+}
+
+// Swap each profile's photos to displayable URLs, in place. Accepts one profile
+// or a list; only ever call this on response copies (publicProfile/snap inputs),
+// never on docs about to be written back.
+async function withPhotoUrls(profiles) {
+  const list = Array.isArray(profiles) ? profiles : [profiles];
+  const all = [];
+  list.forEach((p) => { if (p && Array.isArray(p.photos)) all.push(...p.photos); });
+  const map = await tempUrlMap(all);
+  list.forEach((p) => {
+    if (p && Array.isArray(p.photos)) p.photos = p.photos.map((v) => map[v] || v);
+  });
+  return profiles;
+}
+
+// Single-value variant for fields like users.avatar.
+async function displayFileUrl(value) {
+  const map = await tempUrlMap([value]);
+  return map[value] || value;
+}
 
 async function myProfile(openid) {
   const r = await db.collection('heartProfiles').where({ _openid: openid }).limit(1).get();
@@ -111,6 +162,8 @@ module.exports = {
   hasGenderInterest,
   canActOnProfile,
   publicProfile,
+  withPhotoUrls,
+  displayFileUrl,
   ageFromBirthDate,
   zodiacFromBirthDate,
   occupationLabel,

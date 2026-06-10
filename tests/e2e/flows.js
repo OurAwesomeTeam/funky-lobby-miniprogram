@@ -98,6 +98,19 @@ async function overlayElement(miniProgram, route, timeout) {
 async function scopeFor(miniProgram, scope, startEl) {
   if (scope === 'host') return hostPage(miniProgram);
   if (scope === 'mine') return mineElement(miniProgram);
+  // 'overlay:<route>' — an element inside a specific open overlay component.
+  // Append '>>>tag' hops to descend into nested custom components, e.g.
+  // 'overlay:pages/candidate/candidate>>>profile-detail'.
+  if (typeof scope === 'string' && scope.indexOf('overlay:') === 0) {
+    const parts = scope.slice('overlay:'.length).split('>>>');
+    let el = await overlayElement(miniProgram, parts[0].trim());
+    for (const tag of parts.slice(1)) {
+      const inner = await el.$(tag.trim());
+      assert(inner, `弹层 ${parts[0]} 内找不到组件 ${tag}`);
+      el = inner;
+    }
+    return el;
+  }
   return startEl; // 'view' (component element) or 'page' (page object)
 }
 
@@ -116,6 +129,17 @@ function parseSeeds(seeds) {
   if (!seeds) return {};
   if (typeof seeds === 'object') return seeds;
   try { return JSON.parse(seeds); } catch (e) { return {}; }
+}
+
+// Query a node inside the <profile-detail> component within the candidate
+// overlay. Tries the element-hop first (overlay → component → node), then the
+// '>>>' cross-component selector as a fallback.
+async function inOverlayProfileDetail(miniProgram, selector) {
+  const overlay = await overlayElement(miniProgram, 'pages/candidate/candidate');
+  const detail = await queryWithRetry(overlay, 'profile-detail');
+  let el = detail ? await queryWithRetry(detail, selector) : null;
+  if (!el) el = await queryWithRetry(overlay, 'profile-detail >>> ' + selector);
+  return el;
 }
 
 // ───────────────────────── imperative setups ─────────────────────────
@@ -192,6 +216,28 @@ const SETUPS = {
     await likeBtn.tap();
     await sleep(600);
     await waitForData(startEl, (d) => d && d.matchCelebrating === true, '到达 It\'s a Match 弹层', 12000);
+  },
+  // after: reach the takeover, then open the matched profile's 资料页 overlay
+  // (查看 TA 的资料 → candidate, the single 全屏资料详情 carrier).
+  async openMatchedCandidate(miniProgram, envId, startEl) {
+    await SETUPS.reachMatchTakeover(miniProgram, envId, startEl);
+    const btn = await queryWithRetry(startEl, '[data-testid="heart-match-detail-button"]');
+    assert(btn, 'Match 弹层缺少「查看 TA 的资料」按钮');
+    await btn.tap();
+    await sleep(600);
+    const overlay = await overlayElement(miniProgram, 'pages/candidate/candidate');
+    await waitForData(overlay, (d) => d && d.relation === 'matched' && d.fullscreen === true && d.c, '资料页(已Match全屏)加载', 12000);
+  },
+  // after: matched 资料页 → open the 取消点赞 confirm dialog (inside the shared
+  // profile-detail component), so the next op can hit its confirm button.
+  async openMatchedUnlikeDialog(miniProgram, envId, startEl) {
+    await SETUPS.openMatchedCandidate(miniProgram, envId, startEl);
+    const btn = await inOverlayProfileDetail(miniProgram, '[data-testid="candidate-unlike-button"]');
+    assert(btn, '资料页缺少「取消点赞」入口');
+    await btn.tap();
+    await sleep(400);
+    const dialog = await inOverlayProfileDetail(miniProgram, '[data-testid="candidate-unlike-dialog"]');
+    assert(dialog, '取消点赞确认弹窗未打开');
   },
   // after: switch the 我的心动·查看点赞 panel to the 赞过谁 category.
   async selectLikedCategory(miniProgram) {
@@ -490,11 +536,30 @@ const SPECS = [
     visual: false,
   },
   {
-    name: 'Match→候选：在 Match 弹层点「查看 TA 的资料」，应到达候选资料页(已Match)',
-    fromScreen: 'match takeover (It\'s a Match 弹层)', toScreen: 'candidate 候选资料(已Match)',
+    name: 'Match→资料页：在 Match 弹层点「查看 TA 的资料」，应到达资料页(已Match全屏)',
+    fromScreen: 'match takeover (It\'s a Match 弹层)', toScreen: 'candidate 资料页(已Match全屏, design 07)',
     start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, incomingLike: true }, login: 'admin', ready: 'd.loading === false && d.current', readyScope: 'view', setup: 'reachMatchTakeover' },
-    op: { selector: '[data-testid="heart-match-detail-button"]', scope: 'view', note: 'openMatched → open candidate?matched=1 (home top → overlay)' },
-    dest: { kind: 'overlay', value: 'pages/candidate/candidate' },
+    op: { selector: '[data-testid="heart-match-detail-button"]', scope: 'view', note: 'openMatched → open candidate?matched=1 (home top → overlay, 全屏形态)' },
+    dest: { kind: 'overlay', value: 'pages/candidate/candidate', ready: 'd.relation === "matched" && d.fullscreen === true && d.c', scope: 'overlay' },
+  },
+  {
+    name: '资料页(已Match)→查看点赞：在资料页(已Match)点「返回」，应到达我的心动·查看点赞页',
+    fromScreen: 'candidate 资料页(已Match全屏)', toScreen: 'my-heart 查看点赞 (results)',
+    // Per design screen 07: the matched profile's bottom 返回 lands on 点赞 →
+    // 我的 Match (replaceAll), and dismisses the deck's takeover on the way out.
+    start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, incomingLike: true }, login: 'admin', ready: 'd.loading === false && d.current', readyScope: 'view', setup: 'openMatchedCandidate' },
+    op: { selector: '[data-testid="candidate-back-pill"]', scope: 'overlay:pages/candidate/candidate', note: 'backFromDetail → continueAfterMatch + replaceAll my-heart?tab=results' },
+    dest: { kind: 'overlay', value: 'pages/my-heart/my-heart', ready: 'd.tab === "results"', scope: 'mine' },
+  },
+  {
+    name: '资料页(已Match)→取消点赞：在资料页(已Match)确认「取消点赞」，应解除match并回到划卡',
+    fromScreen: 'candidate 资料页(已Match全屏)', toScreen: 'heart 划卡 (match 已解除)',
+    // visual:false — destination is the deck mid-refill (transient), and the
+    // celebration teardown is the asserted behavior, not a stable screen.
+    start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, incomingLike: true }, login: 'admin', ready: 'd.loading === false && d.current', readyScope: 'view', setup: 'openMatchedUnlikeDialog' },
+    op: { selector: '[data-testid="candidate-unlike-confirm"]', scope: 'overlay:pages/candidate/candidate>>>profile-detail', note: 'profile-detail unlike → undo → continueAfterMatch + back' },
+    dest: { kind: 'state', value: 'd.matchCelebrating === false && d.hasMatch === false', scope: 'view' },
+    visual: false,
   },
   {
     name: 'Match→继续划动：在 Match 弹层点「继续划动」，应回到心动划卡页',

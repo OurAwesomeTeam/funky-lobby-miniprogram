@@ -71,6 +71,37 @@ async function tapLeavingPage(page, selector) {
   }
 }
 
+// 候选资料内容(照片轮播、分区、危险区及其确认弹窗)在共享 <profile-detail>
+// 组件里。automator 选择器不穿透自定义组件:先定位组件元素再在其中查询,
+// '>>>' 跨组件选择器兜底。scope 可以是独立候选页(Page)或 home 弹层元素。
+async function detailEl(scope) {
+  return waitForSelector(scope, 'profile-detail', '候选资料 profile-detail 组件');
+}
+
+async function waitForDetailSelector(scope, selector, label, timeout) {
+  const detail = await detailEl(scope);
+  const deadline = Date.now() + (timeout || 8000);
+  let el = null;
+  while (Date.now() < deadline) {
+    el = (await detail.$(selector)) || (await scope.$('profile-detail >>> ' + selector));
+    if (el) return el;
+    await sleep(300);
+  }
+  throw new Error(`${label || selector} 等待超时`);
+}
+
+// 在 profile-detail 内点击;点击若导致页面销毁(navigateBack 等)不算失败,
+// 契约同 tapLeavingPage。
+async function detailTap(scope, selector, label) {
+  const el = await waitForDetailSelector(scope, selector, label);
+  try {
+    await el.tap();
+  } catch (e) {
+    if (String((e && e.message) || e).indexOf('page destroyed') === -1) throw e;
+  }
+  await sleep(300);
+}
+
 // 我的心动面板组件(heart-mine)定位与读取。
 async function mineEl(page) {
   const el = (await page.$('[data-testid="heart-mine"]')) || (await page.$('heart-mine'));
@@ -147,6 +178,9 @@ module.exports = {
   waitForSnapshot,
   eventIdsOnPage,
   tapLeavingPage,
+  detailEl,
+  waitForDetailSelector,
+  detailTap,
   mineEl,
   mineData,
   waitForMine,
