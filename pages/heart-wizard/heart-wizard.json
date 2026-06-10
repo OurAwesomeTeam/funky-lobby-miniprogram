@@ -1,0 +1,9 @@
+{
+  "disableScroll": true,
+  "usingComponents": {
+    "fl-topbar": "/components/topbar/topbar",
+    "fl-tabbar": "/components/tabbar/tabbar",
+    "fl-icon": "/components/icon/icon",
+    "login-sheet": "/components/login-sheet/login-sheet"
+  }
+}

@@ -1,0 +1,14 @@
+<view class="fl-heart-subnav">
+  <view class="fl-heart-subnav__inner">
+    <view
+      wx:for="{{items}}"
+      wx:key="id"
+      class="fl-heart-subnav__tab {{active === item.id ? 'fl-heart-subnav__tab--active' : ''}}"
+      data-testid="heart-subnav-{{item.id}}"
+      data-id="{{item.id}}"
+      bindtap="go">
+      <fl-icon name="{{item.icon}}" size="16" color="{{active === item.id ? '#000000' : '#F2C12E'}}"></fl-icon>
+      <text>{{item.label}}</text>
+    </view>
+  </view>
+</view>

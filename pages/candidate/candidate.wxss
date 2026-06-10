@@ -1,2 +1,13 @@
-.fl-heart-stamp { transform: rotate(-14deg); }
-.fl-heart-stamp__text { white-space: pre-line; }
+/* Photo carousel: swiper fills the 3:4 fl-heart-dvphoto box */
+.fl-heart-dvphoto__swiper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fl-heart-dvphoto__slide image {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.fl-heart-dvphoto__stamp text { line-height: 1; }

@@ -2,7 +2,7 @@
 .fl-detail-cover__img { width: 100%; height: 100%; }
 .fl-detail-cover__chip { position: absolute; top: 18px; right: 22px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .fl-detail-cover .fl-fav-btn { right: 22px; top: auto; bottom: 18px; }
-.fl-detail-cover .fl-stamp--lg { top: 74px; right: 22px; }
+.fl-detail-cover .fl-stamp--lg { top: 96px; right: 18px; }
 .fl-detail-title { font-weight: 700; font-size: 26px; line-height: 1.1; color: var(--fl-screen-fg); margin: 0 0 12px; letter-spacing: -0.01em; }
 .fl-detail-sub { font-family: var(--fl-font-zh-body); font-size: 13px; color: var(--fl-screen-soft); line-height: 1.55; }
 .fl-detail-body { font-family: var(--fl-font-zh-body); font-size: 13px; line-height: 1.65; color: var(--fl-screen-soft); }

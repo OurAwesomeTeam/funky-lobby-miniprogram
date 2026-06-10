@@ -5,8 +5,8 @@ const path = require('path');
 const Jimp = require('jimp');
 
 const ROOT = path.resolve(__dirname, '../..');
-const BASELINE_DIR = path.join(__dirname, 'visual-baselines');
-const RESULT_DIR = path.join(ROOT, 'test-results', 'e2e-visual');
+const BASELINE_DIR = path.join(__dirname, 'visual-regression-baselines');
+const RESULT_DIR = path.join(ROOT, 'test-results', 'e2e-visual-regression');
 const CURRENT_DIR = path.join(RESULT_DIR, 'current');
 const DIFF_DIR = path.join(RESULT_DIR, 'diff');
 
@@ -46,16 +46,12 @@ async function captureVisualSnapshot(miniProgram, name, context) {
   const baselinePath = path.join(context.baselineDir, fileName);
   const diffPath = path.join(context.diffDir, fileName);
 
-  const frontmostAppId = focusDevtoolsForScreenshot();
-  try {
-    await withTimeout(
-      miniProgram.screenshot({ path: currentPath }),
-      context.screenshotTimeoutMs,
-      `视觉快照 ${name} 截图超时`,
-    );
-  } finally {
-    restoreFrontmostApp(frontmostAppId);
-  }
+  focusDevtoolsForScreenshot();
+  await withTimeout(
+    miniProgram.screenshot({ path: currentPath }),
+    context.screenshotTimeoutMs,
+    `视觉回归快照 ${name} 截图超时`,
+  );
   const current = await Jimp.read(currentPath);
   assertUsefulImage(current, name);
 
@@ -84,14 +80,14 @@ async function captureVisualSnapshot(miniProgram, name, context) {
   assert.strictEqual(
     `${current.bitmap.width}x${current.bitmap.height}`,
     `${baseline.bitmap.width}x${baseline.bitmap.height}`,
-    `视觉快照 ${name} 尺寸变化：current=${current.bitmap.width}x${current.bitmap.height}, baseline=${baseline.bitmap.width}x${baseline.bitmap.height}`,
+    `视觉回归快照 ${name} 尺寸变化：current=${current.bitmap.width}x${current.bitmap.height}, baseline=${baseline.bitmap.width}x${baseline.bitmap.height}`,
   );
 
   const diff = Jimp.diff(baseline, current, context.pixelThreshold);
   if (diff.percent > context.maxDiffPercent) {
     await writeImage(diff.image, diffPath);
     throw new Error(
-      `视觉快照 ${name} 差异过大：${formatPercent(diff.percent)} > ${formatPercent(context.maxDiffPercent)}，diff=${diffPath}`,
+      `视觉回归快照 ${name} 差异过大：${formatPercent(diff.percent)} > ${formatPercent(context.maxDiffPercent)}，diff=${diffPath}`,
     );
   }
 
@@ -122,7 +118,12 @@ function screenshotTimeoutMs() {
 }
 
 function shouldFocusDevtools() {
-  return process.platform === 'darwin' && process.env.E2E_VISUAL_FOCUS_DEVTOOLS !== '0';
+  // Off by default: the e2e run already parks the DevTools window on a spare
+  // monitor (run.js devtoolsWindow('move-out')), so it isn't occluded and
+  // miniProgram.screenshot() doesn't need it frontmost. Per-screenshot
+  // foregrounding also fights that monitor-move and steals focus. Opt back in
+  // with E2E_VISUAL_FOCUS_DEVTOOLS=1 when running without the monitor-move helper.
+  return process.platform === 'darwin' && process.env.E2E_VISUAL_FOCUS_DEVTOOLS === '1';
 }
 
 function runAppleScript(script) {
@@ -133,16 +134,10 @@ function runAppleScript(script) {
 }
 
 function focusDevtoolsForScreenshot() {
-  if (!shouldFocusDevtools()) return '';
-  try {
-    const frontmostAppId = runAppleScript(
-      'tell application "System Events" to get bundle identifier of first application process whose frontmost is true',
-    );
-    runAppleScript(`tell application id "${DEVTOOLS_BUNDLE_ID}" to activate`);
-    return frontmostAppId;
-  } catch (e) {
-    return '';
-  }
+  if (!shouldFocusDevtools()) return;
+  // Opt-in fallback (E2E_VISUAL_FOCUS_DEVTOOLS=1) for runs without the spare-monitor
+  // helper: open -b restores a minimized window + brings it front, no Accessibility needed.
+  try { execFileSync('open', ['-b', DEVTOOLS_BUNDLE_ID], { stdio: 'ignore' }); } catch (e) {}
 }
 
 function restoreFrontmostApp(frontmostAppId) {
@@ -174,7 +169,7 @@ function slug(name) {
 
 function assertUsefulImage(image, name) {
   const { width, height, data } = image.bitmap;
-  assert(width >= 100 && height >= 100, `视觉快照 ${name} 尺寸异常：${width}x${height}`);
+  assert(width >= 100 && height >= 100, `视觉回归快照 ${name} 尺寸异常：${width}x${height}`);
 
   const colors = new Set();
   const stepX = Math.max(1, Math.floor(width / 24));
@@ -186,7 +181,7 @@ function assertUsefulImage(image, name) {
       if (colors.size >= 4) return;
     }
   }
-  throw new Error(`视觉快照 ${name} 看起来像空白图，采样颜色数=${colors.size}`);
+  throw new Error(`视觉回归快照 ${name} 看起来像空白图，采样颜色数=${colors.size}`);
 }
 
 function writeImage(image, targetPath) {

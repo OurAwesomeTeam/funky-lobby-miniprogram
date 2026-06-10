@@ -5,6 +5,20 @@ function parseDate(value) {
   return { year: parts[0], month: parts[1], day: parts[2] };
 }
 
+// In tests, config.TEST_NOW pins "今天" so derived ages are deterministic; in
+// production there is no TEST_NOW, so age is computed against the real clock.
+function referenceNow() {
+  try {
+    const config = require('../config.js');
+    const v = config && config.TEST_NOW;
+    if (v) {
+      const p = String(v).split('-').map(function (x) { return parseInt(x, 10); });
+      if (p.length === 3 && p.every(Number.isFinite)) return new Date(p[0], p[1] - 1, p[2]);
+    }
+  } catch (e) {}
+  return new Date();
+}
+
 function ageFromBirthDate(value, now) {
   const birth = parseDate(value);
   if (!birth) return '';
@@ -37,7 +51,7 @@ function zodiacFromBirthDate(value) {
 function ageLabel(profile) {
   if (!profile) return '';
   if (profile.privacy && profile.privacy.hideAge) return '年龄已隐藏';
-  const age = ageFromBirthDate(profile.birthDate);
+  const age = ageFromBirthDate(profile.birthDate, referenceNow());
   const zodiac = zodiacFromBirthDate(profile.birthDate);
   if (age && zodiac) return age + ' 岁 · ' + zodiac;
   return profile.ageRange || '';
@@ -66,7 +80,7 @@ function interestText(values) {
 function withDerivedProfile(profile) {
   if (!profile) return profile;
   const next = Object.assign({}, profile);
-  next.age = ageFromBirthDate(next.birthDate);
+  next.age = ageFromBirthDate(next.birthDate, referenceNow());
   next.zodiac = zodiacFromBirthDate(next.birthDate);
   next.displayAge = ageLabel(next);
   next.displayCity = publicLocation(next);

@@ -9,13 +9,18 @@
     "test:e2e:heart": "node tests/e2e/run.js --suite=heart",
     "test:e2e:profile": "node tests/e2e/run.js --suite=profile",
     "test:e2e:ui": "node tests/e2e/run.js --suite=ui",
-    "test:e2e:visual": "node tests/e2e/run.js --suite=visual",
-    "test:e2e:visual:update": "node tests/e2e/run.js --suite=visual --update-visual-baseline",
+    "test:e2e:visual-regression": "node tests/e2e/run.js --suite=visual-regression",
+    "test:e2e:visual-regression:update": "node tests/e2e/run.js --suite=visual-regression --update-visual-regression",
+    "test:e2e:design-baseline": "node tests/e2e/run.js --suite=design-baseline",
     "test:e2e:list": "node tests/e2e/run.js --list"
   },
   "devDependencies": {
     "@cloudbase/cli": "^3.5.5",
     "jimp": "0.6.8",
-    "miniprogram-automator": "0.12.1"
+    "miniprogram-automator": "0.12.1",
+    "pixelmatch": "^7.2.0",
+    "playwright": "^1.60.0",
+    "pngjs": "^7.0.0",
+    "ssim.js": "^3.5.0"
   }
 }

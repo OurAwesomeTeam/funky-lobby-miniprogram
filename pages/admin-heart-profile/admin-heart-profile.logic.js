@@ -4,7 +4,7 @@ const adminGuard = require('../../utils/admin-guard.js');
 const realtime = require('../../utils/realtime.js');
 
 module.exports = {
-  data: { c: null, matched: false, genderLabel: '—', seekLabel: '', genderMark: '', photoIndex: 0, canAdmin: false },
+  data: { c: null, canAdmin: false },
   onLoad(q) {
     q = q || {};
     this.id = q.id;
@@ -20,34 +20,16 @@ module.exports = {
     api.getHeartProfile(this.id).then((doc) => {
       if (!doc) return;
       const c = heartDetail.decorateProfile(doc);
-      this.setData({
-        c,
-        genderLabel: c.genderLabel || '—',
-        seekLabel: c.seekingLabel || '',
-        genderMark: c.genderMark || '',
-        photoIndex: c.photoIndex || 0,
-      });
+      this.setData({ c });
       this.startHeartProfileWatch();
+      // Moderation stats (收到心动 / 互相心动) are not part of the profile doc.
+      api.adminHeartProfileStats(this.id)
+        .then((s) => {
+          if (!s) return;
+          this.setData({ 'c.receivedLikes': s.receivedLikes || 0, 'c.matches': s.matches || 0 });
+        })
+        .catch(() => {});
     });
-  },
-
-  setPhotoIndex(index) {
-    const c = this.data.c;
-    if (!c || !c.hasMultiplePhotos) return;
-    const next = heartDetail.withPhotoIndex(c, index);
-    this.setData({ c: next, photoIndex: next.photoIndex || 0 });
-  },
-
-  selectPhoto(e) {
-    const index = Number(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.index);
-    if (!Number.isFinite(index)) return;
-    this.setPhotoIndex(index);
-  },
-
-  onPhotoSwiperChange(e) {
-    const index = Number(e && e.detail && e.detail.current);
-    if (!Number.isFinite(index)) return;
-    this.setPhotoIndex(index);
   },
 
   toggle() {
@@ -63,7 +45,7 @@ module.exports = {
     if (this._heartProfileWatcher || !this.id) return;
     this._heartProfileWatcher = realtime.startCollectionWatch({
       collection: 'heartProfiles',
-      where: { _id: this.id, visible: true, status: 'published' },
+      where: { _id: this.id },
       debounceMs: 350,
       onRefresh: () => this.refresh(),
       onError: () => this.stopHeartProfileWatch(),

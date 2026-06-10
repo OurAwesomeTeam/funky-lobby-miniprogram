@@ -2,7 +2,7 @@ const PROD_ENV = 'funky-lobby-release-env-d3a9637e';
 const E2E_CLOUD_ENV = 'cloud1-d5gbek9nyfa557917';
 
 const EVENT_ID = 'e2e-main-event';
-const EVENT_TITLE = 'E2E Open Night';
+const EVENT_TITLE = 'Funky Open Night';
 const UPDATED_EVENT_TITLE = 'E2E Open Night Updated';
 const PAST_EVENTS = {
   registeredOnly: 'e2e-past-registered',
@@ -11,8 +11,8 @@ const PAST_EVENTS = {
 };
 
 const HEART = {
-  currentName: 'E2E Daisy',
-  editedName: 'E2E Daisy Updated',
+  currentName: 'Kai 凯',
+  editedName: 'Kai 凯 Updated',
   skipTargetId: 'e2e-heart-skip',
   likeTargetId: 'e2e-heart-like',
   mutualTargetId: 'e2e-heart-mutual',
@@ -24,14 +24,14 @@ const HEART = {
 
 const CURRENT_PROFILE = {
   displayName: HEART.currentName,
-  gender: 'female',
-  seekingGenders: ['male'],
-  birthDate: '1998-04-12',
-  city: '上海 - 徐汇',
-  datingGoal: '认真恋爱，奔结婚',
+  gender: 'male',
+  seekingGenders: ['female', 'non_binary_or_other'],
+  birthDate: '1996-04-20',
+  city: '上海 - 静安',
+  datingGoal: '寻找长期的伴侣',
   education: '硕士',
-  industry: '自媒体',
-  jobTitle: '内容策划负责人',
+  industry: '建筑',
+  jobTitle: '建筑师',
   mbti: 'ENFP',
   heightCm: '168',
   hometown: '上海',
@@ -51,16 +51,14 @@ const CURRENT_PROFILE = {
   marriagePlan: '1-3 年内考虑结婚',
   partnerQualities: ['幽默', '上进', '情绪稳定'],
   interestTags: ['咖啡探店', '精酿品酒', '看电影', '话剧 live', '看书', '徒步露营', '自驾旅行', '酒馆小聚'],
-  tagline: '周末常在 Funky Lobby，想认识能认真聊天也能一起松弛喝一杯的人。',
-  bio: '这是一份端到端测试创建的完整心动资料。平时做内容策划，工作日晚上会来 Funky Lobby 坐一会儿，周末喜欢看展、看电影、试新的咖啡店，也会安排短途徒步。希望对方表达直接、情绪稳定，有自己的生活节奏，也愿意认真了解彼此。',
+  tagline: '画图到半夜，下班只想去吃一碗 ramen。',
+  bio: '事务所小合伙人。喜欢老房子、布鲁斯、骑车、爬山。不抽烟，喝一点酒。性格偏闷但不冷，一旦聊到喜欢的东西会停不下来。',
   openers: ['你第一次来 Funky Lobby 是哪一天？', '最近看过哪部电影或哪场演出让你印象很深？', '如果周末只安排一件小事，你会选咖啡、展览还是散步？'],
   favoriteSinger: '陈绮贞 / Laufey / 藤井风',
   photos: [
-    '/images/e2e_heart_daisy.jpg',
-    '/images/e2e_heart_mutual.jpg',
-    '/images/e2e_event_open_night.jpg',
-    '/images/e2e_heart_like.jpg',
-    '/images/e2e_heart_pass.jpg',
+    '/images/heart_portrait_kai.jpg',
+    '/images/space_dining_wide.png',
+    '/images/space_storefront.png',
   ],
   photoTint: 'none',
   roomNo: 'E2E',

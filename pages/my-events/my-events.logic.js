@@ -8,20 +8,20 @@ const COPY = {
   upcoming: {
     caption: 'Incoming',
     title: '即将到来',
-    eyebrow: 'Incoming · 即将到来',
+    eyebrow: '即将到来 · 已收藏 + 已报名',
     display: 'INCOMING',
-    countSuffix: '个活动等你',
-    emptyTitle: '还没有活动',
-    emptyText: '去发现页报名或收藏一个即将到来的活动。',
+    countSuffix: '个活动即将到来',
+    emptyTitle: '这里还空着',
+    emptyText: '去发现页收藏或报名感兴趣的活动。',
   },
   past: {
     caption: 'Past Events',
     title: '过往活动',
-    eyebrow: 'Past Events · 已结束',
+    eyebrow: '过往活动 · 已收藏 + 已报名',
     display: 'PAST EVENTS',
     countSuffix: '个过往活动',
     emptyTitle: '还没有过往活动',
-    emptyText: '报名或收藏过的活动结束后会出现在这里。',
+    emptyText: '参加过的活动结束后会出现在这里。',
   },
 };
 

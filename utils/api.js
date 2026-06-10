@@ -112,6 +112,14 @@ function myMatches() {
   if (cloud.available()) return cloud.callFn('like', { action: 'myMatches' });
   return Promise.resolve([]);
 }
+function myLikes() {
+  if (cloud.available()) return cloud.callFn('like', { action: 'myLikes' });
+  return Promise.resolve([]);
+}
+function adminHeartProfileStats(profileId) {
+  if (cloud.available()) return cloud.callFn('like', { action: 'adminProfileStats', profileId });
+  return Promise.resolve({ receivedLikes: 0, matches: 0 });
+}
 function adminHeartRecent() {
   if (cloud.available()) return cloud.callFn('like', { action: 'adminRecent' });
   return Promise.resolve({ totalLikes: 0, totalMatches: 0, matchPairs: [] });
@@ -125,5 +133,6 @@ module.exports = {
   registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,
   myHeartProfile, upsertHeartProfile, deleteHeartProfile, setHeartVisibility,
   browseHeartProfiles, getHeartProfile, adminListHeartProfiles, adminUpdateHeartProfile,
-  likeHeartUser, blockHeartUser, cancelHeartUserLike, heartReceivedCount, myMatches, adminHeartRecent,
+  likeHeartUser, blockHeartUser, cancelHeartUserLike, heartReceivedCount, myMatches, myLikes,
+  adminHeartProfileStats, adminHeartRecent,
 };

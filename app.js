@@ -88,13 +88,22 @@ App({
   },
 
   loadFonts() {
-    const source = this.getPackagedFontSource(['fonts/enzia-light.otf', '/fonts/enzia-light.otf']);
-    if (!source) return;
-    ['300', '400', '500', '600', '700', '800'].forEach((weight) => {
+    const weights = ['300', '400', '500', '600', '700', '800'];
+    const enzia = this.getPackagedFontSource(['fonts/enzia-light.otf', '/fonts/enzia-light.otf']);
+    if (enzia) this.registerFontFace('Enzia', enzia, weights);
+    // 中文:本地子集思源黑体(Noto Sans SC subset),与设计稿用同一份 woff
+    // 中文:思源黑体(Noto Sans SC)子集,经 jsDelivr CDN 加载。
+    // base64 对中文字体不生效(实测),只能用网络 URL;源仓库 github.com/chengdagong/funky-lobby-fonts(OFL)。
+    const han = 'url("https://cdn.jsdelivr.net/gh/chengdagong/funky-lobby-fonts@main/NotoSCSubset.ttf")';
+    if (han) this.registerFontFace('NotoSCSubset', han, weights);
+  },
+
+  registerFontFace(family, source, weights) {
+    weights.forEach((weight) => {
       try {
         wx.loadFontFace({
           global: true,
-          family: 'Enzia',
+          family,
           source,
           desc: { style: 'normal', weight },
           scopes: ['webview', 'native'],
@@ -105,13 +114,14 @@ App({
     });
   },
 
-  getPackagedFontSource(paths) {
+  getPackagedFontSource(paths, format) {
     if (!wx.getFileSystemManager) return '';
     const fs = wx.getFileSystemManager();
+    const mime = format === 'woff' ? 'font/woff' : (format === 'ttf' ? 'font/ttf' : 'font/otf');
     for (let i = 0; i < paths.length; i += 1) {
       try {
         const data = fs.readFileSync(paths[i], 'base64');
-        if (data) return `url("data:font/otf;charset=utf-8;base64,${data}")`;
+        if (data) return `url("data:${mime};charset=utf-8;base64,${data}")`;
       } catch (e) {}
     }
     return '';

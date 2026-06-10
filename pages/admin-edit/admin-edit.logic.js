@@ -108,6 +108,29 @@ module.exports = {
     overlayRouter.open('/pages/admin-registrations/admin-registrations?id=' + this.id + '&title=' + encodeURIComponent(this.data.form.title || ''));
   },
 
+  addScheduleRow() {
+    const schedule = (this.data.form.schedule || []).slice();
+    schedule.push({ time: '20:00', title: '' });
+    this.setData({ 'form.schedule': schedule });
+  },
+  removeScheduleRow(e) {
+    const i = Number(e.currentTarget.dataset.index);
+    if (!Number.isFinite(i)) return;
+    const schedule = (this.data.form.schedule || []).slice();
+    schedule.splice(i, 1);
+    this.setData({ 'form.schedule': schedule });
+  },
+  onScheduleTime(e) {
+    const i = Number(e.currentTarget.dataset.index);
+    if (!Number.isFinite(i)) return;
+    this.setData({ ['form.schedule[' + i + '].time']: e.detail.value });
+  },
+  onScheduleTitle(e) {
+    const i = Number(e.currentTarget.dataset.index);
+    if (!Number.isFinite(i)) return;
+    this.setData({ ['form.schedule[' + i + '].title']: e.detail.value });
+  },
+
   capDec() { this.setData({ capacity: Math.max(0, this.data.capacity - 1) }); },
   capInc() { this.setData({ capacity: this.data.capacity + 1 }); },
   setMode(e) { this.setData({ priceMode: e.currentTarget.dataset.mode }); },

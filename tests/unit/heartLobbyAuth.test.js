@@ -309,58 +309,10 @@ async function testLikeLastCardRefillsDeckAfterRemovingCurrent() {
   assert.strictEqual(view.data.current.id, 'fresh-target');
 }
 
-async function testMineSheetContinuesAfterLoginWhenProfileExists() {
-  resetGlobals();
-  let loggedIn = false;
-  let reloads = 0;
-  const view = loadHeartView({
-    heartMine: { reload() { reloads += 1; } },
-    api: {
-      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-    },
-    auth: {
-      isLoggedIn: () => loggedIn,
-      ensureLogin: () => {
-        loggedIn = true;
-        return Promise.resolve(true);
-      },
-    },
-  });
-
-  view.openSheet();
-  await flushAll();
-  assert.strictEqual(view.data.sheetOpen, true);
-  assert.strictEqual(view.data.sheetVisible, true);
-  assert.strictEqual(reloads, 1);
-}
-
-async function testMineSheetPromptsProfileAfterLoginWhenMissing() {
-  resetGlobals();
-  let loggedIn = false;
-  let reloads = 0;
-  const toasts = [];
-  const view = loadHeartView({
-    toasts,
-    heartMine: { reload() { reloads += 1; } },
-    api: {
-      myHeartProfile: () => Promise.resolve(null),
-    },
-    auth: {
-      isLoggedIn: () => loggedIn,
-      ensureLogin: () => {
-        loggedIn = true;
-        return Promise.resolve(true);
-      },
-    },
-  });
-
-  view.openSheet();
-  await flushAll();
-  assert.strictEqual(view.data.sheetOpen, false);
-  assert.strictEqual(reloads, 0);
-  assert.strictEqual(view.data.needsProfile, true);
-  assert.strictEqual(toasts[toasts.length - 1].title, '请先创建资料');
-}
+// NOTE: the in-deck "我的心动" bottom sheet was removed in the redesign — the
+// Mine panel (matches / profile) now opens via the Heart sub-nav as the
+// my-heart overlay, which owns its own login/profile gating. The former
+// openSheet() gating tests were retired with that flow.
 
 async function testCreateProfileButtonStillOpensEditorWhenMissing() {
   resetGlobals();
@@ -384,7 +336,7 @@ async function testCreateProfileButtonStillOpensEditorWhenMissing() {
 
   view.goEdit();
   await flushAll();
-  assert.deepStrictEqual(opened, ['/pages/heart-edit/heart-edit']);
+  assert.deepStrictEqual(opened, ['/pages/heart-wizard/heart-wizard']);
 }
 
 async function testActivateRefreshesExhaustedDeck() {
@@ -551,13 +503,10 @@ function loadHeartDomain(db) {
   return require(domainPath);
 }
 
-async function testBrowseReturnsPublicDeckWithoutProfile() {
+async function testBrowseReturnsNoProfileWithoutOwnProfile() {
+  // OpenID-only model: a deck requires the caller's own profile. With no profile,
+  // browse returns the create gate (no_profile) — there is no anonymous public deck.
   const captured = [];
-  let browseCalls = 0;
-  const publicDocs = [
-    { _id: 'public-a', _openid: 'other-a', visible: true, status: 'published', photos: ['/a.jpg'] },
-    { _id: 'public-b', _openid: 'other-b', visible: true, status: 'published', photos: ['/b.jpg'] },
-  ];
   const db = {
     serverDate: () => 'now',
     collection(name) {
@@ -565,24 +514,14 @@ async function testBrowseReturnsPublicDeckWithoutProfile() {
       return {
         where(query) {
           captured.push(query);
-          const isMineLookup = query && query._openid === 'anon-openid';
+          // The only query that runs is the caller's own-profile lookup, which
+          // finds nothing → browse short-circuits before scanning candidates.
           return {
             limit() {
-              return {
-                get: async () => ({ data: isMineLookup ? [] : publicDocs }),
-              };
+              return { get: async () => ({ data: [] }) };
             },
             skip() {
-              return {
-                limit() {
-                  return {
-                    get: async () => {
-                      browseCalls += 1;
-                      return { data: browseCalls === 1 ? publicDocs : [] };
-                    },
-                  };
-                },
-              };
+              return { limit() { return { get: async () => ({ data: [] }) }; } };
             },
           };
         },
@@ -592,13 +531,8 @@ async function testBrowseReturnsPublicDeckWithoutProfile() {
   const domain = loadHeartDomain(db);
 
   const res = await domain.actions.browse({ limit: 2 }, { OPENID: 'anon-openid' });
-  assert.strictEqual(res.code, 0);
-  assert.deepStrictEqual(res.data.map((p) => p._id), ['public-a', 'public-b']);
-  assert.deepStrictEqual(captured[1], {
-    visible: true,
-    status: 'published',
-    _openid: { $neq: 'anon-openid' },
-  });
+  assert.strictEqual(res.code, 404);
+  assert.strictEqual(res.msg, 'no_profile');
 }
 
 (async () => {
@@ -609,13 +543,11 @@ async function testBrowseReturnsPublicDeckWithoutProfile() {
   await test('详情页跳过只会推进匹配的当前卡', testDetailSkipAdvancesMatchingCurrentCardOnly);
   await test('详情页屏蔽只会移除匹配的当前卡', testDetailBlockRemovesMatchingCurrentCardOnly);
   await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeckAfterRemovingCurrent);
-  await test('未登录打开我的心动，登录后已有资料会继续打开', testMineSheetContinuesAfterLoginWhenProfileExists);
-  await test('未登录打开我的心动，登录后无资料会提示创建资料', testMineSheetPromptsProfileAfterLoginWhenMissing);
-  await test('创建资料按钮在登录后无资料时仍进入编辑资料', testCreateProfileButtonStillOpensEditorWhenMissing);
+  await test('创建资料按钮在登录后无资料时进入创建向导', testCreateProfileButtonStillOpensEditorWhenMissing);
   await test('划完候选后重新进入 Heart Lobby 会刷新候选', testActivateRefreshesExhaustedDeck);
   await test('公开心动资料变化会通过 watch 刷新当前 deck', testProfileWatchRefreshesDeckOnChange);
   await test('心动资料 watch 首次未启动时会重试', testProfileWatchRetriesWhenStartReturnsEmpty);
-  await test('heartProfile.browse 对无资料用户返回公开划卡资料', testBrowseReturnsPublicDeckWithoutProfile);
+  await test('heartProfile.browse 对无资料用户返回创建门禁(no_profile)', testBrowseReturnsNoProfileWithoutOwnProfile);
   resetGlobals();
   console.log('\nheartLobbyAuth: ' + passed + ' passed');
 })().catch((err) => {

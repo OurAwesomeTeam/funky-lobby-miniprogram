@@ -2,7 +2,7 @@
 // One profile per user (keyed by _openid).
 const { db, _ } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
-const { getRole, requireAdmin, requireOnboarded } = require('./lib-auth');
+const { getRole, requireAdmin } = require('./lib-auth');
 const { pick } = require('./lib-shared');
 const { myProfile, canActOnProfile, publicProfile, occupationLabel } = require('./lib-heart');
 
@@ -119,14 +119,12 @@ async function removeAnySeeking() {
 }
 
 async function mine(event, ctx) {
-  const loggedOut = await requireOnboarded(ctx.OPENID);
-  if (loggedOut) return loggedOut;
+  // Identity is the OpenID; no product-login gate. Returns the caller's profile
+  // (by _openid) or null — the client uses null to show the create-profile gate.
   return ok(await myProfile(ctx.OPENID));
 }
 
 async function upsert(event, ctx) {
-  const loggedOut = await requireOnboarded(ctx.OPENID);
-  if (loggedOut) return loggedOut;
   const fields = normalizeFields(pick(event.data, EDITABLE));
   const missing = missingRequired(fields);
   if (missing.length) return fail(400, 'missing_required:' + missing[0]);
@@ -145,16 +143,12 @@ async function upsert(event, ctx) {
 }
 
 async function remove(event, ctx) {
-  const loggedOut = await requireOnboarded(ctx.OPENID);
-  if (loggedOut) return loggedOut;
   const existing = await myProfile(ctx.OPENID);
   if (existing) await col.doc(existing._id).remove();
   return ok({ deleted: !!existing });
 }
 
 async function setVisibility(event, ctx) {
-  const loggedOut = await requireOnboarded(ctx.OPENID);
-  if (loggedOut) return loggedOut;
   const existing = await myProfile(ctx.OPENID);
   if (!existing) return fail(404, 'no_profile');
   const patch = { visible: !!event.visible, updatedAt: db.serverDate() };
@@ -166,9 +160,12 @@ async function setVisibility(event, ctx) {
 async function browse(event, ctx) {
   const limit = Math.min(event.limit || 20, 50);
   const me = await myProfile(ctx.OPENID);
-  if (!me) return ok(await browsePublicProfiles(limit, ctx.OPENID));
+  // OpenID-only model: a deck requires the caller's own profile. No profile (or a
+  // profile without seeking prefs) → the heart tab shows the create-profile gate,
+  // so there is no anonymous/public deck.
+  if (!me) return fail(404, 'no_profile');
   if (!Array.isArray(me.seekingGenders) || !me.seekingGenders.length) {
-    return ok(await browsePublicProfiles(limit, ctx.OPENID));
+    return fail(404, 'no_profile');
   }
 
   const seen = await db.collection('attitudes')
@@ -196,33 +193,10 @@ async function browse(event, ctx) {
   return ok(candidates.map(publicProfile));
 }
 
-async function browsePublicProfiles(limit, openid) {
-  const where = {
-    visible: true,
-    status: 'published',
-  };
-  if (openid) where._openid = _.neq(openid);
-
-  const candidates = [];
-  let scanned = 0;
-  while (candidates.length < limit) {
-    const r = await col.where(where).skip(scanned).limit(50).get();
-    const docs = r.data || [];
-    if (!docs.length) break;
-    scanned += docs.length;
-    docs.forEach((doc) => {
-      if (candidates.length < limit) candidates.push(doc);
-    });
-  }
-  return candidates.map(publicProfile);
-}
-
 async function get(event, ctx) {
   const r = await col.doc(event.id).get().catch(() => null);
   if (!r || !r.data) return fail(404, 'not_found');
   if ((await getRole(ctx.OPENID)) === 'admin') return ok(r.data);
-  const loggedOut = await requireOnboarded(ctx.OPENID);
-  if (loggedOut) return loggedOut;
   if (r.data._openid === ctx.OPENID) return ok(r.data);
   const me = await myProfile(ctx.OPENID);
   if (!me) return fail(409, 'no_profile');

@@ -1,0 +1,340 @@
+<view class="screen fl-wiz" wx:if="{{form}}">
+  <fl-topbar logo="{{true}}" caption="{{phaseReq ? 'Create · 注册必填' : 'Polish · 完善资料'}}" title="创建心动资料">
+    <view slot="action" class="fl-wiz__close" data-testid="heart-wizard-close" bindtap="onClose">
+      <fl-icon name="x" size="18" color="rgba(242,193,46,0.72)"></fl-icon>
+    </view>
+  </fl-topbar>
+
+  <!-- ───────── Success interstitial (step 8) ───────── -->
+  <block wx:if="{{step === 8}}">
+    <scroll-view class="screen-scroll fl-wiz-scroll" scroll-y enable-flex="{{true}}">
+      <view class="fl-wiz-success" data-testid="heart-wizard-success">
+        <view class="fl-wiz-success__mark"><fl-icon name="flower" size="76" color="#F2C12E"></fl-icon></view>
+        <view class="fl-wiz-success__title">注册成功！</view>
+        <view class="fl-wiz-success__sub">你的心动资料已经创建。接下来可以继续完善（选填），填得越多，首页曝光越靠前；也可以先去逛逛。</view>
+      </view>
+    </scroll-view>
+    <view class="fl-cta-bar fl-wiz__footer">
+      <button class="fl-cta fl-cta--outline fl-wiz__btn-skip" data-testid="heart-wizard-browse" bindtap="goBrowse" hover-class="none">先去逛逛</button>
+      <button class="fl-cta fl-wiz__btn-next" data-testid="heart-wizard-polish" bindtap="goPolish" hover-class="none">完善资料 <fl-icon name="flower" size="13" color="#000000"></fl-icon></button>
+    </view>
+  </block>
+
+  <!-- ───────── Step body (0–7, 9–11) ───────── -->
+  <block wx:else>
+    <view class="fl-wiz-prog">
+      <view class="fl-wiz-prog__top">
+        <text class="fl-wiz-prog__phase {{phaseReq ? 'fl-wiz-prog__phase--req' : ''}}">{{phaseReq ? '★ 注册必填' : '○ 完善加分'}}</text>
+        <text class="fl-wiz-prog__count">{{progressPct}}%</text>
+      </view>
+      <view class="fl-wiz-prog__track"><view class="fl-wiz-prog__fill" style="width: {{progressPct}}%;"></view></view>
+    </view>
+
+    <scroll-view class="screen-scroll fl-wiz-scroll" scroll-y enable-flex="{{true}}">
+      <view class="fl-wiz-step">
+        <view class="fl-wiz-step__head">
+          <text class="fl-wiz-step__n">{{stepMeta.n}}</text>
+          <view class="fl-wiz-step__titles">
+            <text class="fl-wiz-step__en">{{stepMeta.en}}</text>
+            <text class="fl-wiz-step__zh">{{stepMeta.zh}}</text>
+          </view>
+        </view>
+
+        <view class="fl-wiz-step__body">
+          <!-- step 0 · 手机验证(mock) -->
+          <view wx:if="{{step === 0}}">
+            <view class="fl-he-help">先验证手机号，验证成功后才能进入下一步。验证仅用于放行，不会写入你的资料。</view>
+            <view class="fl-field">
+              <text class="fl-field__label">手机号 · Phone</text>
+              <input class="fl-input" type="number" maxlength="11" value="{{phone.number}}" data-testid="heart-wizard-phone-input" bindinput="onPhoneInput" placeholder="输入手机号" placeholder-class="fl-input__ph" disabled="{{phone.verified}}" />
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">验证码 · Code</text>
+              <view class="fl-wiz-phone__row">
+                <input class="fl-input fl-wiz-phone__code" type="number" maxlength="6" value="{{phone.code}}" data-testid="heart-wizard-code-input" bindinput="onCodeInput" placeholder="输入验证码" placeholder-class="fl-input__ph" disabled="{{!phone.sent || phone.verified}}" />
+                <view class="fl-wiz-phone__send {{phone.countdown ? 'fl-wiz-phone__send--wait' : ''}}" data-testid="heart-wizard-send-code" bindtap="sendCode">{{phone.countdown ? phone.countdown + 's' : (phone.sent ? '重新发送' : '获取验证码')}}</view>
+              </view>
+            </view>
+            <view wx:if="{{phone.verified}}" class="fl-wiz-phone__ok" data-testid="heart-wizard-phone-verified">
+              <fl-icon name="flower" size="12" color="#6FA85B"></fl-icon>
+              <text>手机号已验证</text>
+            </view>
+            <view wx:else class="fl-cta fl-cta--outline fl-wiz-phone__confirm {{(phone.sent && phone.code) ? '' : 'fl-cta--disabled'}}" data-testid="heart-wizard-confirm-code" bindtap="confirmCode">确认验证</view>
+          </view>
+
+          <!-- step 1 · 照片 -->
+          <view wx:elif="{{step === 1}}">
+            <view class="fl-he-help">主头像 1 张（必须露脸），生活照至少 2 张，最多 8 张。</view>
+            <view class="fl-he-photos">
+              <view wx:for="{{form.photos}}" wx:key="*this" class="fl-he-photo {{index === 0 ? 'fl-he-photo--primary' : ''}}">
+                <image src="{{item}}" mode="aspectFill"></image>
+                <view class="fl-he-photo__del" data-i="{{index}}" bindtap="removePhoto">×</view>
+                <view wx:if="{{index === 0}}" class="fl-he-photo__primary">主头像</view>
+                <view wx:elif="{{index <= 2}}" class="fl-he-photo__primary fl-he-photo__primary--life">生活照</view>
+              </view>
+              <view wx:if="{{form.photos.length < 9}}" class="fl-he-photo fl-he-photo--add" data-testid="heart-wizard-add-photo" bindtap="addPhoto">
+                <fl-icon name="camera" size="22" color="#F2C12E"></fl-icon>
+                <text>{{form.photos.length ? '添加照片' : '上传头像'}}</text>
+              </view>
+            </view>
+          </view>
+
+          <!-- step 2 · 出生日期 -->
+          <view wx:elif="{{step === 2}}">
+            <view class="fl-he-help">选完系统自动生成年龄与星座，不可手动修改。</view>
+            <view class="fl-field">
+              <text class="fl-field__label">出生日期 · Birthday</text>
+              <picker mode="date" value="{{form.birthDate}}" data-testid="heart-wizard-birth-picker" bindchange="onDate">
+                <view class="fl-input {{form.birthDate ? '' : 'fl-input--empty'}}">{{form.birthDate || '请选择'}}</view>
+              </picker>
+            </view>
+          </view>
+
+          <!-- step 3 · 性别 + 想匹配的对象 -->
+          <view wx:elif="{{step === 3}}">
+            <view class="fl-field">
+              <text class="fl-field__label">本人性别 · Gender</text>
+              <picker range="{{genders}}" range-key="label" value="{{genderIndex}}" bindchange="onGender">
+                <view class="fl-input {{form.gender ? '' : 'fl-input--empty'}}">{{genders[genderIndex].label}}</view>
+              </picker>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">想匹配的对象 · Seeking</text>
+              <view class="fl-he-chips">
+                <view wx:for="{{seeking}}" wx:key="value" class="fl-he-chip {{item.checked ? 'fl-he-chip--on' : ''}}" data-v="{{item.value}}" bindtap="toggleSeek">{{item.label}}</view>
+              </view>
+            </view>
+          </view>
+
+          <!-- step 4 · 所在地 -->
+          <view wx:elif="{{step === 4}}">
+            <view class="fl-he-help">精确到区，如 上海 - 静安。</view>
+            <view class="fl-field">
+              <text class="fl-field__label">所在地 · Area</text>
+              <picker range="{{locationOptions}}" value="{{cityIndex}}" data-field="city" bindchange="onPicker">
+                <view class="fl-input {{form.city ? '' : 'fl-input--empty'}}">{{locationOptions[cityIndex]}}</view>
+              </picker>
+            </view>
+          </view>
+
+          <!-- step 5 · 交友目标 -->
+          <view wx:elif="{{step === 5}}">
+            <view class="fl-field">
+              <text class="fl-field__label">交友目标 · Goal</text>
+              <picker range="{{datingGoalOptions}}" value="{{datingGoalIndex}}" data-field="datingGoal" bindchange="onPicker">
+                <view class="fl-input {{form.datingGoal ? '' : 'fl-input--empty'}}">{{datingGoalOptions[datingGoalIndex]}}</view>
+              </picker>
+            </view>
+          </view>
+
+          <!-- step 6 · 学历 + 行业 + 岗位 -->
+          <view wx:elif="{{step === 6}}">
+            <view class="fl-field">
+              <text class="fl-field__label">最高学历 · Education</text>
+              <picker range="{{educationOptions}}" value="{{educationIndex}}" data-field="education" bindchange="onPicker">
+                <view class="fl-input {{form.education ? '' : 'fl-input--empty'}}">{{educationOptions[educationIndex]}}</view>
+              </picker>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">当前行业 · Industry</text>
+              <picker range="{{industryOptions}}" value="{{industryIndex}}" data-field="industry" bindchange="onPicker">
+                <view class="fl-input {{form.industry ? '' : 'fl-input--empty'}}">{{industryOptions[industryIndex]}}</view>
+              </picker>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">岗位名称 · Role</text>
+              <input class="fl-input" value="{{form.jobTitle}}" data-field="jobTitle" data-testid="heart-wizard-jobtitle-input" bindinput="onField" placeholder="如 主创建筑师" placeholder-class="fl-input__ph" />
+            </view>
+          </view>
+
+          <!-- step 7 · MBTI + 昵称 -->
+          <view wx:elif="{{step === 7}}">
+            <view class="fl-he-help">MBTI 16 型单选；昵称是你在心动 Lobby 的展示名。</view>
+            <view class="fl-field">
+              <text class="fl-field__label">MBTI · Personality</text>
+              <picker range="{{mbtiOptions}}" value="{{mbtiIndex}}" data-field="mbti" bindchange="onPicker">
+                <view class="fl-input {{form.mbti ? '' : 'fl-input--empty'}}">{{mbtiOptions[mbtiIndex]}}</view>
+              </picker>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">昵称 · Name</text>
+              <input class="fl-input" value="{{form.displayName}}" data-field="displayName" data-testid="heart-wizard-name-input" bindinput="onField" placeholder="你的展示昵称" placeholder-class="fl-input__ph" />
+            </view>
+          </view>
+
+          <!-- step 9 · 基础补充资料 -->
+          <view wx:elif="{{step === 9}}">
+            <view class="fl-he-grid">
+              <view class="fl-field">
+                <text class="fl-field__label">身高 · Height</text>
+                <input class="fl-input" type="number" value="{{form.heightCm}}" data-field="heightCm" bindinput="onField" placeholder="cm" placeholder-class="fl-input__ph" />
+              </view>
+              <view class="fl-field">
+                <text class="fl-field__label">户籍地 · Hometown</text>
+                <picker range="{{hometownOptions}}" value="{{hometownIndex}}" data-field="hometown" bindchange="onPicker">
+                  <view class="fl-input {{form.hometown ? '' : 'fl-input--empty'}}">{{hometownOptions[hometownIndex]}}</view>
+                </picker>
+              </view>
+            </view>
+            <view class="fl-he-grid">
+              <view class="fl-field">
+                <text class="fl-field__label">居住方式 · Living</text>
+                <picker range="{{livingStyleOptions}}" value="{{livingStyleIndex}}" data-field="livingStyle" bindchange="onPicker">
+                  <view class="fl-input {{form.livingStyle ? '' : 'fl-input--empty'}}">{{livingStyleOptions[livingStyleIndex]}}</view>
+                </picker>
+              </view>
+              <view class="fl-field">
+                <text class="fl-field__label">婚恋状态 · Status</text>
+                <picker range="{{relationshipStatusOptions}}" value="{{relationshipStatusIndex}}" data-field="relationshipStatus" bindchange="onPicker">
+                  <view class="fl-input {{form.relationshipStatus ? '' : 'fl-input--empty'}}">{{relationshipStatusOptions[relationshipStatusIndex]}}</view>
+                </picker>
+              </view>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">子女情况 · Children</text>
+              <picker range="{{childrenStatusOptions}}" value="{{childrenStatusIndex}}" data-field="childrenStatus" bindchange="onPicker">
+                <view class="fl-input {{form.childrenStatus ? '' : 'fl-input--empty'}}">{{childrenStatusOptions[childrenStatusIndex]}}</view>
+              </picker>
+            </view>
+            <view class="fl-he-grid">
+              <view class="fl-field">
+                <text class="fl-field__label">税后月收入 · Income</text>
+                <picker range="{{incomeOptions}}" value="{{incomeRangeIndex}}" data-field="incomeRange" bindchange="onPicker">
+                  <view class="fl-input">{{incomeOptions[incomeRangeIndex]}}</view>
+                </picker>
+              </view>
+              <view class="fl-field">
+                <text class="fl-field__label">就职公司 · Company</text>
+                <input class="fl-input" value="{{form.companyName}}" data-field="companyName" bindinput="onField" placeholder="可留空" placeholder-class="fl-input__ph" />
+              </view>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">毕业院校 · School</text>
+              <input class="fl-input" value="{{form.schoolName}}" data-field="schoolName" bindinput="onField" placeholder="可留空" placeholder-class="fl-input__ph" />
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">到店频次 · Visit</text>
+              <picker range="{{storeVisitOptions}}" value="{{storeVisitFrequencyIndex}}" data-field="storeVisitFrequency" bindchange="onPicker">
+                <view class="fl-input {{form.storeVisitFrequency ? '' : 'fl-input--empty'}}">{{storeVisitOptions[storeVisitFrequencyIndex]}}</view>
+              </picker>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">常来时间段 · Time</text>
+              <view class="fl-he-chips">
+                <view wx:for="{{storeTimeSlotOptions}}" wx:key="value" class="fl-he-chip {{item.checked ? 'fl-he-chip--on' : ''}}" data-field="storeTimeSlots" data-v="{{item.value}}" bindtap="toggleMulti">{{item.label}}</view>
+              </view>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">门店打卡照片 · Check-in</text>
+              <view class="fl-he-help">上传即资料加权，提升曝光。</view>
+              <view class="fl-he-photos">
+                <view wx:for="{{form.checkinPhotos}}" wx:key="*this" class="fl-he-photo">
+                  <image src="{{item}}" mode="aspectFill"></image>
+                  <view class="fl-he-photo__del" data-i="{{index}}" bindtap="removeCheckinPhoto">×</view>
+                </view>
+                <view wx:if="{{form.checkinPhotos.length < 3}}" class="fl-he-photo fl-he-photo--add" bindtap="addCheckinPhoto">
+                  <fl-icon name="camera" size="22" color="#F2C12E"></fl-icon>
+                  <text>添加照片</text>
+                </view>
+              </view>
+            </view>
+          </view>
+
+          <!-- step 10 · 生活习惯标签 -->
+          <view wx:elif="{{step === 10}}">
+            <view class="fl-he-grid">
+              <view class="fl-field">
+                <text class="fl-field__label">抽烟习惯 · Smoke</text>
+                <picker range="{{smokingOptions}}" value="{{smokingIndex}}" data-field="smoking" bindchange="onPicker">
+                  <view class="fl-input {{form.smoking ? '' : 'fl-input--empty'}}">{{smokingOptions[smokingIndex]}}</view>
+                </picker>
+              </view>
+              <view class="fl-field">
+                <text class="fl-field__label">饮酒习惯 · Drink</text>
+                <picker range="{{drinkingOptions}}" value="{{drinkingIndex}}" data-field="drinking" bindchange="onPicker">
+                  <view class="fl-input {{form.drinking ? '' : 'fl-input--empty'}}">{{drinkingOptions[drinkingIndex]}}</view>
+                </picker>
+              </view>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">健身频率 · Fitness</text>
+              <picker range="{{fitnessOptions}}" value="{{fitnessIndex}}" data-field="fitness" bindchange="onPicker">
+                <view class="fl-input {{form.fitness ? '' : 'fl-input--empty'}}">{{fitnessOptions[fitnessIndex]}}</view>
+              </picker>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">宠物 · Pets</text>
+              <view class="fl-he-chips">
+                <view wx:for="{{petOptions}}" wx:key="value" class="fl-he-chip {{item.checked ? 'fl-he-chip--on' : ''}}" data-field="pets" data-v="{{item.value}}" bindtap="toggleMulti">{{item.label}}</view>
+              </view>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">语言能力 · Languages</text>
+              <view class="fl-he-chips">
+                <view wx:for="{{languageOptions}}" wx:key="value" class="fl-he-chip {{item.checked ? 'fl-he-chip--on' : ''}}" data-field="languages" data-v="{{item.value}}" bindtap="toggleMulti">{{item.label}}</view>
+              </view>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">婚恋规划 · Plan</text>
+              <picker range="{{marriagePlanOptions}}" value="{{marriagePlanIndex}}" data-field="marriagePlan" bindchange="onPicker">
+                <view class="fl-input {{form.marriagePlan ? '' : 'fl-input--empty'}}">{{marriagePlanOptions[marriagePlanIndex]}}</view>
+              </picker>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">看重品质 · Values（最多 3 项）</text>
+              <view class="fl-he-chips">
+                <view wx:for="{{partnerQualityOptions}}" wx:key="value" class="fl-he-chip {{item.checked ? 'fl-he-chip--on' : ''}}" data-field="partnerQualities" data-v="{{item.value}}" bindtap="toggleMulti">{{item.label}}</view>
+              </view>
+            </view>
+          </view>
+
+          <!-- step 11 · 兴趣 + 简介 + 开场白 + 歌手 -->
+          <view wx:elif="{{step === 11}}">
+            <view class="fl-field">
+              <text class="fl-field__label">兴趣标签 · Interests（最多 8 个）</text>
+              <view wx:for="{{interestGroups}}" wx:key="title" class="fl-he-interest-group">
+                <text class="fl-he-interest-group__title">{{item.title}}</text>
+                <view class="fl-he-chips">
+                  <view wx:for="{{item.items}}" wx:for-item="tag" wx:key="value" class="fl-he-chip {{tag.checked ? 'fl-he-chip--on' : ''}}" data-field="interestTags" data-v="{{tag.value}}" bindtap="toggleMulti">{{tag.label}}</view>
+                </view>
+              </view>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">自我介绍 · Bio</text>
+              <textarea class="fl-textarea fl-textarea--bio" maxlength="150" value="{{form.bio}}" data-field="bio" bindinput="onField" placeholder="说点什么，让对的人更快认出你…" placeholder-class="fl-input__ph"></textarea>
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">快捷开场白 · Openers</text>
+              <input wx:for="{{form.openers}}" wx:key="index" class="fl-input fl-he-opener" value="{{item}}" data-i="{{index}}" bindinput="onOpener" placeholder="开场白 {{index + 1}}" placeholder-class="fl-input__ph" />
+            </view>
+            <view class="fl-field">
+              <text class="fl-field__label">喜欢的歌手 · Music</text>
+              <input class="fl-input" value="{{form.favoriteSinger}}" data-field="favoriteSinger" bindinput="onField" placeholder="本命歌手…" placeholder-class="fl-input__ph" />
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view style="height: 140px;"></view>
+    </scroll-view>
+
+    <view wx:if="{{stepError && phaseReq}}" class="fl-wiz-err" data-testid="heart-wizard-error">
+      <fl-icon name="x" size="12" color="#E5564B"></fl-icon>
+      <text>请先填写本页的必填项，再继续。</text>
+    </view>
+
+    <view wx:if="{{!phaseReq && step !== 11}}" class="fl-wiz__skip-all" data-testid="heart-wizard-skip-all" bindtap="skipAll">跳过完善，直接开始</view>
+
+    <view class="fl-cta-bar fl-wiz__footer">
+      <button wx:if="{{step > 0 && step !== 9}}" class="fl-cta fl-cta--outline fl-wiz__btn-back" bindtap="prev" hover-class="none">上一步</button>
+      <button wx:elif="{{step === 9}}" class="fl-cta fl-cta--outline fl-wiz__btn-back" bindtap="prev" hover-class="none">返回</button>
+
+      <button wx:if="{{step === 7}}" class="fl-cta fl-wiz__btn-next" data-testid="heart-wizard-create" bindtap="next" hover-class="none">{{saving ? '创建中' : '完成注册'}} <fl-icon name="flower" size="13" color="#000000"></fl-icon></button>
+      <button wx:elif="{{phaseReq}}" class="fl-cta fl-wiz__btn-next {{step === 0 && !phone.verified ? 'fl-cta--disabled' : ''}}" data-testid="heart-wizard-next" bindtap="next" hover-class="none">下一步</button>
+      <button wx:elif="{{step === 11}}" class="fl-cta fl-wiz__btn-next" data-testid="heart-wizard-finish" bindtap="skip" hover-class="none">{{saving ? '保存中' : '完成'}} <fl-icon name="flower" size="13" color="#000000"></fl-icon></button>
+      <button wx:else class="fl-cta fl-wiz__btn-next" data-testid="heart-wizard-next" bindtap="skip" hover-class="none">下一步</button>
+    </view>
+  </block>
+
+  <fl-tabbar active="heart"></fl-tabbar>
+</view>

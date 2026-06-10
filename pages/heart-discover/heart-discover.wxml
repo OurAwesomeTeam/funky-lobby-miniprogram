@@ -1,0 +1,67 @@
+<view class="screen">
+  <fl-topbar back="{{true}}" logo="{{true}}" caption="Funky Lobby" title="发现"></fl-topbar>
+
+  <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
+    <view class="fl-hd-head">
+      <view class="fl-hero__eyebrow">
+        <view class="dot"></view>
+        <text>Discover · 在 Lobby 里慢慢逛</text>
+      </view>
+      <view class="fl-hd-head__sub">不想一张张划？在这里平铺浏览，看对眼了再点开。</view>
+    </view>
+
+    <view wx:if="{{loading}}" class="fl-heart-empty">
+      <view class="fl-heart-empty__text">正在加载…</view>
+    </view>
+
+    <view wx:elif="{{error}}" class="fl-heart-empty">
+      <view class="fl-heart-empty__title">加载失败</view>
+      <view class="fl-heart-empty__text">网络好像开小差了，点一下再试。</view>
+      <view class="fl-cta fl-cta--outline" style="width:auto;display:inline-flex;padding:0 24px;height:46px;" bindtap="load">
+        重新加载 <fl-icon name="arrow-right" size="13" color="#F2C12E" stroke-width="1.8"></fl-icon>
+      </view>
+    </view>
+
+    <view wx:elif="{{!people.length}}" class="fl-heart-empty">
+      <view class="fl-heart-empty__title">暂时还没人</view>
+      <view class="fl-heart-empty__text">还没有可以浏览的客人，过会儿再回来逛逛。</view>
+    </view>
+
+    <block wx:else>
+      <view class="fl-hd-grid">
+        <button
+          wx:for="{{people}}"
+          wx:key="_id"
+          wx:for-item="item"
+          type="button"
+          class="fl-hd-card"
+          data-testid="heart-discover-card"
+          data-id="{{item._id}}"
+          bindtap="openCandidate"
+        >
+          <view class="fl-hd-card__photo" style="background-image:url('{{item.photo}}');">
+            <view class="fl-heart-card__photo-tint"></view>
+          </view>
+          <view class="fl-hd-card__body">
+            <view class="fl-hd-card__name">
+              {{item.displayName}}
+              <view class="fl-gender-mark">
+                <fl-icon class="fl-gender-mark__icon" name="{{item.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon>
+              </view>
+            </view>
+            <view class="fl-hd-card__meta">{{item.ageRange}} · {{item.city}}</view>
+            <view wx:if="{{item.occupation}}" class="fl-hd-card__occ">{{item.occupation}}</view>
+            <view wx:if="{{item.tagline}}" class="fl-hd-card__tag">{{item.tagline}}</view>
+          </view>
+        </button>
+      </view>
+
+      <view class="fl-heart-disclaimer">✻ 还有更多 Funky 客人正在 check in · 常回来逛逛 ✻</view>
+    </block>
+
+    <view style="height:18px;"></view>
+  </scroll-view>
+
+  <heart-subnav active="discover"></heart-subnav>
+  <fl-tabbar active="heart"></fl-tabbar>
+</view>

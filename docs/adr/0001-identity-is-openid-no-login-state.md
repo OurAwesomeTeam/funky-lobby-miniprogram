@@ -1,0 +1,42 @@
+# 1. 身份即 OpenID:小程序不存在「未登录」状态
+
+- **Status**: Accepted
+- **Date**: 2026-06-09
+- **Scope**: 心动 Lobby 模块已落地;活动报名 / 个人中心待迁移
+
+## Context
+
+本项目是微信小程序。微信小程序的运行前提是用户已登录微信,因此:
+
+- 任何能打开本小程序的人,都已由微信完成身份认证,并对本小程序持有一个**唯一且稳定的 OpenID**。
+- 服务端每次云函数调用都能拿到 `ctx.OPENID`,无需用户做任何额外动作即可识别其唯一身份。
+
+历史实现却在 OpenID 之上又叠了**第二层「产品登录」**:`users` 集合维护一个 `onboarded` 标志(由 `<login-sheet>` 让用户「用微信资料登录」时写入),镜像到 `utils/session.js`,并通过 `utils/auth.js` 的 `isLoggedIn()` / `ensureLogin()`(前端)、`cloudfunctions/api/lib-auth.js` 的 `requireOnboarded()`(后端)做门禁。
+
+这层概念带来的问题:
+
+- 制造了一个现实中并不存在的「未登录」状态:无资料用户进心动 tab 看到的是**公开划卡 deck**,点赞/操作时才弹登录层。
+- 与产品文案自相矛盾:心动介绍页写「先创建你的心动资料,才能开始点赞和被看到」,代码却允许「未登录」用户浏览他人卡片。
+- 把「身份识别」与「是否填过某份资料」两件事混进同一个 `onboarded` 布尔,导致建过心动资料的人 `onboarded` 仍可能为 false 等不一致。
+
+## Decision
+
+1. **小程序不存在「未登录 / 已登录」二分。** 身份恒由 OpenID 确定;「登录」在本项目里只 = 用 OpenID 识别唯一身份,**不是**一个用户需要主动完成、可有可无的步骤。
+2. **功能门禁一律按「该 OpenID 名下有没有对应数据」判断**,而非某个 `onboarded` / 登录标志。
+   - 心动 Lobby:用 OpenID 查 `heartProfiles`(`heartProfile {action:'mine'}`)→ 有资料则进入划卡;无资料则展示「创建资料」门禁。**没有公开 / 匿名 deck。**
+3. **不再有 `<login-sheet>` 这一前置登录步骤。** 确实需要微信昵称 / 头像的场景,在该场景按需显式获取(如 `wx.getUserProfile`),不作为进入功能的前提。
+
+## Consequences
+
+- 模型更简单、更贴合现实;心动介绍页文案与行为一致。
+- 后端各 domain 以 `ctx.OPENID` + 数据存在性(如返回 `no_profile`)做校验,移除 `requireOnboarded`。
+
+**已落地范围(2026-06-09,心动模块):**
+
+- 后端 `cloudfunctions/api/domain-heart.js` / `domain-like.js` 去掉 `requireOnboarded`;`browse` 无资料时返回 `no_profile`(删除 `browsePublicProfiles` 公开 deck)。
+- 前端 `utils/heart-lobby-session.js` 去掉登录概念;心动各页(`home-views/heart`、`heart-mine`、`candidate`、`heart-discover`、`heart-edit`、`heart-wizard`)去掉 `ensureLogin` 与 `<login-sheet>`。
+- 测试:`tests/unit/heartLobbyAuth.test.js` 已改为断言无资料返回 `no_profile`;`tests/e2e/run.js` 的心动门禁用例与「无资料公开 deck」视觉基线需同步为「无资料 → 介绍页」。
+
+**暂未迁移:** 活动报名(`pages/register`)、我的活动、个人中心仍在用 `onboarded` / `<login-sheet>`。`users.onboarded` 字段与 `components/login-sheet` 暂保留供这些区域使用,后续按本 ADR 逐步收敛。
+
+**代价 / 注意:** 任何真正需要「用户主动提供微信资料」的展示场景(昵称、头像),要在该场景显式获取,不能再依赖一次性登录步骤写入的缓存值。

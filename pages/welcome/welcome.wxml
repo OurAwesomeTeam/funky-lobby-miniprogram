@@ -14,14 +14,14 @@
   </view>
 
   <view class="fl-welcome__cta">
-    <view class="fl-cta fl-welcome__primary" bindtap="goSignin">
-      Events@Lobby · 精彩活动
+    <view class="fl-cta fl-welcome__primary" data-testid="welcome-events-button" bindtap="goSignin">
+      Events@Lobby·精彩活动
       <fl-icon name="arrow-right" size="13" color="#000000" stroke-width="1.8"></fl-icon>
     </view>
-    <view class="fl-welcome__secondary" bindtap="bookTable">
-      Book a Table · 订座/菜单 <text class="fl-welcome__secondary-arrow">↗</text>
+    <view class="fl-cta fl-cta--outline fl-welcome__primary" bindtap="bookTable">
+      Book a Table · 订座/菜单 <fl-icon name="arrow-up-right" size="13" color="#F2C12E"></fl-icon>
     </view>
-    <view wx:if="{{canAdmin}}" class="fl-welcome__alt" bindtap="goStaff">Staff Entrance · 工作台入口</view>
+    <view wx:if="{{canAdmin}}" class="fl-welcome__alt" data-testid="welcome-staff-button" bindtap="goStaff">Staff Entrance · 工作台入口</view>
   </view>
 
   <!-- Booking QR sheet: long-press the code to open the venue's Meituan page -->

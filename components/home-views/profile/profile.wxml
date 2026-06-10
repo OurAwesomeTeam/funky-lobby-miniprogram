@@ -11,6 +11,7 @@
         </view>
         <view wx:if="{{loggedIn}}">
           <view class="fl-profile-name">{{user.nickName}}</view>
+          <view class="fl-mutecaps">会员 No. 0247</view>
           <view class="fl-profile-status">已登录 · 可直接报名</view>
         </view>
         <view wx:else>
@@ -21,30 +22,19 @@
       </view>
     </view>
 
-    <view class="fl-profile-metric-groups {{hasHeartProfile ? '' : 'fl-profile-metric-groups--events-only'}}">
-      <view class="fl-profile-metric-group fl-profile-metric-group--events">
-        <view class="fl-profile-metric-group__title">EVENTS · 活动</view>
-        <view class="fl-profile-metric-group__body fl-profile-metric-group__body--events">
-          <view class="fl-metric" data-testid="profile-my-events" bindtap="goMyEvents">
-            <text class="fl-metric__num">{{statsLoading && !user.upcoming ? '…' : user.upcoming}}</text>
-            <text class="fl-metric__label">Incoming</text>
-            <text class="fl-metric__sub">即将到来</text>
+    <view class="fl-pf-stats fl-pf-stats--solo">
+      <view class="fl-pf-statgroup">
+        <text class="fl-pf-statgroup__cap">Events · 活动</text>
+        <view class="fl-pf-statgroup__cells">
+          <view class="fl-pf-stat" data-testid="profile-my-events" bindtap="goMyEvents">
+            <text class="fl-pf-stat__num">{{statsLoading && !user.upcoming ? '…' : user.upcoming}}</text>
+            <text class="fl-pf-stat__en">Incoming</text>
+            <text class="fl-pf-stat__zh">即将到来</text>
           </view>
-          <view class="fl-metric" data-testid="profile-past-events" bindtap="goPastEvents">
-            <text class="fl-metric__num">{{statsLoading && !user.past ? '…' : user.past}}</text>
-            <text class="fl-metric__label">Past</text>
-            <text class="fl-metric__sub">过往活动</text>
-          </view>
-        </view>
-      </view>
-
-      <view wx:if="{{hasHeartProfile}}" class="fl-profile-metric-group fl-profile-metric-group--heart" data-testid="profile-heart-metric-group">
-        <view class="fl-profile-metric-group__title">心动的 Lobby</view>
-        <view class="fl-profile-metric-group__body">
-          <view class="fl-metric fl-metric--heart" data-testid="profile-heart-metric" bindtap="goHeart">
-            <text class="fl-metric__num">{{matchCount}}</text>
-            <text class="fl-metric__label">Mutual ♥</text>
-            <text class="fl-metric__sub">互相心动</text>
+          <view class="fl-pf-stat" data-testid="profile-past-events" bindtap="goPastEvents">
+            <text class="fl-pf-stat__num">{{statsLoading && !user.past ? '…' : user.past}}</text>
+            <text class="fl-pf-stat__en">Past</text>
+            <text class="fl-pf-stat__zh">过往活动</text>
           </view>
         </view>
       </view>
@@ -59,23 +49,23 @@
     </view>
 
     <view style="padding-bottom:12px;">
-      <view wx:if="{{hasHeartProfile}}" class="fl-list-row fl-list-row--accent" data-testid="profile-heart-list-row" bindtap="goHeart">
-        <view class="fl-list-row__left">
-          <fl-icon name="heart-filled" size="18" color="#F2C12E"></fl-icon>
-          <view>
-            <view>心动的 Lobby</view>
-            <view class="fl-list-row__cap">{{heartProfileSummary || 'Heart Lobby · 完整资料 + 心动结果'}}</view>
-          </view>
-        </view>
-        <view class="fl-list-row__badge">{{matchCount}} 互相</view>
-      </view>
-
       <view class="fl-list-row" bindtap="goMyEvents">
         <view class="fl-list-row__left">
           <fl-icon name="calendar" size="18" color="#F2C12E"></fl-icon>
           <view>
             <view>即将到来</view>
-            <view class="fl-list-row__cap">Incoming</view>
+            <view class="fl-list-row__cap">Incoming · 已收藏 + 已报名</view>
+          </view>
+        </view>
+        <fl-icon name="chev" size="14" color="rgba(242,193,46,0.42)"></fl-icon>
+      </view>
+
+      <view class="fl-list-row" bindtap="goPastEvents">
+        <view class="fl-list-row__left">
+          <fl-icon name="clock" size="18" color="#F2C12E"></fl-icon>
+          <view>
+            <view>过往活动</view>
+            <view class="fl-list-row__cap">Past · 已结束的收藏 + 报名</view>
           </view>
         </view>
         <fl-icon name="chev" size="14" color="rgba(242,193,46,0.42)"></fl-icon>

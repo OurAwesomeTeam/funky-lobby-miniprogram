@@ -316,3 +316,1163 @@
 .fl-vis-card__toggle::after { border: none; }
 .fl-vis-card__toggle--show { background: var(--fl-yellow); color: var(--fl-black); border-color: var(--fl-yellow); }
 .fl-vis-card__note { margin: 0; font-size: 10px; letter-spacing: 0.06em; color: var(--fl-screen-soft); text-align: center; line-height: 1.5; }
+
+/* ===== Heart Lobby redesign (ported from design styles.css) ===== */
+
+/* ── 1. Swipe deck stage & cards ── */
+/* fl-heart-screen: position context for the detail overlay */
+.fl-heart-screen { position: relative; }
+
+/* fl-heart-stage: full-bleed photo stage (replaces the boxed deck) */
+.fl-heart-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.fl-heart-stage .fl-heart-deck {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  min-height: 0;
+}
+.fl-heart-stage .fl-heart-card {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+}
+.fl-heart-stage .fl-heart-card--front { box-shadow: none; }
+.fl-heart-stage .fl-heart-card--back {
+  transform: none;
+  opacity: 1;
+  filter: none;
+}
+.fl-heart-stage .fl-heart-card__overlay {
+  padding: 20px var(--fl-pad-x) 118px;
+}
+
+/* fl-heart-dv: animated reveal container (photo → info) */
+.fl-heart-dv {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.fl-heart-dv__photo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transition: transform 0.42s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.fl-heart-dv[data-expanded="true"] .fl-heart-dv__photo {
+  transform: translateY(-100%);
+}
+.fl-heart-dv__back,
+.fl-heart-dv__front {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.fl-heart-dv__back { z-index: 1; }
+.fl-heart-dv__front {
+  z-index: 2;
+  will-change: transform;
+}
+
+/* card photo & tint — design values (UPDATED: inset, background-size, variable gradient) */
+.fl-heart-card__photo {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  background-color: #1a1410;
+}
+.fl-heart-card__photo-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    rgba(0,0,0,0) var(--fl-fullbleed-grad-start, 55%),
+    rgba(0,0,0, calc(var(--fl-fullbleed-grad-strength, 0.55) * 0.45))
+      calc(var(--fl-fullbleed-grad-start, 55%) + (100% - var(--fl-fullbleed-grad-start, 55%)) * 0.4),
+    rgba(0,0,0, calc(var(--fl-fullbleed-grad-strength, 0.55) * 0.88))
+      calc(var(--fl-fullbleed-grad-start, 55%) + (100% - var(--fl-fullbleed-grad-start, 55%)) * 0.78),
+    rgba(0,0,0, var(--fl-fullbleed-grad-strength, 0.55)) 100%);
+}
+.fl-heart-card__photo-tint[data-tint="yellow"],
+.fl-heart-card__photo-tint[data-tint="wine"],
+.fl-heart-card__photo-tint[data-tint="wine-deep"] {
+  background: linear-gradient(180deg,
+    rgba(0,0,0,0) var(--fl-fullbleed-grad-start, 55%),
+    rgba(0,0,0, calc(var(--fl-fullbleed-grad-strength, 0.55) * 0.5))
+      calc(var(--fl-fullbleed-grad-start, 55%) + (100% - var(--fl-fullbleed-grad-start, 55%)) * 0.4),
+    rgba(0,0,0, calc(var(--fl-fullbleed-grad-strength, 0.55) * 0.92))
+      calc(var(--fl-fullbleed-grad-start, 55%) + (100% - var(--fl-fullbleed-grad-start, 55%)) * 0.78),
+    rgba(0,0,0, var(--fl-fullbleed-grad-strength, 0.55)) 100%);
+}
+
+/* photo progress bars on swipe card */
+.fl-heart-card__bars {
+  position: absolute;
+  top: 14px; left: 16px; right: 16px;
+  display: flex;
+  gap: 5px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+/* card text overlay — design values (UPDATED: font-family on name) */
+.fl-heart-card__overlay {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  z-index: 2;
+  padding: 18px 18px 16px;
+  display: flex; flex-direction: column; gap: 8px;
+  color: var(--fl-yellow);
+}
+.fl-heart-card__name {
+  font-family: var(--fl-font-body);
+  font-weight: 700;
+  font-size: 26px;
+  letter-spacing: -0.005em;
+  color: var(--fl-yellow);
+  margin: 0;
+  display: flex; align-items: center;
+}
+.fl-heart-card__name .fl-gender-mark {
+  color: rgba(242,193,46,0.8);
+  border-color: rgba(242,193,46,0.5);
+  text-shadow: none;
+}
+.fl-heart-card__meta {
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  color: rgba(242,193,46,0.85);
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+}
+.fl-heart-card__meta-dot { color: rgba(242,193,46,0.55); margin: 0 2px; }
+.fl-heart-card__seek { color: rgba(242,193,46,0.85); }
+
+/* Floating top zone */
+.fl-heart-topfloat {
+  position: absolute;
+  top: 12px;
+  left: var(--fl-pad-x);
+  right: var(--fl-pad-x);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+.fl-hero__eyebrow--float {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(0,0,0,0.5);
+  color: var(--fl-yellow);
+}
+.fl-heart-topfloat .fl-heart-meter { margin: 0; width: 100%; }
+
+/* Floating hint text above action buttons */
+.fl-heart-float-hint {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: 98px;
+  z-index: 5;
+  text-align: center;
+  font-family: var(--fl-font-body);
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(242,193,46,0.82);
+  text-shadow: 0 1px 6px rgba(0,0,0,0.7);
+  pointer-events: none;
+}
+
+/* ── 2. Decision stamps ── */
+/* fl-heart-stamp base already present in screens.wxss — SKIPPED */
+/* fl-heart-stamp__svg, __text, __sub already present — SKIPPED */
+
+/* LIKE / SKIP diagonal stamps */
+.fl-heart-stamp--like,
+.fl-heart-stamp--skip {
+  width: auto;
+  height: auto;
+  top: 36px;
+  padding: 6px 18px;
+  border-radius: 12px;
+  border: 4px solid currentColor;
+  background: rgba(0,0,0,0.14);
+  font-family: var(--fl-font-body);
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4));
+}
+.fl-heart-stamp--like {
+  left: 22px;
+  right: auto;
+  color: #38d39f;
+  transform: rotate(-18deg);
+}
+.fl-heart-stamp--skip {
+  left: auto;
+  right: 22px;
+  color: #ff5a6a;
+  transform: rotate(18deg);
+}
+
+/* Mutual-match stamp colour variants */
+.fl-heart-stamp--yellow {
+  color: var(--fl-yellow);
+  filter: drop-shadow(0 0 1px rgba(0,0,0,0.45)) drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+}
+.fl-heart-stamp--wine {
+  color: var(--fl-wine);
+  filter: drop-shadow(0 0 6px rgba(241,237,226,0.7)) drop-shadow(0 1px 2px rgba(0,0,0,0.25));
+}
+
+/* ── 3. Fullscreen detail overlay ── */
+.fl-heart-detail {
+  /* Fixed to the viewport so the takeover covers the host bottom tab bar
+     (z-index 300) and the heart sub-nav, per the design's full-screen detail.
+     The home view ancestors create no transform/filter containing block, so a
+     fixed child escapes to the viewport (same approach the old mine-sheet used). */
+  position: fixed;
+  left: 0; right: 0;
+  top: 0; bottom: 0;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  background: var(--fl-screen-bg);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+.fl-heart-detail--open { opacity: 1; pointer-events: auto; }
+.fl-heart-detail__scroll {
+  position: relative;
+  top: 42px;
+  transition: top 0.42s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.fl-heart-detail--open .fl-heart-detail__scroll { top: 0; }
+.fl-heart-detail__header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px var(--fl-pad-x);
+  padding-top: 54px;
+  padding-right: calc(var(--fl-pad-x) + 104px);
+}
+.fl-heart-detail__name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--fl-font-body);
+  font-weight: 800;
+  font-size: 21px;
+  letter-spacing: -0.01em;
+  color: var(--fl-screen-fg);
+}
+.fl-heart-detail__age {
+  font-weight: 500;
+  font-size: 15px;
+  color: var(--fl-screen-soft);
+}
+.fl-heart-detail__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 14px var(--fl-pad-x) 2px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  color: var(--fl-screen-soft);
+}
+.fl-heart-detail__sub .fl-heart-card__seek { color: var(--fl-screen-fg); }
+.fl-heart-detail .fl-heart-dvphoto { border-radius: 0; }
+.fl-heart-detail__actions {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 18px var(--fl-pad-x) 26px;
+  background: linear-gradient(transparent, var(--fl-screen-bg) 38%);
+}
+
+/* ── 4. Detail photo carousel ── */
+.fl-heart-dvphoto {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 22px 22px 0 0;
+  overflow: hidden;
+  background: var(--fl-screen-elev);
+}
+.fl-heart-dvphoto__img {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+.fl-heart-dvphoto__bars {
+  position: absolute;
+  top: 22px; left: 12px; right: 12px;
+  display: flex;
+  gap: 5px;
+  z-index: 3;
+}
+.fl-heart-dvphoto__bar {
+  flex: 1;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.32);
+}
+.fl-heart-dvphoto__bar--on { background: var(--fl-yellow); }
+.fl-heart-dvphoto__zone {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 50%;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  z-index: 2;
+}
+.fl-heart-dvphoto__zone--l { left: 0; justify-content: flex-start; }
+.fl-heart-dvphoto__zone--r { right: 0; justify-content: flex-end; }
+.fl-heart-dvphoto__chev {
+  width: 32px; height: 32px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(0,0,0,0.32);
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+.fl-heart-dvphoto__zone:active .fl-heart-dvphoto__chev { opacity: 1; background: rgba(0,0,0,0.5); }
+.fl-heart-dvphoto__stamp {
+  position: absolute;
+  top: 36px;
+  right: 14px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--fl-yellow);
+  color: var(--fl-black);
+  font-family: var(--fl-font-zh-body);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  box-shadow: 0 4px 14px -4px rgba(0,0,0,0.5);
+}
+.fl-heart-dvphoto__stamp--liked {
+  background: rgba(0,0,0,0.62);
+  color: var(--fl-yellow);
+}
+
+/* ── 5. Floating actions ── */
+.fl-heart-float-actions {
+  position: absolute;
+  left: 0; right: 0;
+  bottom: 24px;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 44px;
+  pointer-events: none;
+  --fl-fx-accent: 242,193,46;
+}
+.fl-heart-float-actions .fl-heart-act {
+  pointer-events: auto;
+  width: 64px; height: 64px;
+  position: relative;
+  box-shadow: 0 12px 28px -10px rgba(0,0,0,0.65);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+/* fl-heart-act base (design values) — COLLIDES with heart.wxss */
+.fl-heart-act {
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  border: 1.5px solid rgba(242,193,46,0.55);
+  background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(6px);
+  transition: transform 0.16s ease, background 0.16s;
+}
+.fl-heart-act:active { transform: scale(0.94); }
+/* fl-heart-act--pass: wine fill is the FINAL default (passFill=wine) */
+.fl-heart-act--pass {
+  background: var(--fl-wine);
+  border-color: var(--fl-wine);
+  color: var(--fl-yellow);
+  backdrop-filter: none;
+}
+/* wine fill on swipe deck */
+.fl-heart-stage .fl-heart-act--pass {
+  background: #000;
+  border-color: #000;
+  color: var(--fl-yellow);
+  backdrop-filter: none;
+}
+/* wine fill on detail overlay */
+.fl-heart-detail .fl-heart-act--pass {
+  background: var(--fl-wine);
+  border-color: var(--fl-wine);
+  color: var(--fl-yellow);
+  backdrop-filter: none;
+}
+.fl-heart-act--like {
+  background: var(--fl-yellow);
+  color: var(--fl-black);
+  border-color: var(--fl-yellow);
+}
+.fl-heart-act--expand {
+  width: 48px; height: 48px;
+  background: rgba(0,0,0,0.5);
+  border-color: rgba(255,255,255,0.55);
+  color: #ffffff;
+}
+.fl-heart-act--undo { color: var(--fl-yellow); }
+
+/* [data-passfill] variants */
+[data-passfill="wine"] .fl-heart-act--pass {
+  background: var(--fl-wine);
+  border-color: var(--fl-wine);
+  color: var(--fl-yellow);
+  backdrop-filter: none;
+}
+[data-passfill="cream"] .fl-heart-act--pass {
+  background: var(--fl-cream);
+  border-color: var(--fl-cream);
+  color: var(--fl-wine);
+  backdrop-filter: none;
+}
+[data-passfill="white"] .fl-heart-act--pass {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #1a1106;
+  backdrop-filter: none;
+}
+[data-passfill="charcoal"] .fl-heart-act--pass {
+  background: #2a2420;
+  border-color: rgba(242,193,46,0.6);
+  color: var(--fl-yellow);
+  backdrop-filter: none;
+}
+
+/* float-actions variant layouts */
+.fl-heart-float-actions--matched {
+  justify-content: center;
+  gap: 14px;
+  padding: 0 var(--fl-pad-x);
+}
+.fl-heart-float-actions--matched-detail {
+  padding: 0 20px;
+}
+.fl-heart-float-actions--pair {
+  justify-content: center;
+  gap: 28px;
+  padding: 0 24px;
+}
+.fl-heart-float-actions--pair .fl-heart-pill {
+  flex: 0 0 auto;
+  width: 134px;
+  justify-content: center;
+}
+.fl-heart-float-actions--pair .fl-heart-pill--undo {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+  backdrop-filter: none;
+}
+
+/* fl-heart-pill — large action pills for matched state */
+.fl-heart-pill {
+  pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 56px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-family: var(--fl-font-zh-body);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  border: 1.5px solid transparent;
+  transition: transform 0.16s ease;
+  box-shadow: 0 16px 30px -12px rgba(0,0,0,0.75), 0 4px 12px -4px rgba(0,0,0,0.5);
+}
+.fl-heart-pill:active { transform: scale(0.96); }
+.fl-heart-pill--mutual {
+  background: var(--fl-yellow);
+  color: var(--fl-black);
+  border-color: var(--fl-yellow);
+}
+.fl-heart-pill--undo {
+  background: rgba(0,0,0,0.5);
+  color: var(--fl-yellow);
+  border-color: rgba(242,193,46,0.55);
+  backdrop-filter: blur(8px);
+}
+
+/* fl-heart-cand-floatstatus — matched-status floating indicator */
+.fl-heart-cand-floatstatus {
+  pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 64px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: rgba(0,0,0,0.62);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid var(--fl-yellow);
+  color: var(--fl-yellow);
+  font-family: var(--fl-font-zh-body);
+  font-weight: 600;
+  font-size: 15px;
+  box-shadow: 0 12px 28px -10px rgba(0,0,0,0.65);
+}
+
+/* ── 6. Goal / bio / fact sections ── */
+.fl-heart-goal-text {
+  margin: 0;
+  padding: 0 var(--fl-pad-x) 0;
+  font-family: var(--fl-font-zh-body);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--fl-screen-fg);
+  letter-spacing: 0.01em;
+}
+.fl-heart-cand-bio {
+  margin: 0;
+  padding: 0 var(--fl-pad-x) 0;
+  font-family: var(--fl-font-zh-body);
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--fl-screen-fg);
+}
+.fl-fact-list {
+  margin: 4px var(--fl-pad-x) 0;
+}
+.fl-fact-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 2px;
+  border-bottom: 1px solid var(--fl-screen-rule);
+}
+.fl-fact-row:last-child { border-bottom: none; }
+.fl-fact-row__icon {
+  flex: 0 0 auto;
+  color: var(--fl-screen-mute);
+}
+.fl-fact-row__value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--fl-font-zh-body);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--fl-screen-fg);
+}
+.fl-fact-row__label {
+  flex: 0 0 auto;
+  font-family: var(--fl-font-body);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+}
+
+/* ── 7. Danger zone + block dialog ── */
+.fl-profile-danger {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 18px var(--fl-pad-x) 8px;
+  border-top: 1px solid var(--fl-screen-faint);
+}
+.fl-profile-danger__btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  border-radius: 999px;
+  border: 1px solid var(--fl-screen-rule);
+  background: transparent;
+  color: var(--fl-screen-soft);
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+.fl-profile-danger__btn--block {
+  background: #000;
+  border-color: rgba(229,86,75,0.45);
+  color: #E5564B;
+}
+.fl-blockdlg-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0,0,0,0.62);
+}
+.fl-blockdlg {
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+  background: var(--fl-screen-elev);
+  border: 1px solid var(--fl-screen-rule);
+  border-radius: 18px;
+  padding: 34px 18px 14px;
+  text-align: center;
+  box-shadow: 0 24px 60px -20px rgba(0,0,0,0.85);
+}
+.fl-blockdlg__close {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--fl-screen-soft);
+  border-radius: 999px;
+}
+.fl-blockdlg__title {
+  font-family: var(--fl-font-zh);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  color: var(--fl-screen-fg);
+  margin: 0 0 5px;
+}
+.fl-blockdlg__body {
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fl-screen-soft);
+  margin: 22px 0 26px;
+}
+.fl-blockdlg__actions { display: flex; flex-direction: column; gap: 2px; }
+.fl-blockdlg__btn {
+  width: 100%;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-family: var(--fl-font-zh-body);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.fl-blockdlg__btn--danger {
+  background: var(--fl-yellow);
+  border-color: var(--fl-yellow);
+  color: var(--fl-black);
+}
+.fl-blockdlg__btn--text {
+  background: transparent;
+  border-color: transparent;
+  color: #E5564B;
+  height: 38px;
+  font-weight: 500;
+}
+
+/* ── 8. Match takeover ── */
+.fl-match-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--fl-black);
+  animation: fl-match-scrim-in 160ms steps(3) both;
+}
+@keyframes fl-match-scrim-in { from { opacity: 0; } to { opacity: 1; } }
+.fl-match-full {
+  flex: 1;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 28px 30px 30px;
+  text-align: center;
+  animation: fl-match-pop-in 280ms steps(5) both;
+}
+@keyframes fl-match-pop-in {
+  0%   { transform: scale(0.7) rotate(-2deg); opacity: 0; }
+  70%  { transform: scale(1.04) rotate(1deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.fl-match-hearts {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fl-match-heart {
+  position: absolute;
+  display: block;
+  /* Shared wine-heart background — avoids mounting one <fl-icon> component per
+     decorative heart (the takeover scatters ~31 of them). */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 86 C 14 58, 4 36, 20 21 C 33 9, 46 15, 50 27 C 54 15, 67 9, 80 21 C 96 36, 86 58, 50 86 Z' fill='%232E0E16'/%3E%3C/svg%3E");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+.fl-match-full__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.fl-match-full__title {
+  margin: 0;
+  font-family: var(--fl-font-display);
+  font-weight: 700;
+  font-size: 56px;
+  line-height: 0.95;
+  color: var(--fl-yellow);
+  letter-spacing: 0.005em;
+}
+.fl-match-full__sub {
+  margin: 0;
+  font-family: var(--fl-font-zh-body);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  color: var(--fl-cream);
+  opacity: 0.9;
+}
+.fl-match-full__photos {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fl-match-focus {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 22px);
+  width: 56px;
+  transform: translateX(-50%) rotate(-12deg);
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.45));
+}
+.fl-match-ava {
+  width: 108px;
+  height: 108px;
+  border-radius: 999px;
+  border: 3px solid var(--fl-yellow);
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 10px 26px rgba(0,0,0,0.5);
+}
+.fl-match-ava:first-child { transform: rotate(-4deg); margin-right: -14px; }
+.fl-match-ava:last-child  { transform: rotate(4deg);  margin-left: -14px; }
+.fl-match-full__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 300px;
+}
+.fl-match-full__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 52px;
+  border-radius: 999px;
+  font-family: var(--fl-font-zh);
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+.fl-match-full__btn:active { transform: scale(0.97); }
+.fl-match-full__btn--primary {
+  border: 1px solid var(--fl-yellow);
+  background: var(--fl-yellow);
+  color: var(--fl-black);
+}
+.fl-match-full__btn--ghost {
+  border: 1px solid var(--fl-wine);
+  background: var(--fl-wine);
+  color: var(--fl-cream);
+}
+.fl-match-full__foot {
+  margin: 0;
+  font-family: var(--fl-font-body);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(241,237,226,0.5);
+}
+
+/* ── 9. Heart sub-nav ── */
+.fl-heart-subnav {
+  flex: 0 0 auto;
+  padding: 8px var(--fl-pad-x);
+  background: var(--fl-screen-bg);
+  border-top: 1px solid var(--fl-screen-faint);
+}
+.fl-heart-subnav__inner {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--fl-screen-rule);
+  border-radius: 999px;
+  background: var(--fl-screen-elev);
+}
+.fl-heart-subnav__tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--fl-screen-mute);
+  font-family: var(--fl-font-zh-body);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+.fl-heart-subnav__tab::after { border: none; }
+/* Icon follows the label colour like the prototype's currentColor SVGs.
+   The label uses --fl-screen-mute (rgba(242,193,46,0.42)); the icon is baked
+   bright #F2C12E and dimmed to 0.42 opacity to match it exactly (same trick as
+   .fl-tabbar__item). Active flips the baked colour to #000000 at full opacity. */
+.fl-heart-subnav__tab .fl-icon { opacity: 0.42; }
+.fl-heart-subnav__tab--active {
+  background: var(--fl-yellow);
+  color: var(--fl-black);
+  font-weight: 600;
+}
+.fl-heart-subnav__tab--active .fl-icon { opacity: 1; }
+
+/* ── 10. Heart Discover grid ── */
+.fl-hd-head { padding: 18px var(--fl-pad-x) 4px; }
+.fl-hd-head__sub {
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fl-screen-soft);
+  margin: 6px 0 0;
+}
+.fl-hd-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 14px var(--fl-pad-x) 6px;
+}
+.fl-hd-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 0;
+  border: 1px solid var(--fl-screen-rule);
+  border-radius: 16px 16px 16px 4px;
+  overflow: hidden;
+  background: var(--fl-screen-bg);
+  transition: transform 0.16s ease, border-color 0.16s;
+}
+.fl-hd-card__photo {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background-size: cover;
+  background-position: center;
+}
+.fl-hd-card__body { padding: 11px 12px 13px; }
+.fl-hd-card__name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--fl-font-body);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--fl-screen-fg);
+  margin: 0;
+}
+.fl-hd-card__meta {
+  font-family: var(--fl-font-body);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--fl-screen-soft);
+  margin: 4px 0 0;
+}
+.fl-hd-card__occ {
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  color: var(--fl-screen-fg);
+  margin: 5px 0 0;
+}
+.fl-hd-card__tag {
+  font-family: var(--fl-font-zh-body);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--fl-screen-mute);
+  margin: 6px 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ── 11. Results — category filter + match cards + lock grid ── */
+/* fl-match-card base, __photo, __body, __head, __name, __when, __meta, __bio,
+   __foot, __mutual, __cta already exist in screens.wxss — SKIPPED */
+/* fl-heart-disclaimer already present — SKIPPED */
+
+.fl-heart-cat {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 12px var(--fl-pad-x);
+  border-bottom: 1px solid var(--fl-screen-faint);
+}
+.fl-heart-cat__btn {
+  /* Ported from a <button> (browser-centered) to a <view> (block, left-aligned),
+     so centering + box-sizing must be set explicitly, and min-width:0 keeps the
+     three 1fr grid cells equal instead of letting content widen a track. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 38px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fl-screen-elev);
+  color: var(--fl-screen-mute);
+  font-family: var(--fl-font-zh-body);
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.fl-heart-cat__btn::after { border: none; }
+.fl-heart-cat__btn--active {
+  background: var(--fl-yellow);
+  color: var(--fl-black);
+  font-weight: 600;
+}
+.fl-match-card__pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--fl-font-body);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+}
+.fl-match-card__cta--ghost {
+  background: transparent;
+  border: 1px solid var(--fl-screen-rule);
+  color: var(--fl-screen-soft);
+}
+.fl-heart-lock-note {
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--fl-screen-soft);
+  margin: 0;
+  padding: 0 var(--fl-pad-x) 4px;
+}
+.fl-heart-lockgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 12px var(--fl-pad-x) 6px;
+}
+.fl-heart-lockcard {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--fl-screen-rule);
+}
+.fl-heart-lockcard__photo {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: blur(14px) saturate(0.85) brightness(0.7);
+  transform: scale(1.2);
+}
+.fl-heart-lockcard__veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--fl-screen-fg);
+  background: rgba(0,0,0,0.28);
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+}
+
+/* ── 12. My Heart profile ── */
+/* fl-heart-me-photos, fl-heart-me-photo, fl-heart-me-photo--primary, __primary-tag,
+   fl-heart-me-head, fl-heart-me-name, fl-heart-me-age, fl-heart-status-tag,
+   fl-heart-me-actions, fl-heart-me-delete already present in screens.wxss.
+   Design adds font-family + letter-spacing to fl-heart-me-name — UPDATE below. */
+.fl-heart-me-name {
+  font-family: var(--fl-font-body);
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: -0.005em;
+  color: var(--fl-screen-fg);
+  margin: 0 0 4px;
+  display: flex; align-items: center;
+}
+.fl-heart-status-tag {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-family: var(--fl-font-body);
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--fl-yellow);
+  color: var(--fl-yellow);
+  flex-shrink: 0;
+}
+.fl-heart-status-tag .dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--fl-yellow);
+}
+/* design adds aspect-ratio to fl-heart-me-photo — UPDATE */
+.fl-heart-me-photo {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--fl-screen-elev);
+}
+.fl-heart-me-photo--primary { aspect-ratio: 4 / 5; }
+/* design dashed border uses a slightly different danger tint — UPDATE */
+.fl-heart-me-delete {
+  background: transparent;
+  border: 1px dashed rgba(217,45,32,0.45);
+  color: var(--fl-danger);
+  padding: 10px;
+  border-radius: 12px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.fl-heart-me-delete::after { border: none; }
+
+/* ── 13. Heart Intro screen ── */
+/* No fl-intro classes found in design source or screens; family skipped. */
+
+/* ── 14. Profile stats (个人中心) ── */
+.fl-pf-stats {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 12px;
+  padding: 4px var(--fl-pad-x) 16px;
+}
+.fl-pf-stats--solo { grid-template-columns: 1fr; }
+.fl-pf-statgroup__cap {
+  display: block;
+  font-family: var(--fl-font-body);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+  margin-bottom: 8px;
+  white-space: nowrap;
+}
+.fl-pf-statgroup__cells {
+  display: flex;
+  border: 1px solid var(--fl-screen-rule);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.fl-pf-stat {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 15px 13px;
+  background: var(--fl-screen-elev);
+  border: 0;
+  border-right: 1px solid var(--fl-screen-faint);
+  text-align: left;
+  align-items: flex-start;
+  transition: background 0.14s ease;
+}
+.fl-pf-statgroup__cells .fl-pf-stat:last-child { border-right: 0; }
+.fl-pf-stat::after { border: none; }
+.fl-pf-stat__num {
+  font-family: var(--fl-font-body);
+  font-weight: 800;
+  font-size: 32px;
+  line-height: 1;
+  color: var(--fl-yellow);
+}
+.fl-pf-stat__en {
+  font-family: var(--fl-font-body);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+  margin-top: 8px;
+}
+.fl-pf-stat__zh {
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  color: var(--fl-screen-soft);
+}

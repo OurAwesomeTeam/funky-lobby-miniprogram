@@ -6,6 +6,10 @@ const {
   summarizeVisualResults,
 } = require('./visual');
 const {
+  prepareDesignRun,
+  captureDesignSnapshot,
+} = require('./design-compare');
+const {
   launch,
   relaunch,
   waitForRoute,
@@ -22,6 +26,7 @@ const {
   dumpState,
   helper,
   sleep,
+  assertRowLayout,
 } = require('./harness');
 const {
   EVENT_ID,
@@ -31,6 +36,33 @@ const {
   HEART,
   CURRENT_PROFILE,
 } = require('./fixtures');
+const { buildFlowCases } = require('./flows');
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+// 把 e2e 的「微信开发者工具」窗口移到一块空的专用显示器(WechatDevMonitor),让模拟器全程不被遮挡 →
+// miniProgram.screenshot() 截图稳定(否则 DevTools 被最小化/遮蔽会截图超时 / Connection closed)。
+//   snapshot:launch 前记录现有窗口(用于识别 e2e 新开的那个,绝不动你别的项目的窗口)
+//   move-out:launch 后把"新出现的"窗口移到专屏  ·  move-back:结束后把它还原回原位置
+// 实现:跨平台的 Python 脚本 tools/e2e-devtools-window.py(pywinctl,macOS/Windows 通用),
+// 取代旧的 Hammerspoon 脚本。没装依赖 / 没有名为 WechatDevMonitor 的显示器时静默跳过,不影响测试;
+// 用 E2E_DEVTOOLS_MONITOR=0 显式禁用。macOS 上移动别的 App 窗口需给运行测试的终端开「辅助功能」权限。
+const DEVTOOLS_WINDOW_SCRIPT = path.resolve(__dirname, '../../tools/e2e-devtools-window.py');
+function devtoolsPython() {
+  if (process.env.E2E_DEVTOOLS_PYTHON) return process.env.E2E_DEVTOOLS_PYTHON;
+  // 优先用项目本地虚拟环境(见 tools/requirements-e2e.txt),否则退回系统 python3。
+  const venv = process.platform === 'win32'
+    ? path.resolve(__dirname, '../../tools/.venv/Scripts/python.exe')
+    : path.resolve(__dirname, '../../tools/.venv/bin/python');
+  return fs.existsSync(venv) ? venv : (process.platform === 'win32' ? 'python' : 'python3');
+}
+function devtoolsWindow(cmd) {
+  if (process.env.E2E_DEVTOOLS_MONITOR === '0') return;
+  try {
+    execFileSync(devtoolsPython(), [DEVTOOLS_WINDOW_SCRIPT, cmd], { stdio: 'ignore', timeout: 8000 });
+  } catch (e) {}
+}
 
 const CASES = [
   { suite: 'events', name: '活动 CRUD', fn: testEventCrud },
@@ -42,12 +74,17 @@ const CASES = [
   { suite: 'heart', name: '个人中心心动入口显隐', fn: testProfileHeartLobbyVisibility },
   { suite: 'heart', name: '心动候选可见性', fn: testHeartCandidateVisibility },
   { suite: 'heart', name: '心动空 deck 收到资料更新后显示新卡', fn: testHeartRealtimeProfileUpdateRefillsEmptyDeck },
-  { suite: 'heart', name: '心动未登录操作门禁', fn: testHeartLoginGateActions },
+  { suite: 'heart', name: '心动资料门禁(无资料→介绍页)', fn: testHeartProfileGate },
   { suite: 'heart', name: '喜欢、跳过、屏蔽与互相心动', fn: testHeartActions },
   { suite: 'heart', name: '管理员心动管理可见互相心动', fn: testAdminHeartMatches },
-  { suite: 'heart', name: '上滑打开我的心动', fn: testHeartSwipeToMine },
+  { suite: 'heart', name: '通过子导航打开我的心动', fn: testHeartOpenMineViaSubnav },
+  { suite: 'ui', name: '心动按钮行布局（等宽不重叠）', fn: testHeartLayoutInvariants },
   { suite: 'ui', name: 'UI 不被系统区域遮挡', fn: testSystemChromeSafeDisplay },
-  { suite: 'visual', name: '视觉快照', fn: testVisualSnapshots },
+  { suite: 'visual-regression', name: '视觉回归快照', fn: testVisualSnapshots },
+  { suite: 'design-baseline', name: '设计基线对比', fn: testDesignSnapshots },
+  // Navigation-flow suite: data-driven "在 X 屏，做 O 操作，应到达 Y 屏" cases,
+  // generated from the design baseline transition graph (see tests/e2e/flows.js).
+  ...buildFlowCases(),
 ];
 
 async function main() {
@@ -67,8 +104,14 @@ async function main() {
 
   const envId = assertEnv();
   const projectPath = copyProject();
+  devtoolsWindow('snapshot');        // launch 前记录现有 DevTools 窗口(用于识别 e2e 新开的那个)
   const miniProgram = await launch(projectPath);
   attachDebugLogs(miniProgram);
+  devtoolsWindow('move-out');        // 把 e2e 的 DevTools 窗口移到专用显示器(WechatDevMonitor)
+  // 中文字体经 jsDelivr(loadFontFace 网络加载)异步就绪,这里等首次加载完成,
+  // 否则视觉基线可能在字体加载前截图导致回退系统字体、基线抖动。仅首次等待,
+  // 后续 case 共用同一已加载字体。可用 E2E_FONT_WARMUP_MS 调整(默认 8000)。
+  await new Promise((resolve) => setTimeout(resolve, Number(process.env.E2E_FONT_WARMUP_MS) || 8000));
   try {
     console.log(`E2E cases: ${selected.map((c) => c.name).join(' / ')}`);
     for (const testCase of selected) {
@@ -79,6 +122,7 @@ async function main() {
     throw e;
   } finally {
     await miniProgram.close();
+    devtoolsWindow('move-back');       // e2e 结束:把 DevTools 窗口还原回原位置
   }
 }
 
@@ -93,7 +137,7 @@ function attachDebugLogs(miniProgram) {
 }
 
 function parseArgs(args) {
-  const options = { suites: [], cases: [], list: false, help: false, updateVisualBaseline: false };
+  const options = { suites: [], cases: [], list: false, help: false, updateVisualRegression: false };
   args.forEach((arg) => {
     if (arg === '--help' || arg === '-h') {
       options.help = true;
@@ -103,8 +147,8 @@ function parseArgs(args) {
       options.suites.push(...splitValues(arg.slice('--suite='.length)));
     } else if (arg.startsWith('--case=')) {
       options.cases.push(...splitValues(arg.slice('--case='.length)));
-    } else if (arg === '--update-visual-baseline') {
-      options.updateVisualBaseline = true;
+    } else if (arg === '--update-visual-regression') {
+      options.updateVisualRegression = true;
     } else if (arg.trim()) {
       throw new Error(`未知 E2E 参数：${arg}`);
     }
@@ -154,13 +198,13 @@ function printHelp() {
     '  npm run test:e2e',
     '  npm run test:e2e -- --suite=events',
     '  npm run test:e2e -- --suite=heart',
-    '  npm run test:e2e -- --suite=visual',
+    '  npm run test:e2e -- --suite=visual-regression',
     '  npm run test:e2e -- --case=管理员心动管理可见互相心动',
     '',
     'Options:',
     '  --suite=<name>[,<name>]  Run suites: ' + suiteNames().join(', '),
     '  --case=<name>[,<name>]   Run case names exactly as listed',
-    '  --update-visual-baseline Update visual baseline images instead of comparing',
+    '  --update-visual-regression Update visual-regression baseline images instead of comparing',
     '  --list                  Print suites and cases without launching DevTools',
   ].join('\n'));
 }
@@ -309,53 +353,10 @@ async function waitForSnapshot(miniProgram, envId, predicate, label, timeout) {
   throw new Error(`${label || '云端快照'} 等待超时：${JSON.stringify(last)}`);
 }
 
-async function signOutCurrentUser(miniProgram) {
-  const loggedOut = await callCloudRaw(miniProgram, 'login', { action: 'logout' });
-  assert.strictEqual(loggedOut && loggedOut.code, 0, '测试用户登出失败');
-  await miniProgram.evaluate(() => new Promise((resolve) => {
-    const app = getApp();
-    if (!app || !app.bootstrap) {
-      resolve(null);
-      return;
-    }
-    Promise.resolve(app.bootstrap()).then(resolve).catch(resolve);
-  }));
-}
-
-async function heartLoginSheetData(miniProgram) {
-  return miniProgram.evaluate(() => {
-    const pages = getCurrentPages();
-    const page = pages[pages.length - 1];
-    const heart = (page && page.selectComponent && page.selectComponent('#view-heart')) || page;
-    const login = heart && heart.selectComponent && heart.selectComponent('#login');
-    return login ? login.data : null;
-  });
-}
-
-async function waitForHeartLoginSheet(miniProgram, open, label, timeout) {
-  const deadline = Date.now() + (timeout || 8000);
-  let last = null;
-  while (Date.now() < deadline) {
-    last = await heartLoginSheetData(miniProgram);
-    if (last && last.open === open) return last;
-    await sleep(300);
-  }
-  throw new Error(`${label || '登录弹层'} 等待超时：${JSON.stringify(last)}`);
-}
-
-async function completeHeartLogin(miniProgram, nickName) {
-  const ok = await miniProgram.evaluate((name) => {
-    const pages = getCurrentPages();
-    const page = pages[pages.length - 1];
-    const heart = (page && page.selectComponent && page.selectComponent('#view-heart')) || page;
-    const login = heart && heart.selectComponent && heart.selectComponent('#login');
-    if (!login) return false;
-    login.setData({ nickName: name, avatarUrl: '' });
-    login.confirm();
-    return true;
-  }, nickName || 'E2E Login');
-  assert.strictEqual(ok, true, '找不到 Heart Lobby 登录弹层');
-}
+// NOTE: the heart login-sheet helpers (signOutCurrentUser / waitForHeartLoginSheet
+// / completeHeartLogin) were removed with the product-login concept. Per ADR
+// docs/adr/0001 the heart module is OpenID-only: identity is the OpenID and the
+// gate is profile existence, so there is no signed-out state or login sheet.
 
 async function testEventCrud(miniProgram, envId) {
   await resetData(miniProgram, envId);
@@ -478,33 +479,34 @@ async function testFavoriteAndRegistration(miniProgram, envId) {
   assert.strictEqual(event.going, 2, '取消报名后 going 没有回退');
 }
 
+// Redesign: profile dropped all Heart-Lobby UI (no 心动的 Lobby stat group / mutual
+// metric / heart account row) and the events stats now render as fl-pf-stat cells
+// (.fl-pf-stat__en / .fl-pf-stat__zh) instead of the old fl-metric markup. The
+// profile component no longer exposes heartProfileChecked / hasHeartProfile /
+// matchCount data. So this only covers the two events metrics + their navigation.
 async function testProfileMetricRenderingAndNavigation(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, pastEvents: true });
 
   let page = await relaunch(miniProgram, '/pages/profile/profile');
   let data = await waitForData(
     page,
-    (d) => d.loggedIn === true && d.statsLoading === false && d.heartProfileChecked === true && d.hasHeartProfile === true,
+    (d) => d.loggedIn === true && d.statsLoading === false,
     '个人中心统计区加载',
   );
   assert.strictEqual(data.user.upcoming, 0, '个人中心即将到来数量应为 0');
   assert.strictEqual(data.user.past, 3, '个人中心过往活动数量应为 3');
-  assert.strictEqual(typeof data.matchCount, 'number', '个人中心互相心动数量应为数字');
 
-  const incomingLabel = await textOf(page, '[data-testid="profile-my-events"] .fl-metric__label');
+  const incomingLabel = await textOf(page, '[data-testid="profile-my-events"] .fl-pf-stat__en');
   assert.strictEqual(incomingLabel.trim().toLowerCase(), 'incoming', '即将到来卡片缺少 Incoming 文案');
-  const incomingSub = await textOf(page, '[data-testid="profile-my-events"] .fl-metric__sub');
+  const incomingSub = await textOf(page, '[data-testid="profile-my-events"] .fl-pf-stat__zh');
   assert.strictEqual(incomingSub.trim(), '即将到来', '即将到来卡片缺少中文文案');
-  const pastLabel = await textOf(page, '[data-testid="profile-past-events"] .fl-metric__label');
+  const pastLabel = await textOf(page, '[data-testid="profile-past-events"] .fl-pf-stat__en');
   assert.strictEqual(pastLabel.trim().toLowerCase(), 'past', '过往活动卡片缺少 Past 文案');
-  const pastSub = await textOf(page, '[data-testid="profile-past-events"] .fl-metric__sub');
+  const pastSub = await textOf(page, '[data-testid="profile-past-events"] .fl-pf-stat__zh');
   assert.strictEqual(pastSub.trim(), '过往活动', '过往活动卡片缺少中文文案');
-  const heartTitle = await textOf(page, '[data-testid="profile-heart-metric-group"] .fl-profile-metric-group__title');
-  assert.strictEqual(heartTitle.trim().toLowerCase(), '心动的 lobby', '心动统计分组缺少标题');
-  const heartLabel = await textOf(page, '[data-testid="profile-heart-metric"] .fl-metric__label');
-  assert(heartLabel.toLowerCase().includes('mutual'), '互相心动卡片缺少 Mutual 文案');
-  const heartSub = await textOf(page, '[data-testid="profile-heart-metric"] .fl-metric__sub');
-  assert.strictEqual(heartSub.trim(), '互相心动', '互相心动卡片缺少中文文案');
+  // Heart-Lobby stat group/metric was removed from the profile view entirely.
+  assert.strictEqual(await page.$('[data-testid="profile-heart-metric-group"]'), null, '个人中心不应再显示心动统计分组');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-metric"]'), null, '个人中心不应再显示互相心动卡片');
 
   await tap(page, '[data-testid="profile-my-events"]');
   page = await waitForOverlay(miniProgram, 'pages/my-events/my-events', 'overlay-my-events', '点击即将到来后的活动弹层');
@@ -512,18 +514,11 @@ async function testProfileMetricRenderingAndNavigation(miniProgram, envId) {
   assert.strictEqual(data.view, 'upcoming', '点击即将到来没有进入 upcoming 视图');
 
   page = await relaunch(miniProgram, '/pages/profile/profile');
-  await waitForData(page, (d) => d.loggedIn === true && d.statsLoading === false && d.heartProfileChecked === true, '个人中心重新加载');
+  await waitForData(page, (d) => d.loggedIn === true && d.statsLoading === false, '个人中心重新加载');
   await tap(page, '[data-testid="profile-past-events"]');
   page = await waitForOverlay(miniProgram, 'pages/my-events/my-events', 'overlay-my-events', '点击过往活动后的活动弹层');
   data = await waitForData(page, (d) => d.view === 'past' && d.loading === false, '点击过往活动后进入页面');
   assert.strictEqual(data.view, 'past', '点击过往活动没有进入 past 视图');
-
-  page = await relaunch(miniProgram, '/pages/profile/profile');
-  await waitForData(page, (d) => d.loggedIn === true && d.hasHeartProfile === true && d.heartProfileChecked === true, '个人中心心动入口加载');
-  await tap(page, '[data-testid="profile-heart-metric"]');
-  page = await waitForOverlay(miniProgram, 'pages/my-heart/my-heart', 'overlay-my-heart', '点击互相心动后的心动弹层');
-  data = await waitForMine(page, (d) => d.loading === false && d.tab === 'results', '点击互相心动后进入结果页');
-  assert.strictEqual(data.tab, 'results', '点击互相心动没有进入 results tab');
 }
 
 async function testPastEventsPage(miniProgram, envId) {
@@ -646,31 +641,37 @@ async function testHeartProfileCrud(miniProgram, envId) {
   assert.strictEqual(data.hasProfile, false, '删除资料后仍显示个人资料');
 }
 
+// Redesign: the profile view no longer surfaces ANY Heart-Lobby entry (the 心动的
+// Lobby stat group, the互相心动 metric and the heart account list row were all
+// removed, along with goHeart). The Heart panel is reached only via the Heart
+// sub-nav now. This formerly-"心动入口显隐" test is repurposed to assert the heart
+// entry is absent regardless of whether the current user has a heart profile.
 async function testProfileHeartLobbyVisibility(miniProgram, envId) {
   await resetData(miniProgram, envId);
 
   let page = await relaunch(miniProgram, '/pages/profile/profile');
-  let data = await waitForData(
+  await waitForData(
     page,
-    (d) => d.loggedIn === true && d.heartProfileChecked === true && d.hasHeartProfile === false,
+    (d) => d.loggedIn === true && d.statsLoading === false,
     '个人中心无心动资料状态',
   );
-  assert.strictEqual(data.hasHeartProfile, false, '重置后当前用户不应有心动资料');
-  assert.strictEqual(await page.$('[data-testid="profile-heart-metric-group"]'), null, '无心动资料时不应显示顶部心动统计卡');
-  assert.strictEqual(await page.$('[data-testid="profile-heart-list-row"]'), null, '无心动资料时账户列表不应显示心动入口');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-metric-group"]'), null, '个人中心不应再显示顶部心动统计卡');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-metric"]'), null, '个人中心不应再显示互相心动卡片');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-list-row"]'), null, '个人中心账户列表不应再显示心动入口');
 
+  // Even with a heart profile (and an incoming like), the profile view must stay
+  // free of any Heart-Lobby surface.
   await resetData(miniProgram, envId, { currentProfile: true, incomingLike: true });
 
   page = await relaunch(miniProgram, '/pages/profile/profile');
-  data = await waitForData(
+  await waitForData(
     page,
-    (d) => d.loggedIn === true && d.heartProfileChecked === true && d.hasHeartProfile === true,
+    (d) => d.loggedIn === true && d.statsLoading === false,
     '个人中心有心动资料状态',
   );
-  assert.strictEqual(data.hasHeartProfile, true, '有心动资料时页面状态没有标记出来');
-  assert(await page.$('[data-testid="profile-heart-metric-group"]'), '有心动资料时应显示顶部心动统计卡');
-  assert(await page.$('[data-testid="profile-heart-metric"]'), '有心动资料时应显示互相心动卡片');
-  assert(await page.$('[data-testid="profile-heart-list-row"]'), '有心动资料时账户列表应显示心动入口');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-metric-group"]'), null, '有心动资料时个人中心仍不应显示心动统计卡');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-metric"]'), null, '有心动资料时个人中心仍不应显示互相心动卡片');
+  assert.strictEqual(await page.$('[data-testid="profile-heart-list-row"]'), null, '有心动资料时个人中心账户列表仍不应显示心动入口');
 }
 
 async function readHeartDeckIds(miniProgram) {
@@ -781,7 +782,7 @@ async function testHeartRealtimeProfileUpdateRefillsEmptyDeck(miniProgram, envId
   await helper(miniProgram, envId, 'updateHeartProfile', {
     profileId: HEART.seekingMismatchTargetId,
     patch: {
-      seekingGenders: ['female'],
+      seekingGenders: ['male'],
       displayName: 'E2E Realtime Target',
       tagline: '资料更新后进入当前划卡窗口。',
     },
@@ -790,7 +791,7 @@ async function testHeartRealtimeProfileUpdateRefillsEmptyDeck(miniProgram, envId
   const updated = (snap.heartProfiles || []).find((p) => p._id === HEART.seekingMismatchTargetId);
   assert(updated, '更新资料后云端快照里找不到目标资料');
   assert.strictEqual(updated.displayName, 'E2E Realtime Target', '测试 helper 没有更新目标资料昵称');
-  assert.deepStrictEqual(updated.seekingGenders, ['female'], '测试 helper 没有更新目标资料择偶标准');
+  assert.deepStrictEqual(updated.seekingGenders, ['male'], '测试 helper 没有更新目标资料择偶标准');
   await waitForHeartWatchChange(miniProgram, 2, 10000);
 
   const data = await waitForData(
@@ -803,75 +804,53 @@ async function testHeartRealtimeProfileUpdateRefillsEmptyDeck(miniProgram, envId
   assert.strictEqual(data.current.displayName, 'E2E Realtime Target', '新出现的卡片不是更新后的资料');
 }
 
-async function testHeartLoginGateActions(miniProgram, envId) {
-  await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
-  await signOutCurrentUser(miniProgram);
-
+// Per ADR docs/adr/0001 the heart tab is OpenID-only: the gate is purely "does
+// this OpenID have a heart profile?" — no login step, no anonymous public deck.
+async function testHeartProfileGate(miniProgram, envId) {
+  // No profile → the heart tab shows the create-profile intro directly. There is
+  // no public deck and no login sheet, so there is no like button to tap either.
+  await resetData(miniProgram, envId, { userRole: 'user' });
   let page = await relaunch(miniProgram, '/pages/heart/heart');
   let data = await waitForData(
     page,
-    (d) => d.loading === false && d.needsProfile === false && d.current,
-    '未登录有资料用户心动 deck 加载',
+    (d) => d.loading === false && d.needsProfile === true,
+    '无资料用户进入心动页直接显示创建资料门禁',
   );
-  assert.strictEqual(data.needsProfile, false, '未登录用户进入心动页不应直接显示创建资料提示');
+  assert.strictEqual(data.needsProfile, true, '无资料时心动页应显示创建资料门禁');
+  assert(!data.current, '无资料时不应展示任何候选卡(无公开 deck)');
+  assert(await page.$('[data-testid="heart-create-profile-button"]'), '门禁页应有创建资料按钮');
+  assert(!(await page.$('[data-testid="heart-like-button"]')), '无资料门禁页不应出现点赞按钮');
+
+  // With a profile → the deck loads and liking writes an attitude directly,
+  // with no login step in between.
+  await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
+  page = await relaunch(miniProgram, '/pages/heart/heart');
+  data = await waitForData(
+    page,
+    (d) => d.loading === false && d.needsProfile === false && d.current,
+    '有资料用户进入心动页加载划卡',
+  );
   const likeTargetId = data.current.id || data.current._id;
   await tap(page, '[data-testid="heart-like-button"]');
-  await waitForHeartLoginSheet(miniProgram, true, '点击喜欢后登录弹层打开');
-  await completeHeartLogin(miniProgram, 'E2E Gate Login');
-  await waitForHeartLoginSheet(miniProgram, false, '点击喜欢后登录弹层关闭');
-  let snap = await waitForSnapshot(
+  const snap = await waitForSnapshot(
     miniProgram,
     envId,
     (s) => hasLikeAttitude(s, likeTargetId),
-    '登录后已有资料继续执行喜欢动作',
+    '有资料用户点赞直接写入(无登录步骤)',
   );
-  assert(hasLikeAttitude(snap, likeTargetId), '登录后已有资料时没有继续执行喜欢动作');
-
-  await resetData(miniProgram, envId, { userRole: 'user' });
-  await signOutCurrentUser(miniProgram);
-  page = await relaunch(miniProgram, '/pages/heart/heart');
-  data = await waitForData(
-    page,
-    (d) => d.loading === false && d.needsProfile === false && d.current,
-    '未登录无资料用户心动 deck 加载',
-  );
-  const blockedLikeTargetId = data.current.id || data.current._id;
-  await tap(page, '[data-testid="heart-like-button"]');
-  await waitForHeartLoginSheet(miniProgram, true, '无资料用户点击喜欢后登录弹层打开');
-  await completeHeartLogin(miniProgram, 'E2E Needs Profile');
-  await waitForData(page, (d) => d.loading === false && d.needsProfile === true, '登录后无资料提示创建资料');
-  snap = await snapshot(miniProgram, envId);
-  assert(
-    !hasLikeAttitude(snap, blockedLikeTargetId, snap.openid),
-    '登录后无资料时不应写入喜欢记录',
-  );
-
-  await resetData(miniProgram, envId, { userRole: 'user' });
-  await signOutCurrentUser(miniProgram);
-  page = await relaunch(miniProgram, '/pages/heart/heart');
-  await waitForData(page, (d) => d.loading === false && d.needsProfile === false && d.current, '我的心动门禁前 deck 加载');
-  const handle = await page.$('[data-testid="heart-mine-handle"]');
-  assert(handle, '心动 Lobby 缺少“我的心动”上滑手柄');
-  await handle.touchstart({ touches: [{ clientY: 760 }] });
-  await handle.touchmove({ touches: [{ clientY: 120 }] });
-  await handle.touchend({});
-  await waitForHeartLoginSheet(miniProgram, true, '上滑我的心动后登录弹层打开');
-  await completeHeartLogin(miniProgram, 'E2E Sheet Gate');
-  data = await waitForData(
-    page,
-    (d) => d.loading === false && d.needsProfile === true && d.sheetOpen === false,
-    '无资料登录后我的心动不打开并提示创建资料',
-  );
-  assert.strictEqual(data.sheetOpen, false, '无资料用户不应打开我的心动面板');
+  assert(hasLikeAttitude(snap, likeTargetId), '有资料时点赞没有写入 like 态度');
 }
 
 async function testHeartActions(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, incomingLike: true });
 
   let page = await relaunch(miniProgram, '/pages/heart/heart');
-  await waitForData(page, (d) => d.loading === false && d.current, '详情页跳过前心动 deck 加载');
-  // Test-only positioning through the session debug seam. The user flow still
-  // enters detail from the Heart card; this just selects a deterministic target.
+  await waitForData(page, (d) => d.loading === false && d.current, '跳过前心动 deck 加载');
+  // Redesign: tapping the full-bleed card no longer opens the candidate page (a
+  // tap now pages through the card photos; only the center expand button opens the
+  // in-deck fullscreen detail). So "skip advances the deck" is exercised through
+  // the deck's own skip button (heart-skip-x-button). We still position the deck to
+  // a deterministic target via the session debug seam.
   const positioned = await miniProgram.evaluate((targetId) => {
     const pages = getCurrentPages();
     const host = pages[pages.length - 1];
@@ -900,9 +879,16 @@ async function testHeartActions(miniProgram, envId) {
   }, HEART.skipTargetId);
   assert(positioned && positioned.currentId === HEART.skipTargetId, '没有把 Heart deck 定位到跳过目标');
   assert(positioned.nextId, '跳过目标后没有下一张候选');
-  await tap(page, '[data-testid="heart-current-card"]');
+  await tap(page, '[data-testid="heart-skip-x-button"]');
+  await sleep(1000);
+  let snap = await snapshot(miniProgram, envId);
+  assert(!hasLikeAttitude(snap, HEART.skipTargetId), '跳过不应写入 like 态度');
+  const afterSkip = await readHeartDeckIds(miniProgram);
+  assert.strictEqual(afterSkip.currentId, positioned.nextId, '跳过没有推进 Heart deck 当前卡');
 
-  page = await waitForOverlay(miniProgram, 'pages/candidate/candidate', 'overlay-candidate', '从 Heart 打开候选详情', 15000);
+  // The candidate page is now reached from the match / 赞过谁 lists (and the match
+  // takeover), not from the deck — relaunch it directly to verify its photo swiper.
+  page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.skipTargetId}`);
   let data = await waitForData(
     page,
     (d) => d.c && d.c.hasMultiplePhotos && d.c.photoIndex === 0,
@@ -916,22 +902,14 @@ async function testHeartActions(miniProgram, envId) {
     '候选详情照片 swiper 切换',
   );
   assert.strictEqual(data.c.photo, secondPhoto, '候选详情 swiper 切换后没有显示第二张照片');
-  await tapLeavingPage(page, '[data-testid="candidate-skip-button"]');
-  await sleep(1000);
-  let snap = await snapshot(miniProgram, envId);
-  assert(!hasLikeAttitude(snap, HEART.skipTargetId), '详情页跳过不应写入 like 态度');
-  const host = await waitForRoute(miniProgram, '/pages/home/home', 15000);
-  await waitForData(
-    host,
-    (d) => !(d.overlayStack || []).some((item) => item.route === 'pages/candidate/candidate'),
-    '详情页跳过后关闭候选弹层',
-    15000,
-  );
-  const afterSkip = await readHeartDeckIds(miniProgram);
-  assert.strictEqual(afterSkip.currentId, positioned.nextId, '详情页跳过没有推进 Heart deck 当前卡');
 
+  // Redesign: block on the candidate page now goes through a confirm dialog —
+  // candidate-block-button opens candidate-block-dialog, then candidate-block-confirm
+  // commits and navigates away.
   page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.skipTargetId}`);
-  await tapLeavingPage(page, '[data-testid="candidate-block-button"]');
+  await tap(page, '[data-testid="candidate-block-button"]');
+  await waitForSelector(page, '[data-testid="candidate-block-dialog"]', '候选屏蔽确认弹窗');
+  await tapLeavingPage(page, '[data-testid="candidate-block-confirm"]');
   snap = await waitForSnapshot(
     miniProgram,
     envId,
@@ -962,18 +940,30 @@ async function testHeartActions(miniProgram, envId) {
   await sleep(1200);
   data = await dataOf(page);
   assert.strictEqual(data.hasMatch, true, '互相心动后页面没有显示匹配提示');
+  // Redesign: the match celebration is a full-screen takeover (heart-match-banner)
+  // with detail / continue actions.
+  assert(await page.$('[data-testid="heart-match-banner"]'), '互相心动后没有显示全屏 Match 庆祝层');
 
-  page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
-  await mineTap(page, '[data-testid="heart-results-tab"]');
+  // Redesign: the results view now has three flat categories (收到点赞 / 我的 Match /
+  // 赞过谁) switched via heart-cat-* buttons — the old single heart-results-tab is
+  // gone. Select 我的 Match (heart-cat-match) to read the mutual list.
+  page = await relaunch(miniProgram, '/pages/my-heart/my-heart?tab=results');
+  await mineTap(page, '[data-testid="heart-cat-match"]');
   data = await waitForMine(page, (d) => d.stats && d.stats.matchCount === 1, '互相心动数量');
   assert.strictEqual(data.stats.matchCount, 1, '我的心动结果没有显示互相心动数量');
   assert((data.matches || []).some((m) => m.profileId === HEART.mutualTargetId), '互相心动列表没有对方资料');
 
+  // Redesign: the old candidate-undo-button is renamed candidate-unlike-button and
+  // now goes through a confirm dialog (candidate-unlike-dialog →
+  // candidate-unlike-confirm). It is shown when matched=1 (or relation=liked).
   page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.mutualTargetId}&matched=1`);
-  await tapLeavingPage(page, '[data-testid="candidate-undo-button"]');
+  await waitForData(page, (d) => d.relation === 'matched', '候选已 Match 状态');
+  await tap(page, '[data-testid="candidate-unlike-button"]');
+  await waitForSelector(page, '[data-testid="candidate-unlike-dialog"]', '候选取消点赞确认弹窗');
+  await tapLeavingPage(page, '[data-testid="candidate-unlike-confirm"]');
   await sleep(1200);
-  page = await relaunch(miniProgram, '/pages/my-heart/my-heart');
-  await mineTap(page, '[data-testid="heart-results-tab"]');
+  page = await relaunch(miniProgram, '/pages/my-heart/my-heart?tab=results');
+  await mineTap(page, '[data-testid="heart-cat-match"]');
   data = await waitForMine(page, (d) => d.stats && d.stats.matchCount === 0, '撤回后互相心动数量');
   assert.strictEqual(data.stats.matchCount, 0, '撤回后互相心动数量没有回到 0');
 }
@@ -1010,7 +1000,7 @@ async function testAdminHeartMatches(miniProgram, envId) {
   assert.strictEqual(rows.length, 1, '管理员心动管理页没有渲染互相心动明细行');
   const rowText = await rows[0].text();
   assert(rowText.includes(HEART.currentName), '管理员互相心动明细行没有显示当前用户昵称');
-  assert(rowText.includes('E2E Mutual Target'), '管理员互相心动明细行没有显示对方昵称');
+  assert(rowText.includes('Daisy 戴茜'), '管理员互相心动明细行没有显示对方昵称');
 
   await tap(page, `[data-id="${HEART.mutualTargetId}"]`);
   const host = await miniProgram.currentPage();
@@ -1019,14 +1009,22 @@ async function testAdminHeartMatches(miniProgram, envId) {
     (d) => (d.overlayStack || []).some((item) => item.route === 'pages/admin-heart-profile/admin-heart-profile'),
     '管理员心动资料详情弹层',
   );
-  await waitForText(host, '[data-testid="admin-heart-profile-page"]', 'E2E Mutual Target', '管理员心动资料详情昵称');
-  await waitForText(host, '[data-testid="admin-heart-profile-info-work"]', '互联网 · 测试候选人', '管理员心动资料详情职业字段');
-  await waitForText(host, '[data-testid="admin-heart-profile-tagline"]', '这是一张自动化测试候选卡。', '管理员心动资料详情一句话介绍');
-  await waitForText(host, '[data-testid="admin-heart-profile-info-bio"]', '用于验证喜欢', '管理员心动资料详情用户介绍');
+  // Redesign: admin-heart-profile is now a moderation layout. The old tagline /
+  // info-work fields are gone; assert on the bio, the status strip and the
+  // visibility toggle that this page now exposes.
+  await waitForText(host, '[data-testid="admin-heart-profile-page"]', 'Daisy 戴茜', '管理员心动资料详情昵称');
+  await waitForText(host, '[data-testid="admin-heart-profile-info-bio"]', '在一本城市杂志做编辑', '管理员心动资料详情用户介绍');
+  assert(await host.$('[data-testid="admin-heart-profile-status"]'), '管理员心动资料详情缺少状态条');
   assert(await host.$('[data-testid="admin-heart-profile-toggle"]'), '管理员心动资料详情缺少显示/隐藏按钮');
 }
 
-async function testHeartSwipeToMine(miniProgram, envId) {
+// Redesign: the swipe-up "我的心动" sheet (heart-mine-handle / heart-mine-sheet /
+// fl-mine-sheet__grab) was removed. The mine panel now opens from the Heart sub-nav
+// — tapping heart-subnav-profile / heart-subnav-match runs overlayRouter.replaceAll
+// to the /pages/my-heart/my-heart overlay on the home host. This test is renamed
+// "通过子导航打开我的心动" and asserts the overlay route + the panel's profile
+// content (and that an edit round-trips), the same intent the swipe-up flow had.
+async function testHeartOpenMineViaSubnav(miniProgram, envId) {
   await resetData(miniProgram, envId, { currentProfile: true, userRole: 'user' });
   const seeded = await callCloudRaw(miniProgram, 'heartProfile', {
     action: 'upsert',
@@ -1037,25 +1035,27 @@ async function testHeartSwipeToMine(miniProgram, envId) {
   const page = await relaunch(miniProgram, '/pages/heart/heart');
   await waitForData(page, (d) => d.loading === false, '心动 Lobby 加载');
 
-  const handle = await page.$('[data-testid="heart-mine-handle"]');
-  assert(handle, '心动 Lobby 缺少“我的心动”上滑手柄');
+  // Open the 个人资料 panel via the Heart sub-nav tab.
+  const subnavProfile = await page.$('[data-testid="heart-subnav-profile"]');
+  assert(subnavProfile, '心动 Lobby 缺少子导航“个人资料”入口');
+  await subnavProfile.tap();
+  // replaceAll pushes the my-heart overlay onto the home host's overlay stack.
+  const host = await waitForRoute(miniProgram, '/pages/home/home');
+  await waitForData(
+    host,
+    (d) => (d.overlayStack || []).some((item) => item.route === 'pages/my-heart/my-heart'),
+    '子导航打开我的心动弹层',
+  );
 
-  // Drive the swipe-up gesture on the actual handle element.
-  await handle.touchstart({ touches: [{ clientY: 760 }] });
-  await handle.touchmove({ touches: [{ clientY: 120 }] });
-  await handle.touchend({});
-
-  const data = await waitForData(page, (d) => d.sheetOpen === true, '上滑后我的心动面板未打开');
-  assert.strictEqual(data.sheetOpen, true, '上滑没有打开我的心动面板');
-
-  // The panel hosts the shared component, which loads the current user's profile.
-  const mine = await waitForMine(page, (d) => d.loading === false && d.hasProfile === true, '面板内资料加载');
+  // The overlay hosts the shared <heart-mine> component, which loads the profile.
+  const mine = await waitForMine(host, (d) => d.loading === false && d.hasProfile === true && d.tab === 'profile', '面板内资料加载');
   assert.strictEqual(mine.hasProfile, true, '我的心动面板没有显示资料');
+  assert.strictEqual(mine.me.displayName, CURRENT_PROFILE.displayName, '我的心动面板昵称不正确');
   assert(!hasProfileRow(mine, 'smoking'), '未填写抽烟习惯时不应显示抽烟行');
 
-  await mineTap(page, '[data-testid="heart-profile-edit"]');
-  let host = await waitForRoute(miniProgram, '/pages/home/home');
-  let edit = await waitForSelector(host, 'overlay-heart-edit', '心动资料编辑弹层');
+  await mineTap(host, '[data-testid="heart-profile-edit"]');
+  await waitForRoute(miniProgram, '/pages/home/home');
+  const edit = await waitForSelector(host, 'overlay-heart-edit', '心动资料编辑弹层');
   await waitForData(edit, (d) => d.form && d.form.displayName === CURRENT_PROFILE.displayName, '心动资料编辑表单加载');
   await edit.callMethod('onPicker', {
     currentTarget: { dataset: { field: 'smoking' } },
@@ -1064,17 +1064,8 @@ async function testHeartSwipeToMine(miniProgram, envId) {
   await waitForData(edit, (d) => d.form && d.form.smoking === '不抽烟', '选择抽烟习惯后表单更新');
   await tap(host, '[data-testid="heart-profile-save"]');
   await waitForData(host, (d) => !(d.overlayStack || []).some((item) => item.route === 'pages/heart-edit/heart-edit'), '保存后关闭编辑弹层');
-  const refreshed = await waitForMine(page, (d) => d.me && d.me.smoking === '不抽烟' && hasProfileRow(d, 'smoking', '不抽烟'), '保存后即时显示抽烟习惯');
+  const refreshed = await waitForMine(host, (d) => d.me && d.me.smoking === '不抽烟' && hasProfileRow(d, 'smoking', '不抽烟'), '保存后即时显示抽烟习惯');
   assert(hasProfileRow(refreshed, 'smoking', '不抽烟'), '保存抽烟习惯后我的资料没有即时显示');
-
-  // Swiping back down closes it.
-  const grab = await page.$('.fl-mine-sheet__grab');
-  assert(grab, '我的心动面板缺少下滑抓手');
-  await grab.touchstart({ touches: [{ clientY: 120 }] });
-  await grab.touchmove({ touches: [{ clientY: 820 }] });
-  await grab.touchend({});
-  const closed = await waitForData(page, (d) => d.sheetOpen === false, '下滑后我的心动面板未收起');
-  assert.strictEqual(closed.sheetOpen, false, '下滑没有收起我的心动面板');
 }
 
 async function testSystemChromeSafeDisplay(miniProgram, envId) {
@@ -1110,7 +1101,9 @@ async function testSystemChromeSafeDisplay(miniProgram, envId) {
       name: '心动页',
       route: '/pages/heart/heart',
       ready: (page) => waitForData(page, (d) => d.loading === false, '心动页加载'),
-      afterReady: (page) => assertHeartSheetUsesNotchedProfile(page, display),
+      // Redesign: the swipe-up 我的心动 sheet (and its sheetH/openSheet/sheetY state)
+      // is gone, so the former heart-sheet notch assertion was dropped; the generic
+      // assertPageAvoidsSystemChrome below still covers the heart deck chrome.
     },
     {
       name: '我的心动页',
@@ -1132,9 +1125,40 @@ async function testSystemChromeSafeDisplay(miniProgram, envId) {
   }
 }
 
+// Geometry-based layout invariants for the redesigned button rows. Catches the
+// class of visual bug that throws no error / logs no warning: a chip or nav row
+// rendering overlapping, unequal-width, or jammed (e.g. a design <button>
+// ported to a <view> losing default centering/sizing — the bug that broke the
+// 收到点赞 / 我的 Match / 赞过谁 chips).
+async function testHeartLayoutInvariants(miniProgram, envId) {
+  // Pure layout check — the chips / sub-nav render from static markup whenever
+  // tab === 'results', so it needs no cloud data (keeps it off the flaky reset
+  // path and fast).
+  const page = await relaunch(miniProgram, '/pages/my-heart/my-heart?tab=results');
+  await waitForMine(page, (d) => d.tab === 'results', '点赞结果页加载');
+
+  // 三个分类按钮：等宽 + 等高 + 顶部对齐 + 不重叠 + 在 .fl-heart-cat 容器内。
+  const mine = await mineEl(page);
+  await assertRowLayout(mine, '.fl-heart-cat__btn', {
+    count: 3,
+    container: '.fl-heart-cat',
+    centeredInner: 'text', // catches the actual bug: label not centered in the chip
+    label: '点赞分类按钮',
+  });
+
+  // 心动子导航 4 个 tab：等宽 + 不重叠。按精确 testid 取元素（跨组件可靠）。
+  const subnavIds = ['heart-subnav-swipe', 'heart-subnav-discover', 'heart-subnav-match', 'heart-subnav-profile'];
+  const subnavEls = await Promise.all(subnavIds.map((id) => page.$(`[data-testid="${id}"]`)));
+  assert(
+    subnavEls.every(Boolean),
+    `心动子导航 tab 缺失：${subnavIds.filter((id, i) => !subnavEls[i]).join(', ') || '(none)'}`,
+  );
+  await assertRowLayout(subnavEls, { count: 4, label: '心动子导航' });
+}
+
 async function testVisualSnapshots(miniProgram, envId, options) {
   const visual = prepareVisualRun({
-    updateBaseline: options && options.updateVisualBaseline,
+    updateBaseline: options && options.updateVisualRegression,
   });
   const results = [];
 
@@ -1148,8 +1172,8 @@ async function testVisualSnapshots(miniProgram, envId, options) {
     action: 'like',
     targetProfileId: HEART.mutualTargetId,
   });
-  assert.strictEqual(liked && liked.code, 0, '视觉快照准备互相心动失败');
-  assert.strictEqual(liked.data && liked.data.matched, true, '视觉快照没有生成互相心动');
+  assert.strictEqual(liked && liked.code, 0, '视觉回归快照准备互相心动失败');
+  assert.strictEqual(liked.data && liked.data.matched, true, '视觉回归快照没有生成互相心动');
 
   const specs = [
     {
@@ -1180,16 +1204,19 @@ async function testVisualSnapshots(miniProgram, envId, options) {
     {
       name: 'profile',
       route: '/pages/profile/profile',
+      // Redesign: profile no longer exposes heartProfileChecked (Heart-Lobby UI removed).
       ready: (page) => waitForData(
         page,
-        (d) => d.loggedIn === true && d.statsLoading === false && d.heartProfileChecked === true,
+        (d) => d.loggedIn === true && d.statsLoading === false,
         '个人中心视觉加载',
       ),
     },
     {
       name: 'heart-deck',
       route: '/pages/heart/heart',
-      ready: (page) => waitForData(page, (d) => d.loading === false && d.needsProfile === false, '心动 Lobby 视觉加载'),
+      // Wait for a fully-populated front card (not just loading=false) so the
+      // snapshot never races an empty `current`; settle for the photo to paint.
+      ready: (page) => waitForData(page, (d) => d.loading === false && d.needsProfile === false && d.current && d.current.displayName, '心动 Lobby 视觉加载').then(() => sleep(800)),
     },
     {
       name: 'my-heart-profile',
@@ -1218,6 +1245,21 @@ async function testVisualSnapshots(miniProgram, envId, options) {
         '管理员心动视觉加载',
       ),
     },
+    {
+      name: 'heart-discover',
+      route: '/pages/heart-discover/heart-discover',
+      ready: (page) => waitForData(page, (d) => d.loading === false, '心动发现网格视觉加载'),
+    },
+    {
+      name: 'candidate-matched',
+      route: `/pages/candidate/candidate?id=${HEART.mutualTargetId}&matched=1`,
+      ready: (page) => waitForData(page, (d) => d.c && d.c.displayName, '已 Match 资料视觉加载'),
+    },
+    {
+      name: 'admin-heart-profile',
+      route: `/pages/admin-heart-profile/admin-heart-profile?id=${HEART.mutualTargetId}`,
+      ready: (page) => waitForData(page, (d) => d.c && d.c.displayName, '管理员资料详情视觉加载'),
+    },
   ];
 
   for (const spec of specs) {
@@ -1231,19 +1273,107 @@ async function testVisualSnapshots(miniProgram, envId, options) {
   }
 
   await resetData(miniProgram, envId, { userRole: 'user' });
-  process.stdout.write('\n  capture heart-public-deck-no-profile... ');
-  const publicHeart = await relaunch(miniProgram, '/pages/heart/heart');
+  process.stdout.write('\n  capture heart-intro-no-profile... ');
+  const introHeart = await relaunch(miniProgram, '/pages/heart/heart');
   await waitForData(
-    publicHeart,
-    (d) => d.loading === false && d.needsProfile === false && d.current,
-    '无心动资料公开 deck 视觉加载',
+    introHeart,
+    (d) => d.loading === false && d.needsProfile === true,
+    '无资料创建资料门禁视觉加载',
   );
   await sleep(500);
-  const publicDeckResult = await captureVisualSnapshot(miniProgram, 'heart-public-deck-no-profile', visual);
-  results.push(publicDeckResult);
-  process.stdout.write(`${publicDeckResult.status}`);
+  const introResult = await captureVisualSnapshot(miniProgram, 'heart-intro-no-profile', visual);
+  results.push(introResult);
+  process.stdout.write(`${introResult.status}`);
 
   console.log(`\n  ${summarizeVisualResults(results, visual)}`);
+}
+
+// design-baseline 套件:小程序当前渲染 vs 设计基线(design-baselines/,由 design-render.js 从设计稿生成)。
+// 这是"设计一致性"测试(实现是否还原设计稿),区别于 visual-regression 套件的"回归"自比。
+//
+// TODO(设计基线扩展 / 新 feature):
+//   后续会对小程序引入设计稿里已有、当前小程序还缺的 feature——「心动介绍屏」(heart-intro)与
+//   「心动资料创建向导」(heart-create-wizard,设计稿见 .design-ref/project/screens/heart-profile-edit.jsx)。
+//   这两个 feature 落地后,需要把它们的屏幕也纳入设计基线对比:
+//     1) 在 tests/e2e/design-render.js 的 SCREENS 里新增这些屏(从设计稿渲染出 design-baselines/*.png);
+//     2) 在下面的 specs 里加对应的小程序路由 + ready 等待,把它们纳入本套件。
+//   同时按 Workflow 屏幕映射表逐屏补齐其余可对照的屏(welcome / discover / profile / event-detail /
+//   register / heart-* / admin-* 等,共约 20 屏),让设计基线覆盖全量而不止 my-events 这一张 MVP。
+async function testDesignSnapshots(miniProgram, envId) {
+  const ctx = prepareDesignRun();
+
+  // seed 分 4 组:同组复用一次 resetData(adminMatch 组额外补一次 like 造互相心动);
+  // specs 按组顺序排列,把重置降到 4 次。resetData 仅认 currentProfile/incomingLike/pastEvents/userRole。
+  const SEED_GROUPS = {
+    base: { currentProfile: true, designFixture: true },
+    past: { currentProfile: true, designFixture: true },
+    adminMatch: { currentProfile: true, incomingLike: true, userRole: 'admin' },
+    admin: { userRole: 'admin', designFixture: true },
+  };
+  const NEEDS_MUTUAL = new Set(['adminMatch']);
+
+  const specs = [
+    // ── base 组 ──
+    { seedGroup: 'base', name: 'welcome', route: '/pages/welcome/welcome', ready: (p) => waitForData(p, (d) => d.venue || d.error, 'welcome') },
+    { seedGroup: 'base', name: 'discover', route: '/pages/discover/discover', ready: (p) => waitForData(p, (d) => d.loading === false || d.venue || d.error, 'discover') },
+    { seedGroup: 'base', name: 'event-detail', method: 'ssim', route: '/pages/detail/detail?id=funky-open-night', ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'event-detail') },
+    { seedGroup: 'base', name: 'event-detail-unregistered', method: 'ssim', route: '/pages/detail/detail?id=dj-night-1999', ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'event-detail-unregistered') },
+    { seedGroup: 'base', name: 'event-register', route: '/pages/register/register?id=dj-night-1999', ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'event-register') },
+    { seedGroup: 'base', name: 'register-success', route: '/pages/success/success?id=dj-night-1999', ready: (p) => waitForData(p, (d) => d.ev && d.venue, 'register-success') },
+    { seedGroup: 'base', name: 'my-events-incoming', route: '/pages/my-events/my-events?view=upcoming', ready: (p) => waitForData(p, (d) => d.loading === false, 'my-events-incoming') },
+    { seedGroup: 'base', name: 'heart-discover-grid', route: '/pages/heart-discover/heart-discover', ready: (p) => waitForData(p, (d) => d.loading === false, 'heart-discover-grid') },
+    { seedGroup: 'base', name: 'heart-my-profile', route: '/pages/my-heart/my-heart', ready: (p) => waitForMine(p, (d) => d.loading === false && d.tab === 'profile' && d.hasProfile === true, 'heart-my-profile') },
+    { seedGroup: 'base', name: 'heart-edit-profile', method: 'ssim', route: '/pages/heart-edit/heart-edit', ready: (p) => waitForData(p, (d) => d.form && d.form.displayName, 'heart-edit-profile') },
+    // ── past 组 ──
+    { seedGroup: 'past', name: 'my-events-past', route: '/pages/my-events/my-events?view=past', ready: (p) => waitForData(p, (d) => d.view === 'past' && d.loading === false, 'my-events-past') },
+    { seedGroup: 'past', name: 'user-profile', route: '/pages/profile/profile', ready: (p) => waitForData(p, (d) => d.loggedIn === true && d.statsLoading === false, 'user-profile') },
+    // ── adminMatch 组(resetData 后补 like 造互相心动)──
+    { seedGroup: 'adminMatch', name: 'heart-lobby-swipe', route: '/pages/heart/heart', ready: (p) => waitForData(p, (d) => d.loading === false && d.needsProfile === false && d.current && d.current.displayName, 'heart-lobby-swipe').then(() => sleep(800)) },
+    { seedGroup: 'adminMatch', name: 'heart-candidate-profile', method: 'ssim', route: `/pages/candidate/candidate?id=${HEART.mutualTargetId}`, ready: (p) => waitForData(p, (d) => d.c && d.c.displayName, 'heart-candidate-profile') },
+    { seedGroup: 'adminMatch', name: 'heart-my-results', route: '/pages/my-heart/my-heart?tab=results', ready: (p) => waitForMine(p, (d) => d.loading === false && d.tab === 'results' && d.stats && d.stats.matchCount === 1, 'heart-my-results') },
+    { seedGroup: 'adminMatch', name: 'admin-heart-lobby', route: '/pages/admin-heart/admin-heart', ready: (p) => waitForData(p, (d) => d.totalMatches === 1 && (d.matchPairs || []).length === 1, 'admin-heart-lobby') },
+    { seedGroup: 'adminMatch', name: 'admin-heart-profile', method: 'ssim', route: `/pages/admin-heart-profile/admin-heart-profile?id=${HEART.mutualTargetId}`, ready: (p) => waitForData(p, (d) => d.c && d.c.displayName, 'admin-heart-profile') },
+    // ── admin 组 ──
+    { seedGroup: 'admin', name: 'admin-workbench', route: '/pages/admin/admin', ready: (p) => waitForData(p, (d) => d.venue || (d.events || []).length > 0, 'admin-workbench') },
+    { seedGroup: 'admin', name: 'admin-event-list', route: '/pages/admin-events/admin-events', ready: (p) => waitForData(p, (d) => d.loading === false || (d.events || []).length > 0, 'admin-event-list') },
+    { seedGroup: 'admin', name: 'admin-edit-event', method: 'ssim', route: '/pages/admin-edit/admin-edit?id=dj-night-1999', ready: (p) => waitForData(p, (d) => d.form && d.form.title, 'admin-edit-event') },
+    // 注:heart-intro 设计基线已生成,但小程序的介绍屏内联在心动 tab 的 needsProfile 态、无独立路由,
+    //     故暂不在此对照(待 heart-intro/heart-wizard 新 feature 落地后补 spec)。
+  ];
+
+  const results = [];
+  let activeGroup = null;
+  for (const spec of specs) {
+    if (spec.seedGroup !== activeGroup) {
+      await resetData(miniProgram, envId, SEED_GROUPS[spec.seedGroup]);
+      if (NEEDS_MUTUAL.has(spec.seedGroup)) {
+        const liked = await callCloudRaw(miniProgram, 'like', { action: 'like', targetProfileId: HEART.mutualTargetId });
+        assert.strictEqual(liked && liked.code, 0, '设计快照准备互相心动失败');
+      }
+      activeGroup = spec.seedGroup;
+    }
+    process.stdout.write(`\n  design ${spec.name}... `);
+    // 单屏失败不中断:部分屏因两端数据(活动/人物)不一致或页面缺失会天然对不齐,逐屏记录。
+    try {
+      const page = await relaunch(miniProgram, spec.route);
+      await spec.ready(page);
+      await sleep(500);
+      const result = await captureDesignSnapshot(miniProgram, spec.name, ctx, spec);
+      results.push(result);
+      process.stdout.write(`${result.status} ${result.metric}`);
+    } catch (e) {
+      results.push({ name: spec.name, status: 'failed', metric: String((e && e.message) || e).slice(0, 100) });
+      process.stdout.write(`FAILED ${String((e && e.message) || e).slice(0, 100)}`);
+    }
+  }
+
+  const matched = results.filter((r) => r.status === 'matched');
+  console.log(`\n  design snapshots: ${matched.length}/${results.length} matched`);
+  const failed = results.filter((r) => r.status !== 'matched');
+  if (failed.length) {
+    console.log('  未通过(逐屏):');
+    failed.forEach((r) => console.log(`    - ${r.name}: ${r.metric}`));
+  }
 }
 
 async function installNotchedDisplayProfile(miniProgram) {
@@ -1307,21 +1437,6 @@ async function installNotchedDisplayProfile(miniProgram) {
   }, profile);
 
   return profile;
-}
-
-async function assertHeartSheetUsesNotchedProfile(page, display) {
-  const data = await dataOf(page);
-  const bottomOffset = 60 + display.safeAreaBottomInset;
-  const topReserve = display.statusBarHeight + 12;
-  const maxHeight = display.windowHeight - bottomOffset - topReserve;
-  assert(
-    data.sheetH <= maxHeight,
-    `心动页 sheetH 没有使用模拟刘海设备尺寸：sheetH=${data.sheetH}, max=${maxHeight}`,
-  );
-
-  await page.callMethod('openSheet');
-  await waitForData(page, (d) => d.sheetOpen === true && d.sheetY === 0, '打开我的心动 sheet');
-  await sleep(400);
 }
 
 async function assertPageAvoidsSystemChrome(page, display, pageName) {

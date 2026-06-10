@@ -1,354 +1,133 @@
-/* uses global styles */
+/* Layout & most heart/match/dialog classes come from global styles/screens.wxss.
+   This file holds only deck-only rules: the Heart Intro state (ported from the
+   design's FL_HeartIntroScreen), the empty state, and a couple of small tweaks. */
 
-/* ---- 我的心动 swipe-up handle + full-screen panel ---- */
-.screen-scroll {
-  padding-bottom: 72px;
-}
-
-.fl-heart-deck--match {
-  margin-top: 4px;
-}
-
-.fl-heart-card--match {
-  border-width: 2px;
-  border-color: var(--fl-yellow);
-  box-shadow:
-    0 0 0 1px rgba(255, 210, 58, 0.38),
-    0 0 28px rgba(242, 193, 46, 0.45),
-    inset 0 0 0 1px rgba(255, 210, 58, 0.42);
-  animation: fl-heart-match-shake 680ms cubic-bezier(0.22, 0.72, 0.2, 1) both;
-}
-
-.fl-heart-card--match .fl-heart-card__overlay {
-  padding-bottom: 14px;
-}
-
-.fl-heart-card--match .fl-heart-card__photo-tint {
-  background:
-    radial-gradient(circle at 50% 38%, rgba(242, 193, 46, 0.12), rgba(0, 0, 0, 0.16) 26%, rgba(0, 0, 0, 0.55) 56%),
-    linear-gradient(180deg, rgba(0,0,0,0.08) 22%, rgba(0,0,0,0.64) 64%, rgba(0,0,0,0.98) 100%);
-}
-
-.fl-heart-match-flash {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  top: 17%;
-  bottom: 33%;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  color: var(--fl-yellow);
-}
-
-.fl-heart-match-flash__seal {
-  width: 62px;
-  height: 62px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--fl-yellow);
-  border: 1px solid rgba(0, 0, 0, 0.36);
-  box-shadow: 0 0 24px rgba(242, 193, 46, 0.58);
-  animation: fl-heart-match-pop 520ms cubic-bezier(0.18, 0.82, 0.2, 1.12) both;
-}
-
-.fl-heart-match-flash__title {
-  margin-top: 16px;
-  font-family: var(--fl-font-body);
-  font-size: 31px;
-  font-weight: 800;
-  line-height: 1.02;
-  color: var(--fl-yellow);
-  text-shadow: 0 0 16px rgba(242, 193, 46, 0.52), 0 2px 10px rgba(0, 0, 0, 0.85);
-}
-
-.fl-heart-match-flash__sub {
-  margin-top: 8px;
-  font-family: var(--fl-font-zh-body);
-  font-size: 14px;
-  font-weight: 700;
-  color: rgba(242, 193, 46, 0.9);
-  letter-spacing: 0.18em;
-}
-
-.fl-heart-match-flash__spark {
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--fl-yellow);
-  box-shadow: 0 0 12px rgba(242, 193, 46, 0.72);
-  opacity: 0.92;
-}
-
-.fl-heart-match-flash__spark--a {
-  left: 18%;
-  top: 26%;
-  animation: fl-heart-match-spark-a 760ms ease-out both;
-}
-
-.fl-heart-match-flash__spark--b {
-  right: 17%;
-  bottom: 24%;
-  animation: fl-heart-match-spark-b 760ms ease-out both;
-}
-
-.fl-heart-match-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(242, 193, 46, 0.42);
-}
-
-.fl-heart-match-btn {
-  min-width: 0;
-  height: 48px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--fl-font-zh-body);
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.fl-heart-match-btn--detail {
-  color: var(--fl-yellow);
-  border: 1px solid rgba(242, 193, 46, 0.72);
-  background: rgba(0, 0, 0, 0.62);
-}
-
-.fl-heart-match-btn--continue {
-  color: var(--fl-black);
-  border: 1px solid var(--fl-yellow);
-  background: var(--fl-yellow);
-}
-
+/* ── Busy state on the like button while a like is in flight ── */
 .fl-heart-act.is-busy {
   opacity: 0.72;
   transform: scale(0.96);
 }
 
-@keyframes fl-heart-match-shake {
-  0% { transform: translateX(0) rotate(0deg); }
-  18% { transform: translateX(-7px) rotate(-1.2deg); }
-  36% { transform: translateX(7px) rotate(1.1deg); }
-  54% { transform: translateX(-4px) rotate(-0.7deg); }
-  72% { transform: translateX(3px) rotate(0.45deg); }
-  100% { transform: translateX(0) rotate(0deg); }
-}
-
-@keyframes fl-heart-match-pop {
-  0% { opacity: 0; transform: scale(0.72); }
-  70% { opacity: 1; transform: scale(1.08); }
-  100% { opacity: 1; transform: scale(1); }
-}
-
-@keyframes fl-heart-match-spark-a {
-  0% { opacity: 0; transform: translate(18px, 22px) scale(0.4); }
-  40% { opacity: 1; }
-  100% { opacity: 0.76; transform: translate(-8px, -10px) scale(1); }
-}
-
-@keyframes fl-heart-match-spark-b {
-  0% { opacity: 0; transform: translate(-18px, -18px) scale(0.4); }
-  40% { opacity: 1; }
-  100% { opacity: 0.76; transform: translate(8px, 10px) scale(1); }
-}
-
-.fl-mine-handle {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(60px + env(safe-area-inset-bottom));
-  z-index: 40;
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  padding: 9px 0 11px;
-  border-top: 1px solid var(--fl-screen-faint);
-  background: var(--fl-screen-bg);
-}
-.fl-mine-handle__grip { width: 38px; height: 4px; border-radius: 999px; background: var(--fl-screen-rule); }
-.fl-mine-handle__label {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-family: var(--fl-font-zh-body); font-size: 12px; letter-spacing: 0.04em;
-  color: var(--fl-screen-mute);
-}
-
-.fl-mine-scrim {
-  position: fixed; left: 0; top: 0; right: 0;
-  bottom: calc(60px + env(safe-area-inset-bottom));
-  z-index: 240;
-  background: rgba(0, 0, 0, 0.55);
-}
-
-.fl-mine-sheet {
-  position: fixed; left: 0; top: 0; right: 0;
-  z-index: 260;
-  display: flex; flex-direction: column;
-  background: var(--fl-screen-bg);
-  border-radius: 0;
-  overflow: hidden;
-  transition: transform 0.28s cubic-bezier(0.22, 0.61, 0.36, 1);
-  will-change: transform;
-}
-.fl-mine-sheet.is-dragging { transition: none; }
-.fl-mine-sheet .fl-mine-host {
+/* The global .fl-heart-detail__scroll only ports the slide transition; give the
+   WeChat <scroll-view> the flex sizing it needs to actually scroll. */
+.fl-heart-detail__scroll {
   flex: 1;
   min-height: 0;
-  height: 0;
 }
 
-.fl-mine-sheet__bar {
-  flex-shrink: 0; position: relative;
-  display: flex; align-items: center; justify-content: center;
-  padding: 10px var(--fl-pad-x) 12px;
-  min-height: 46px;
-  border-bottom: 1px solid var(--fl-screen-faint);
+/* Gender mark inside the detail header (global only scopes it under
+   .fl-heart-card__name). */
+.fl-heart-detail__name .fl-gender-mark {
+  width: 20px; height: 20px;
+  color: rgba(242,193,46,0.8);
+  border-color: rgba(242,193,46,0.5);
 }
-.fl-mine-sheet__back {
-  position: absolute;
-  left: var(--fl-pad-x);
-  bottom: 12px;
-  display: inline-flex; align-items: center; gap: 6px;
-  height: 30px; padding: 0 12px 0 8px; border-radius: 999px;
-  border: 1px solid var(--fl-screen-rule); background: transparent;
-  color: var(--fl-screen-fg); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
-}
-.fl-mine-sheet__title { display: flex; flex-direction: column; align-items: center; gap: 1px; }
-.fl-mine-sheet__title-zh { font-family: var(--fl-font-zh); font-size: 16px; color: var(--fl-screen-fg); letter-spacing: 0.06em; }
-.fl-mine-sheet__title-en { font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); }
 
+/* ── Empty deck ── */
 .fl-heart-empty {
-  display: flex; flex-direction: column; align-items: center;
-  text-align: center; padding: 60px var(--fl-pad-x) 40px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 60px var(--fl-pad-x) 40px;
 }
 .fl-heart-empty__title { font-family: var(--fl-font-zh-body); font-size: 16px; font-weight: 700; color: var(--fl-screen-fg); }
 .fl-heart-empty__text { font-family: var(--fl-font-zh-body); font-size: 13px; color: var(--fl-screen-mute); line-height: 1.6; margin: 10px 0 22px; max-width: 240px; }
 
-.fl-heart-deck--required {
-  min-height: 520px;
-  margin-top: 4px;
-}
+/* ── Heart Intro (no profile yet) — ported from FL_HeartIntroScreen ── */
+.fl-hintro__scroll { flex: 1; min-height: 0; }
 
-.fl-heart-profile-required__asset {
-  display: block;
-  width: 100%;
-  opacity: 0.58;
+.fl-hintro__hero {
+  padding: 18px var(--fl-pad-x) 8px;
 }
-
-.fl-heart-profile-required__layer {
-  position: absolute;
-  left: 9%;
-  right: 9%;
-  top: 27%;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  color: var(--fl-yellow);
-}
-
-.fl-heart-profile-required__kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 9px;
-  letter-spacing: 0.24em;
-  color: rgba(242, 193, 46, 0.68);
-}
-
-.fl-heart-profile-required__dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--fl-yellow);
-}
-
-.fl-heart-profile-required__mark {
-  position: relative;
-  margin-top: 22px;
-  width: 76px;
-  height: 68px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.fl-heart-profile-required__flower {
-  position: absolute;
-  right: 10px;
-  bottom: 0;
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-}
-
-.fl-heart-profile-required__main {
-  margin-top: 26px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
-}
-
-.fl-heart-profile-required__title {
+.fl-hintro__mark { margin-bottom: 16px; }
+.fl-hintro__wordline {
   font-family: var(--fl-font-zh);
-  font-weight: 800;
-  font-size: 25px;
-  line-height: 1.15;
+  font-size: 22px;
+  letter-spacing: 0.04em;
   color: var(--fl-yellow);
-  text-shadow: 0 0 8px rgba(242, 193, 46, 0.35);
 }
-
-.fl-heart-profile-required__text {
-  font-family: var(--fl-font-zh-body);
-  font-size: 13px;
-  line-height: 1.55;
-  color: rgba(242, 193, 46, 0.72);
+.fl-hintro__eyebrow {
+  font-family: var(--fl-font-body);
+  font-size: 10px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+  margin: 0 0 10px;
 }
-
-.fl-heart-profile-required__rule {
-  width: 22px;
-  height: 1px;
-  margin-top: 12px;
-  background: rgba(242, 193, 46, 0.72);
+.fl-hintro__title {
+  font-family: var(--fl-font-display, var(--fl-font-body));
+  font-weight: 800;
+  font-size: 34px;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  color: var(--fl-yellow);
+  margin: 0 0 14px;
 }
-
-.fl-heart-profile-required__cta {
-  width: 80%;
-  height: 46px;
-  margin-top: 24px;
-  border-radius: 13px;
-  background: var(--fl-yellow);
-  color: var(--fl-black);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.fl-hintro__lede {
   font-family: var(--fl-font-zh-body);
   font-size: 14px;
-  font-weight: 800;
+  line-height: 1.65;
+  color: var(--fl-screen-soft);
+  margin: 0;
+}
+.fl-hintro__steps {
+  padding: 18px var(--fl-pad-x) 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.fl-hintro__step {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.fl-hintro__step-n {
+  flex: 0 0 auto;
+  width: 34px; height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--fl-yellow);
+  color: var(--fl-yellow);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--fl-font-body);
+  font-size: 12px;
   letter-spacing: 0.04em;
 }
-
-.fl-heart-profile-required__note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  margin-top: 9px;
+.fl-hintro__step-body { flex: 1; min-width: 0; }
+.fl-hintro__step-zh {
+  display: flex; align-items: baseline; gap: 8px;
   font-family: var(--fl-font-zh-body);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  color: rgba(242, 193, 46, 0.62);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--fl-screen-fg);
+  margin: 4px 0 4px;
 }
+.fl-hintro__step-en {
+  font-family: var(--fl-font-body);
+  font-style: normal;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+}
+.fl-hintro__step-d {
+  font-family: var(--fl-font-zh-body);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--fl-screen-soft);
+  margin: 0;
+}
+.fl-hintro__note {
+  margin: 18px var(--fl-pad-x) 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--fl-screen-rule);
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 11.5px;
+  color: var(--fl-screen-mute);
+}
+.fl-hintro__cta { display: flex; flex-direction: column; gap: 10px; }
+.fl-hintro__create { width: 100%; height: 54px; font-size: 15px; letter-spacing: 0.14em; }

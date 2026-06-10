@@ -1,155 +1,299 @@
-<view class="screen">
+<view class="screen fl-heart-screen">
   <fl-topbar logo="{{true}}"></fl-topbar>
 
-  <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
-    <view class="fl-hero fl-heart-hero">
-      <view class="fl-hero__eyebrow"><view class="dot"></view><text>Heart Lobby · 心动的 Lobby</text></view>
-      <text class="fl-heart-hero__title">心动的 Lobby</text>
-      <text class="fl-hero__sub fl-heart-hero__sub">在Funky Lobby 遇见心动的TA</text>
-    </view>
-
-    <view wx:if="{{hasMatch && !matchCelebrating && !needsProfile}}" class="fl-heart-meter fl-heart-meter--match" data-testid="heart-match-banner" bindtap="openMatched">
-      <fl-icon name="heart-filled" size="12" color="#1a1614"></fl-icon>
-      <text class="fl-heart-meter__text">
-        <text style="font-weight:700;">You got a match!</text>
-        <text class="fl-heart-meter__sep"> · </text>点击查看
-      </text>
-      <view class="fl-heart-meter__close" catchtap="dismissMatch">
-        <fl-icon name="x" size="12" color="#1a1614"></fl-icon>
+  <!-- ───────── Heart Intro (no profile yet) ───────── -->
+  <block wx:if="{{needsProfile && !loading}}">
+    <scroll-view class="screen-scroll fl-hintro__scroll" scroll-y enable-flex="{{true}}">
+      <view class="fl-hintro__hero">
+        <view class="fl-hintro__mark"><text class="fl-hintro__wordline">心动的 Lobby</text></view>
+        <view class="fl-hintro__eyebrow">Heart Lobby · 心动大堂</view>
+        <view class="fl-hintro__title">在 Funky Lobby，找到心动的人</view>
+        <view class="fl-hintro__lede">点赞你心仪的对象，互相点赞的一对有机会被邀请来 Funky Lobby，一起喝一杯。</view>
       </view>
-    </view>
 
-    <view wx:if="{{needsProfile && !loading}}" class="fl-heart-deck fl-heart-deck--required" data-testid="heart-profile-required">
-      <image class="fl-heart-profile-required__asset" src="/images/heart_profile_required_card.svg" mode="widthFix"></image>
-      <view class="fl-heart-profile-required__layer">
-        <view class="fl-heart-profile-required__kicker">
-          <view class="fl-heart-profile-required__dot"></view>
-          <text>PROFILE REQUIRED</text>
-          <view class="fl-heart-profile-required__dot"></view>
-        </view>
-
-        <view class="fl-heart-profile-required__mark">
-          <fl-icon name="heart-stamp" size="54" color="#F2C12E" stroke-width="1.8"></fl-icon>
-          <view class="fl-heart-profile-required__flower">
-            <fl-icon name="flower" size="23" color="#F2C12E"></fl-icon>
+      <view class="fl-hintro__steps">
+        <view class="fl-hintro__step">
+          <text class="fl-hintro__step-n">01</text>
+          <view class="fl-hintro__step-body">
+            <view class="fl-hintro__step-zh">点赞心动的人<text class="fl-hintro__step-en">Like</text></view>
+            <view class="fl-hintro__step-d">滑卡浏览同样常来 Lobby 的人，点赞你心动的 TA。</view>
           </view>
         </view>
-
-        <view class="fl-heart-profile-required__main">
-          <text class="fl-heart-profile-required__title">还没有创建心动资料</text>
-          <text class="fl-heart-profile-required__text">创建后才可以浏览候选，也能被合适的人看到。</text>
-          <view class="fl-heart-profile-required__rule"></view>
-        </view>
-
-        <view class="fl-heart-profile-required__cta"
-          data-testid="heart-create-profile-button"
-          bindtap="goEdit"
-          aria-role="button"
-          aria-label="创建心动资料">创建心动资料</view>
-
-        <view class="fl-heart-profile-required__note">
-          <fl-icon name="bookmark" size="12" color="#F2C12E" stroke-width="1.5"></fl-icon>
-          <text>资料创建前不会进入候选列表</text>
-        </view>
-      </view>
-    </view>
-
-    <view wx:elif="{{empty && !loading}}" class="fl-heart-empty">
-      <view class="fl-heart-empty__title">今天的人划完啦</view>
-      <view class="fl-heart-empty__text">明天再来一轮，或先完善你的资料。</view>
-      <view class="fl-cta fl-cta--outline" style="width:auto;display:inline-flex;padding:0 22px;height:44px;" data-testid="heart-empty-edit" bindtap="goEdit">编辑我的资料</view>
-    </view>
-
-    <view wx:if="{{!empty && !needsProfile}}" class="fl-heart-deck {{matchCelebrating ? 'fl-heart-deck--match' : ''}}" style="height:{{cardHeight}}px; min-height:{{cardHeight}}px;">
-      <view
-        class="fl-heart-card fl-heart-card--front {{matchCelebrating ? 'fl-heart-card--match' : ''}} {{cardDragging ? 'fl-heart-card--dragging' : ''}}"
-        style="height:{{cardHeight}}px; min-height:{{cardHeight}}px; transform: translate3d({{cardDragX}}px, {{cardDragY}}px, 0) rotate({{cardDragRotation}}deg);"
-        data-testid="heart-current-card"
-        bindtap="openCandidate"
-        bindtouchstart="onCardTouchStart"
-        bindtouchmove="onCardTouchMove"
-        bindtouchend="onCardTouchEnd"
-        bindtouchcancel="onCardTouchEnd">
-        <image class="fl-heart-card__photo" src="{{current.photo}}" mode="aspectFill"></image>
-        <view class="fl-heart-card__photo-tint"></view>
-        <view wx:if="{{!matchCelebrating && cardSwipeIntent}}" class="fl-heart-swipe-cue fl-heart-swipe-cue--{{cardSwipeIntent}}">
-          <fl-icon name="{{cardSwipeIntent === 'like' ? 'heart-filled' : 'x'}}" size="18" color="{{cardSwipeIntent === 'like' ? '#000000' : '#F2C12E'}}" stroke-width="1.8"></fl-icon>
-          <text>{{cardSwipeIntent === 'like' ? '喜欢' : '跳过'}}</text>
-        </view>
-        <view wx:if="{{matchCelebrating}}" class="fl-heart-match-flash" data-testid="heart-match-banner" catchtap="openMatched">
-          <view class="fl-heart-match-flash__spark fl-heart-match-flash__spark--a"></view>
-          <view class="fl-heart-match-flash__spark fl-heart-match-flash__spark--b"></view>
-          <view class="fl-heart-match-flash__seal">
-            <fl-icon name="heart-filled" size="30" color="#000000"></fl-icon>
+        <view class="fl-hintro__step">
+          <text class="fl-hintro__step-n">02</text>
+          <view class="fl-hintro__step-body">
+            <view class="fl-hintro__step-zh">互相点赞成 Match<text class="fl-hintro__step-en">Match</text></view>
+            <view class="fl-hintro__step-d">两个人互相点赞，就成为一对 Match。</view>
           </view>
-          <text class="fl-heart-match-flash__title">You got a match!</text>
-          <text class="fl-heart-match-flash__sub">互相心动</text>
         </view>
-        <view class="fl-heart-card__overlay">
-          <view class="fl-heart-card__name">
-            {{current.displayName}}
-            <view class="fl-gender-mark">
-              <fl-icon class="fl-gender-mark__icon" name="{{current.gender === 'male' ? 'gender-male' : (current.gender === 'female' ? 'gender-female' : 'gender-non-binary')}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon>
-            </view>
-          </view>
-          <view class="fl-heart-card__meta">
-            <text>{{current.city}}</text>
-            <text class="fl-heart-card__meta-dot">·</text>
-            <text>{{current.occupation}}</text>
-            <text class="fl-heart-card__meta-dot">·</text>
-            <text>想认识 {{seekLabel}}</text>
-          </view>
-          <view class="fl-heart-card__tagline">「{{current.tagline}}」</view>
-
-          <view wx:if="{{!matchCelebrating}}" class="fl-heart-actions">
-            <view class="fl-heart-act fl-heart-act--skip" data-testid="heart-skip-x-button" catchtap="onSkip">
-              <fl-icon name="x" size="22" color="#F2C12E" stroke-width="1.8"></fl-icon>
-            </view>
-            <text class="fl-heart-act-hint">点照片看完整资料</text>
-            <view class="fl-heart-act fl-heart-act--like {{matchActionPending ? 'is-busy' : ''}}" data-testid="heart-like-button" catchtap="onLike">
-              <fl-icon name="heart-filled" size="22" color="#000000"></fl-icon>
-            </view>
-          </view>
-          <view wx:else class="fl-heart-match-actions">
-            <view class="fl-heart-match-btn fl-heart-match-btn--detail" data-testid="heart-match-detail-button" catchtap="openMatched">查看详情</view>
-            <view class="fl-heart-match-btn fl-heart-match-btn--continue" data-testid="heart-match-continue-button" catchtap="continueAfterMatch">继续划卡</view>
+        <view class="fl-hintro__step">
+          <text class="fl-hintro__step-n">03</text>
+          <view class="fl-hintro__step-body">
+            <view class="fl-hintro__step-zh">受邀来 Lobby 约会<text class="fl-hintro__step-en">Date</text></view>
+            <view class="fl-hintro__step-d">我们会邀请你们来 Funky Lobby 大堂，面对面喝一杯、慢慢认识。</view>
           </view>
         </view>
       </view>
-    </view>
 
-    <view wx:if="{{!needsProfile}}" class="fl-heart-deck-foot">✻ 划完今天的人，明天再来一轮 ✻</view>
-  </scroll-view>
-
-  <!-- Swipe up (or tap) this handle to open the full-screen 我的心动 panel. -->
-  <view class="fl-mine-handle" data-testid="heart-mine-handle"
-    data-sheet-toggle="true"
-    bindtouchstart="onSheetTouchStart" bindtouchmove="onSheetTouchMove" bindtouchend="onSheetTouchEnd">
-    <view class="fl-mine-handle__grip"></view>
-    <view class="fl-mine-handle__label">
-      <fl-icon name="heart-filled" size="12" color="#F2C12E"></fl-icon>
-      <text>我的心动 · 上滑查看</text>
-    </view>
-  </view>
-  <!-- 我的心动 full-screen panel -->
-  <view wx:if="{{sheetVisible}}" class="fl-mine-scrim" bindtap="closeSheet"></view>
-  <view class="fl-mine-sheet {{sheetDragging ? 'is-dragging' : ''}}"
-    style="top:{{sheetTop}}px; height:{{sheetH}}px; transform: translateY({{sheetY}}px);"
-    data-testid="heart-mine-sheet">
-    <view class="fl-mine-sheet__bar fl-mine-sheet__grab" style="padding-top:{{sheetTopPad}}px;"
-      data-sheet-toggle="false"
-      bindtouchstart="onSheetTouchStart" bindtouchmove="onSheetTouchMove" bindtouchend="onSheetTouchEnd">
-      <view class="fl-mine-sheet__back" data-testid="heart-mine-back" catchtap="closeSheet">
-        <fl-icon name="back" size="11" color="#F2C12E"></fl-icon>
-        <text>Back</text>
+      <view class="fl-hintro__note">
+        <fl-icon name="flower" size="11" color="#F2C12E"></fl-icon>
+        <text>先创建你的心动资料，才能开始点赞和被看到。</text>
       </view>
-      <view class="fl-mine-sheet__title">
-        <text class="fl-mine-sheet__title-zh">我的心动</text>
-        <text class="fl-mine-sheet__title-en">My Heart</text>
+      <view style="height: 130px;"></view>
+    </scroll-view>
+
+    <view class="fl-cta-bar fl-hintro__cta">
+      <view class="fl-cta fl-hintro__create" data-testid="heart-create-profile-button" bindtap="goEdit">
+        创建资料 <fl-icon name="flower" size="13" color="#000000"></fl-icon>
       </view>
     </view>
-    <heart-mine class="fl-mine-host" id="heartMine" data-testid="heart-mine" auto="{{false}}"></heart-mine>
+  </block>
+
+  <!-- ───────── Empty deck ───────── -->
+  <view wx:elif="{{empty && !loading}}" class="fl-heart-empty">
+    <view class="fl-heart-empty__title">今天的人划完啦</view>
+    <view class="fl-heart-empty__text">明天再来一轮，或先完善你的资料。</view>
+    <view class="fl-cta fl-cta--outline" style="width:auto;display:inline-flex;padding:0 22px;height:44px;" data-testid="heart-empty-edit" bindtap="goEdit">编辑我的资料</view>
   </view>
 
-  <login-sheet id="login"></login-sheet>
+  <!-- ───────── Swipe stage ───────── -->
+  <view wx:else class="fl-heart-stage">
+    <view class="fl-heart-dv" data-expanded="{{expanded ? 'true' : 'false'}}">
+      <view class="fl-heart-dv__photo">
+        <!-- BACK card — next candidate revealed as the front flies off -->
+        <view wx:if="{{next}}" class="fl-heart-dv__back" aria-hidden="true">
+          <view class="fl-heart-card__photo" style="background-image: url('{{next.photo}}');">
+            <view class="fl-heart-card__photo-tint"></view>
+          </view>
+          <view class="fl-heart-card__overlay">
+            <view class="fl-heart-card__name">
+              {{next.displayName}}
+              <view wx:if="{{next.genderIcon}}" class="fl-gender-mark"><fl-icon name="{{next.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon></view>
+            </view>
+            <view class="fl-heart-card__meta">
+              <text>{{next.city}}</text>
+              <text class="fl-heart-card__meta-dot">·</text>
+              <text>{{next.occupation}}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- FRONT card — current candidate, draggable -->
+        <view
+          class="fl-heart-dv__front"
+          data-testid="heart-current-card"
+          style="transform: translate3d({{cardDragX}}px, {{cardDragY}}px, 0) rotate({{cardDragRotation}}deg); transition: {{cardDragging ? 'none' : 'transform 0.34s cubic-bezier(0.34,1.4,0.64,1)'}};"
+          bindtouchstart="onCardTouchStart"
+          bindtouchmove="onCardTouchMove"
+          bindtouchend="onCardTouchEnd"
+          bindtouchcancel="onCardTouchEnd">
+          <view class="fl-heart-card__photo" style="background-image: url('{{current.photo}}');">
+            <view class="fl-heart-card__photo-tint"></view>
+          </view>
+          <view wx:if="{{current.hasMultiplePhotos}}" class="fl-heart-card__bars">
+            <view
+              wx:for="{{current.photoItems}}"
+              wx:key="index"
+              class="fl-heart-dvphoto__bar {{index === detailPhotoIdx ? 'fl-heart-dvphoto__bar--on' : ''}}"></view>
+          </view>
+          <view class="fl-heart-card__overlay">
+            <view class="fl-heart-card__name">
+              {{current.displayName}}
+              <view wx:if="{{current.genderIcon}}" class="fl-gender-mark"><fl-icon name="{{current.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon></view>
+            </view>
+            <view class="fl-heart-card__meta">
+              <text>{{current.city}}</text>
+              <text class="fl-heart-card__meta-dot">·</text>
+              <text>{{current.occupation}}</text>
+              <text class="fl-heart-card__meta-dot">·</text>
+              <text class="fl-heart-card__seek">想认识 {{seekLabel}}</text>
+            </view>
+          </view>
+
+          <!-- Decision stamps -->
+          <text class="fl-heart-stamp fl-heart-stamp--like" style="opacity: {{likeOpacity}};">LIKE</text>
+          <text class="fl-heart-stamp fl-heart-stamp--skip" style="opacity: {{skipOpacity}};">SKIP</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- Floating top label -->
+    <view class="fl-heart-topfloat">
+      <view class="fl-hero__eyebrow fl-hero__eyebrow--float">
+        <view class="dot"></view>
+        <text>Heart Lobby · 心动的 Lobby</text>
+      </view>
+    </view>
+
+    <!-- Floating action trio: pass · expand · like -->
+    <view class="fl-heart-float-actions fl-heart-float-actions--trio">
+      <view class="fl-heart-act fl-heart-act--pass" data-testid="heart-skip-x-button" catchtap="onSkip">
+        <fl-icon name="x" size="26" color="#F2C12E"></fl-icon>
+      </view>
+      <view class="fl-heart-act fl-heart-act--expand" catchtap="toggleExpand">
+        <fl-icon name="{{expanded ? 'chev-up' : 'chev-down'}}" size="22" color="#FFFFFF"></fl-icon>
+      </view>
+      <view class="fl-heart-act fl-heart-act--like {{matchActionPending ? 'is-busy' : ''}}" data-testid="heart-like-button" catchtap="onLike">
+        <fl-icon name="heart-filled" size="26" color="#000000"></fl-icon>
+      </view>
+    </view>
+
+    <!-- ───────── It's a Match! takeover (fills the stage between bars) ───────── -->
+    <view wx:if="{{matchCelebrating}}" class="fl-match-scrim" data-testid="heart-match-banner">
+      <view class="fl-match-hearts" aria-hidden="true">
+        <view
+          wx:for="{{matchHearts}}"
+          wx:key="k"
+          class="fl-match-heart"
+          style="left: {{item.l}}%; top: {{item.t}}%; width: {{item.s}}px; height: {{item.s}}px; transform: rotate({{item.r}}deg); opacity: {{item.o}};"></view>
+      </view>
+      <view class="fl-match-full">
+        <view class="fl-match-full__head">
+          <view class="fl-match-full__title">It's a Match!</view>
+          <view class="fl-match-full__sub">{{matchedName}} 与你点赞了彼此</view>
+        </view>
+        <view class="fl-match-full__photos">
+          <view class="fl-match-ava" style="background-image: url('{{matchedPhoto}}');"></view>
+          <view class="fl-match-ava" style="background-image: url('{{mePhoto}}');"></view>
+        </view>
+        <view class="fl-match-full__actions">
+          <view class="fl-match-full__btn fl-match-full__btn--primary" data-testid="heart-match-detail-button" catchtap="openMatched">查看 TA 的资料</view>
+          <view class="fl-match-full__btn fl-match-full__btn--ghost" data-testid="heart-match-continue-button" catchtap="continueAfterMatch">继续划动</view>
+        </view>
+        <view class="fl-match-full__foot">在 Funky Lobby，你们找到了彼此 ✻</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- ───────── Fullscreen detail takeover (covers topbar + sub-nav) ───────── -->
+  <view wx:if="{{current}}" class="fl-heart-detail {{expanded ? 'fl-heart-detail--open' : ''}}" aria-hidden="{{expanded ? '' : 'true'}}">
+    <view class="fl-heart-detail__header">
+      <view class="fl-heart-detail__name">
+        {{current.displayName}}
+        <text wx:if="{{ageNum}}" class="fl-heart-detail__age">{{ageNum}}</text>
+        <view wx:if="{{current.genderIcon}}" class="fl-gender-mark"><fl-icon name="{{current.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon></view>
+      </view>
+    </view>
+
+    <scroll-view class="fl-heart-detail__scroll" scroll-y enable-flex="{{true}}">
+        <!-- 3:4 photo carousel -->
+        <view class="fl-heart-dvphoto">
+          <view class="fl-heart-dvphoto__img" style="background-image: url('{{current.photoItems[detailPhotoIdx]}}');">
+            <view class="fl-heart-card__photo-tint"></view>
+          </view>
+          <view wx:if="{{current.hasMultiplePhotos}}" class="fl-heart-dvphoto__bars">
+            <view
+              wx:for="{{current.photoItems}}"
+              wx:key="index"
+              class="fl-heart-dvphoto__bar {{index === detailPhotoIdx ? 'fl-heart-dvphoto__bar--on' : ''}}"></view>
+          </view>
+          <view wx:if="{{current.hasMultiplePhotos}}" class="fl-heart-dvphoto__zone fl-heart-dvphoto__zone--l" catchtap="detailPhotoPrev">
+            <view class="fl-heart-dvphoto__chev"><fl-icon name="back" size="20" color="#FFFFFF"></fl-icon></view>
+          </view>
+          <view wx:if="{{current.hasMultiplePhotos}}" class="fl-heart-dvphoto__zone fl-heart-dvphoto__zone--r" catchtap="detailPhotoNext">
+            <view class="fl-heart-dvphoto__chev"><fl-icon name="chev" size="20" color="#FFFFFF"></fl-icon></view>
+          </view>
+        </view>
+
+        <view class="fl-heart-detail__sub">
+          <text>{{current.city}}</text>
+          <text class="fl-heart-card__meta-dot">·</text>
+          <text>{{current.occupation}}</text>
+          <text class="fl-heart-card__meta-dot">·</text>
+          <text class="fl-heart-card__seek">想认识 {{seekLabel}}</text>
+        </view>
+
+        <!-- 交友目标 · Looking For -->
+        <view wx:if="{{current.datingGoal}}" class="fl-section">
+          <view class="fl-section__rule"></view>
+          <view class="fl-section__head">
+            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+            <view class="fl-section__head-col">
+              <text class="fl-section__label">交友目标 · Looking For</text>
+            </view>
+          </view>
+          <view class="fl-heart-goal-text">{{current.datingGoal}}</view>
+        </view>
+
+        <!-- About · 介绍 -->
+        <view wx:if="{{current.bio}}" class="fl-section">
+          <view class="fl-section__rule"></view>
+          <view class="fl-section__head">
+            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+            <view class="fl-section__head-col">
+              <text class="fl-section__label">About · 介绍</text>
+            </view>
+          </view>
+          <view class="fl-heart-cand-bio">{{current.bio}}</view>
+        </view>
+
+        <!-- Key Info · 关键信息 -->
+        <view class="fl-section">
+          <view class="fl-section__rule"></view>
+          <view class="fl-section__head">
+            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+            <view class="fl-section__head-col">
+              <text class="fl-section__label">Key Info · 关键信息</text>
+            </view>
+          </view>
+          <view class="fl-fact-list">
+            <view wx:if="{{current.occupation}}" class="fl-fact-row">
+              <fl-icon class="fl-fact-row__icon" name="briefcase" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
+              <text class="fl-fact-row__value">{{current.occupation}}</text>
+              <text class="fl-fact-row__label">职业 · Job</text>
+            </view>
+            <view wx:if="{{current.genderLabel}}" class="fl-fact-row">
+              <fl-icon class="fl-fact-row__icon" name="user" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
+              <text class="fl-fact-row__value">{{current.genderLabel}}</text>
+              <text class="fl-fact-row__label">性别 · Gender</text>
+            </view>
+            <view wx:if="{{current.city}}" class="fl-fact-row">
+              <fl-icon class="fl-fact-row__icon" name="pin" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
+              <text class="fl-fact-row__value">{{current.city}}</text>
+              <text class="fl-fact-row__label">居住地 · Location</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- Danger zone -->
+        <view class="fl-profile-danger">
+          <view class="fl-profile-danger__btn fl-profile-danger__btn--block" data-testid="heart-detail-block" catchtap="openBlockDialog">
+            <fl-icon name="x" size="15" color="#E5564B"></fl-icon>
+            屏蔽此用户
+          </view>
+        </view>
+
+        <view style="height: 124px;"></view>
+      </scroll-view>
+
+      <!-- Bottom action trio in detail -->
+      <view class="fl-heart-float-actions fl-heart-float-actions--trio">
+        <view class="fl-heart-act fl-heart-act--pass" catchtap="onSkip">
+          <fl-icon name="x" size="26" color="#F2C12E"></fl-icon>
+        </view>
+        <view class="fl-heart-act fl-heart-act--expand" catchtap="collapse">
+          <fl-icon name="chev-up" size="22" color="#FFFFFF"></fl-icon>
+        </view>
+        <view class="fl-heart-act fl-heart-act--like {{matchActionPending ? 'is-busy' : ''}}" catchtap="onLike">
+          <fl-icon name="heart-filled" size="26" color="#000000"></fl-icon>
+        </view>
+      </view>
+
+      <!-- Block confirm dialog -->
+      <view wx:if="{{blockDialog}}" class="fl-blockdlg-scrim" catchtap="closeBlockDialog">
+        <view class="fl-blockdlg" catchtap="noop">
+          <view class="fl-blockdlg__close" catchtap="closeBlockDialog">
+            <fl-icon name="x" size="22" color="rgba(242,193,46,0.7)"></fl-icon>
+          </view>
+          <view class="fl-blockdlg__title">要屏蔽{{current.displayName}}吗?</view>
+          <view class="fl-blockdlg__body">屏蔽后你们将不再出现在彼此的心动 Lobby 里，可随时在设置中解除。</view>
+          <view class="fl-blockdlg__actions">
+            <view class="fl-blockdlg__btn fl-blockdlg__btn--danger" data-testid="heart-block-confirm" catchtap="confirmBlock">是的，屏蔽</view>
+            <view class="fl-blockdlg__btn fl-blockdlg__btn--text" catchtap="closeBlockDialog">不，返回个人资料</view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+  <heart-subnav active="swipe"></heart-subnav>
 </view>

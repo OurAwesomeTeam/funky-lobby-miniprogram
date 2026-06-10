@@ -100,11 +100,8 @@
 
   <view class="fl-cta-bar">
     <view class="fl-cta-bar__price">{{ev.price}}<small>{{priceSub}}</small></view>
-    <view wx:if="{{ev.registered}}" class="fl-cta-bar__regtag" data-testid="detail-registered-bar">
-      <fl-icon name="sparkle" size="13" color="#F2C12E"></fl-icon>已报名
-    </view>
-    <view wx:if="{{ev.registered}}" class="fl-cta fl-cta--outline" style="width:auto;padding:0 18px;height:44px;" data-testid="detail-cancel-button" bindtap="cancelRegister">
-      取消报名 <fl-icon name="x" size="14" color="#F2C12E" stroke-width="1.8"></fl-icon>
+    <view wx:if="{{ev.registered}}" class="fl-cta fl-cta--outline" style="width:auto;padding:0 22px;height:44px;" data-testid="detail-cancel-button" bindtap="cancelRegister">
+      取消报名
     </view>
     <view wx:else class="fl-cta" style="width:auto;padding:0 22px;height:44px;" data-testid="detail-register-button" bindtap="goRegister">
       立即报名 <fl-icon name="arrow-right" size="14" color="#000000" stroke-width="1.8"></fl-icon>

@@ -34,7 +34,7 @@
       </view>
     </block>
 
-    <view class="fl-foot-caps">✻ Stay free &amp; stay funky ✻</view>
+    <view class="fl-foot-caps">✻ Stay free {{ '&' }} stay funky ✻</view>
   </scroll-view>
 
   <fl-tabbar active="profile"></fl-tabbar>

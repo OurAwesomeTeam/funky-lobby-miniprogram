@@ -1,95 +1,78 @@
 const api = require('../../../utils/api.js');
-const auth = require('../../../utils/auth.js');
 const realtime = require('../../../utils/realtime.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const heartProfileEvents = require('../../../utils/heart-profile-events.js');
 const heartMatchEvents = require('../../../utils/heart-match-events.js');
 const { createHeartLobbySession } = require('../../../utils/heart-lobby-session.js');
+const { decorateProfile } = require('../../../utils/heart-detail.js');
 
-const CARD_TARGET_HEIGHT = 540;
-const CARD_HANDLE_GAP = 12;
-const BOTTOM_TAB_HEIGHT = 60;
 const EMPTY_DECK_REFRESH_MS = 5000;
 const HEART_PROFILE_WATCH_REFRESH_MS = 350;
 const HEART_PROFILE_WATCH_RETRY_MS = 1000;
 const HEART_PROFILE_WATCH_READY_FALLBACK_MS = 1200;
-const CARD_SWIPE_TRIGGER_X = 86;
-const CARD_SWIPE_ACTIVATE_X = 12;
-const CARD_SWIPE_TAP_CANCEL = 8;
-const CARD_SWIPE_ROTATION_MAX = 12;
 
-function readWindowInfo() {
-  return wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+// Free-direction drag-to-decide. Threshold is the distance (px) the card must
+// travel from the press point before a release commits like (right) / skip (left).
+const CARD_SWIPE_THRESHOLD = 110;
+const CARD_SWIPE_ACTIVATE = 8; // px before a move counts as a drag (vs a tap)
+const CARD_TAP_MAX = 10; // movement under this on release is treated as a tap
+const CARD_ROTATION_MAX = 22;
+
+// Decorative wine hearts scattered behind the "It's a Match!" takeover.
+const MATCH_HEARTS = [
+  { l: 6, t: 9, s: 54, r: -16, o: 0.9 }, { l: 78, t: 6, s: 40, r: 14, o: 0.7 },
+  { l: 40, t: 4, s: 38, r: -8, o: 0.55 }, { l: 88, t: 30, s: 30, r: 22, o: 0.6 },
+  { l: 2, t: 38, s: 34, r: 10, o: 0.7 }, { l: 66, t: 46, s: 40, r: -18, o: 0.5 },
+  { l: 16, t: 62, s: 46, r: 12, o: 0.85 }, { l: 84, t: 66, s: 52, r: -14, o: 0.9 },
+  { l: 46, t: 76, s: 28, r: 6, o: 0.6 }, { l: 4, t: 84, s: 32, r: -10, o: 0.7 },
+  { l: 72, t: 88, s: 38, r: 16, o: 0.75 }, { l: 30, t: 92, s: 22, r: -6, o: 0.5 },
+  { l: 58, t: 20, s: 34, r: 8, o: 0.45 }, { l: 24, t: 30, s: 20, r: -12, o: 0.5 },
+  { l: 50, t: 13, s: 34, r: 18, o: 0.5 }, { l: 92, t: 16, s: 34, r: -10, o: 0.5 },
+  { l: 12, t: 22, s: 26, r: 6, o: 0.6 }, { l: 36, t: 24, s: 30, r: -16, o: 0.4 },
+  { l: 76, t: 26, s: 30, r: 12, o: 0.42 }, { l: 50, t: 38, s: 44, r: -8, o: 0.5 },
+  { l: 8, t: 52, s: 40, r: 14, o: 0.58 }, { l: 92, t: 48, s: 36, r: -12, o: 0.5 },
+  { l: 36, t: 54, s: 36, r: 8, o: 0.45 }, { l: 60, t: 60, s: 46, r: -16, o: 0.62 },
+  { l: 2, t: 70, s: 32, r: 10, o: 0.45 }, { l: 48, t: 64, s: 32, r: -6, o: 0.4 },
+  { l: 26, t: 74, s: 22, r: 16, o: 0.55 }, { l: 66, t: 78, s: 32, r: -10, o: 0.45 },
+  { l: 90, t: 82, s: 40, r: 8, o: 0.55 }, { l: 14, t: 96, s: 18, r: -14, o: 0.45 },
+  { l: 54, t: 94, s: 16, r: 10, o: 0.4 },
+];
+
+function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+function ageNumFromRange(ageRange) {
+  // ageRange is like "28 岁 · 双鱼座"; pull the leading number.
+  const m = (ageRange || '').match(/\d+/);
+  return m ? m[0] : '';
 }
 
-function readSafeAreaBottomInset(win) {
-  if (win.safeArea && win.screenHeight) {
-    return Math.max(0, win.screenHeight - win.safeArea.bottom);
-  }
-  const app = typeof getApp === 'function' ? getApp() : null;
-  return Math.max(0, (app && app.globalData && app.globalData.safeAreaBottomInset) || 0);
-}
-
-function readStatusBarHeight(win) {
-  const app = typeof getApp === 'function' ? getApp() : null;
-  return Math.max(0, (win && win.statusBarHeight) || (app && app.globalData && app.globalData.statusBarHeight) || 0);
-}
-
-function readMenuButtonBottom() {
-  const app = typeof getApp === 'function' ? getApp() : null;
-  const fallback = app && app.globalData && app.globalData.menuButtonRect;
-  try {
-    const rect = wx.getMenuButtonBoundingClientRect && wx.getMenuButtonBoundingClientRect();
-    return Math.max(0, (rect && rect.bottom) || (fallback && fallback.bottom) || 0);
-  } catch (e) {
-    return Math.max(0, (fallback && fallback.bottom) || 0);
-  }
-}
-
-function sheetLayout(rectHeight) {
-  const win = readWindowInfo();
-  const winH = win.windowHeight || 640;
-  const statusBarHeight = readStatusBarHeight(win);
-  const safeAreaBottomInset = readSafeAreaBottomInset(win);
-  const bottomOffset = BOTTOM_TAB_HEIGHT + safeAreaBottomInset;
-  const topReserve = Math.max(statusBarHeight + 12, readMenuButtonBottom() + 10);
-  const availableH = Math.max(320, Math.round(winH - bottomOffset - topReserve));
-  const baseH = Math.max(320, Math.round(rectHeight || winH));
-  return {
-    height: Math.min(baseH, availableH),
-    top: topReserve,
-    topPad: 10,
-  };
+function shortName(name) {
+  return (name || '').split(' ')[0];
 }
 
 // Converted from a Page to a Component: one of the views hosted by
-// pages/home/home, toggled with `hidden`. The 我的心动 panel opens as a
-// viewport-fixed full-screen layer over the Lobby view.
+// pages/home/home, toggled with `hidden`. The my-heart panel that used to live
+// here now opens via the heart sub-nav.
 Component({
   options: { styleIsolation: 'apply-shared' },
   data: {
-    current: null, seekLabel: '',
+    current: null, next: null, seekLabel: '',
     hasMatch: false, loading: true, empty: false, needsProfile: false,
     matchCelebrating: false, matchActionPending: false,
-    cardDragging: false, cardDragX: 0, cardDragY: 0, cardDragRotation: 0, cardSwipeIntent: '',
-    cardHeight: CARD_TARGET_HEIGHT,
-    // 我的心动 panel: sheetY is the panel's translateY in px (0 = open,
-    // sheetClosedY = fully closed below the fold).
-    sheetH: 0, sheetClosedY: 0, sheetY: 0, sheetTop: 0, sheetTopPad: 10,
-    sheetOpen: false, sheetVisible: false, sheetDragging: false,
+    // drag gesture state
+    cardDragging: false, cardDragX: 0, cardDragY: 0, cardDragRotation: 0,
+    likeOpacity: 0, skipOpacity: 0,
+    // fullscreen detail
+    expanded: false, detailPhotoIdx: 0, ageNum: '',
+    blockDialog: false,
+    // match takeover
+    matchedName: '', matchedPhoto: '', mePhoto: '',
+    matchHearts: MATCH_HEARTS.map(function (h, i) { return Object.assign({ k: i }, h); }),
   },
 
   lifetimes: {
     attached() {
       this.ensureSession();
-      const layout = sheetLayout();
-      const h = layout.height;
-      this.setData({ sheetH: h, sheetClosedY: h, sheetY: h, sheetTop: layout.top, sheetTopPad: layout.topPad }, () => {
-        wx.nextTick(() => {
-          this.syncSheetMetrics();
-          this.syncCardMetrics();
-        });
-      });
     },
 
     detached() {
@@ -98,23 +81,14 @@ Component({
     },
   },
 
-  pageLifetimes: {
-    resize() {
-      this.syncSheetMetrics();
-      this.syncCardMetrics();
-    },
-  },
-
   methods: {
     ensureSession() {
       if (this._session) return this._session;
       this._session = createHeartLobbySession({
         api,
-        auth,
         realtime,
         heartProfileEvents,
         heartMatchEvents,
-        loginContext: this,
         deckLimit: 30,
         emptyDeckRefreshMs: EMPTY_DECK_REFRESH_MS,
         watchRefreshMs: HEART_PROFILE_WATCH_REFRESH_MS,
@@ -122,26 +96,86 @@ Component({
         watchReadyFallbackMs: HEART_PROFILE_WATCH_READY_FALLBACK_MS,
         getViewState: () => this.data,
         setViewState: (patch, options) => {
-          this.setData(patch, () => {
-            if (options && options.afterRender) wx.nextTick(() => this.syncCardMetrics());
-          });
+          this.applyViewState(patch, options);
         },
         resetCardDrag: () => this.resetCardDrag(),
-        openMineSheet: () => this.openMineSheet(),
-        openEditor: () => overlayRouter.open('/pages/heart-edit/heart-edit'),
+        // the my-heart panel now lives behind the sub-nav; route there instead.
+        openMineSheet: () => overlayRouter.replaceAll('/pages/my-heart/my-heart?tab=results'),
+        // First-time creation goes through the step-by-step wizard. Editing an
+        // existing profile (empty-deck CTA, my-heart) still routes to heart-edit.
+        openEditor: () => overlayRouter.open('/pages/heart-wizard/heart-wizard'),
         showToast: (opts) => wx.showToast(opts),
       });
       return this._session;
     },
 
-    // Called by the host when this view becomes visible. Fetch only the first
-    // time unless the user's heart profile has changed since the last deck load.
+    // Intercepts the session's view-state patches so we can decorate `current`
+    // (photo carousel, gender icon, age, seeking label, …), derive the back
+    // card, and populate the match takeover — without touching session wiring.
+    applyViewState(patch, options) {
+      patch = patch || {};
+      options = options || {};
+      const next = Object.assign({}, patch);
+
+      if (Object.prototype.hasOwnProperty.call(patch, 'current')) {
+        const decorated = patch.current ? decorateProfile(patch.current) : null;
+        next.current = decorated;
+        next.ageNum = decorated ? ageNumFromRange(decorated.ageRange) : '';
+        next.next = this.deriveNextCard(decorated);
+        // A new candidate resets the detail carousel + collapses the sheet.
+        const prevId = this.data.current && (this.data.current.id || this.data.current._id);
+        const nextId = decorated && (decorated.id || decorated._id);
+        if (String(prevId || '') !== String(nextId || '')) {
+          next.detailPhotoIdx = 0;
+          next.expanded = false;
+          next.blockDialog = false;
+        }
+      }
+
+      if (patch.matchCelebrating) {
+        const matched = this._session && this._session.getMatchedProfile && this._session.getMatchedProfile();
+        const cur = next.current || this.data.current;
+        const matchedPhoto = (matched && matched.photo) || (cur && cur.photo) || '';
+        const matchedName = shortName((matched && matched.displayName) || (cur && cur.displayName) || '');
+        let mePhoto = '';
+        try {
+          const g = getApp().globalData || {};
+          mePhoto = (g.user && g.user.avatar) || '';
+        } catch (e) { mePhoto = ''; }
+        next.matchedName = matchedName;
+        next.matchedPhoto = matchedPhoto;
+        next.mePhoto = mePhoto || matchedPhoto;
+      }
+
+      this.setData(next, () => {
+        if (options.afterRender) wx.nextTick(() => {});
+      });
+    },
+
+    // Peek the upcoming deck card (purely decorative back card) without
+    // mutating session state. getDebugState() exposes the live deck + index.
+    deriveNextCard(decoratedCurrent) {
+      try {
+        const state = this._session && this._session.getDebugState && this._session.getDebugState();
+        const deck = state && state.deck;
+        if (!deck || !deck.length) return null;
+        const idx = state.idx || 0;
+        const raw = deck[(idx + 1) % deck.length];
+        if (!raw) return null;
+        const curId = decoratedCurrent && (decoratedCurrent.id || decoratedCurrent._id);
+        const rawId = raw.id || raw._id;
+        if (String(rawId || '') === String(curId || '')) return null;
+        return decorateProfile(raw);
+      } catch (e) {
+        return null;
+      }
+    },
+
+    // Called by the host when this view becomes visible.
     activate() {
       const session = this.ensureSession();
-      // Home view components stay mounted while hidden; clear transient sheet state on re-entry.
-      this.resetSheetState();
-      this.syncSheetMetrics();
-      this.syncCardMetrics();
+      this.resetCardDrag();
+      this.setData({ expanded: false, blockDialog: false });
       session.activate();
     },
 
@@ -149,102 +183,31 @@ Component({
       this.ensureSession().deactivate();
     },
 
-    reloadMine() {
-      const mine = this.selectComponent('#heartMine');
-      if (mine && mine.reload) mine.reload();
-    },
-
-    syncSheetMetrics() {
-      const query = this.createSelectorQuery && this.createSelectorQuery();
-      if (!query) return;
-      query.select('.screen').boundingClientRect((rect) => {
-        if (!rect || !rect.height) return;
-        const layout = sheetLayout(rect.height);
-        const h = layout.height;
-        const y = this.data.sheetOpen ? 0 : h;
-        if (
-          h === this.data.sheetH &&
-          y === this.data.sheetY &&
-          h === this.data.sheetClosedY &&
-          layout.top === this.data.sheetTop &&
-          layout.topPad === this.data.sheetTopPad
-        ) return;
-        this.setData({ sheetH: h, sheetClosedY: h, sheetY: y, sheetTop: layout.top, sheetTopPad: layout.topPad });
-      }).exec();
-    },
-
-    syncCardMetrics() {
-      const query = this.createSelectorQuery && this.createSelectorQuery();
-      if (!query) return;
-      query.select('.fl-heart-deck').boundingClientRect();
-      query.select('.fl-mine-handle').boundingClientRect();
-      query.select('.screen').boundingClientRect();
-      query.exec((res) => {
-        const deck = res && res[0];
-        const handle = res && res[1];
-        const screen = res && res[2];
-        if (!deck || !screen || typeof deck.top !== 'number') return;
-        const stopTop = handle && handle.top ? handle.top : screen.bottom;
-        const available = Math.floor(stopTop - deck.top - CARD_HANDLE_GAP);
-        if (!isFinite(available) || available <= 0) return;
-        const nextHeight = Math.round(Math.min(CARD_TARGET_HEIGHT, available));
-        if (nextHeight === this.data.cardHeight) return;
-        this.setData({ cardHeight: nextHeight });
-      });
-    },
-
     load(options) {
       return this.ensureSession().load(options);
     },
 
-    startHeartProfileWatch() {
-      this.ensureSession().startHeartProfileWatch();
-    },
+    startHeartProfileWatch() { this.ensureSession().startHeartProfileWatch(); },
+    stopHeartProfileWatch() { this.ensureSession().stopHeartProfileWatch(); },
+    startEmptyDeckRefresh() { this.ensureSession().startEmptyDeckRefresh(); },
+    stopEmptyDeckRefresh() { this.ensureSession().stopEmptyDeckRefresh(); },
 
-    stopHeartProfileWatch() {
-      this.ensureSession().stopHeartProfileWatch();
-    },
+    // ── Decisions ──
+    onSkip() { this.skipCurrent(); },
+    skipCurrent() { return this.ensureSession().skipCurrent(); },
+    skipProfileFromDetail(id) { return this.ensureSession().skipProfileFromDetail(id); },
+    blockProfileFromDetail(id) { return this.ensureSession().blockProfileFromDetail(id); },
+    onLike() { this.ensureSession().likeCurrent(); },
+    likeCurrent(cur) { return this.ensureSession().likeCurrent(cur); },
 
-    startEmptyDeckRefresh() {
-      this.ensureSession().startEmptyDeckRefresh();
-    },
-
-    stopEmptyDeckRefresh() {
-      this.ensureSession().stopEmptyDeckRefresh();
-    },
-
-    onSkip() {
-      this.skipCurrent();
-    },
-
-    skipCurrent() {
-      return this.ensureSession().skipCurrent();
-    },
-
-    skipProfileFromDetail(id) {
-      return this.ensureSession().skipProfileFromDetail(id);
-    },
-
-    blockProfileFromDetail(id) {
-      return this.ensureSession().blockProfileFromDetail(id);
-    },
-
-    onLike() {
-      this.ensureSession().likeCurrent();
-    },
-
-    likeCurrent(cur) {
-      return this.ensureSession().likeCurrent(cur);
-    },
-
+    // ── Free-direction drag gesture ──
     onCardTouchStart(e) {
-      if (!this.data.current || this.data.matchCelebrating || this.data.matchActionPending) return;
+      if (!this.data.current || this.data.matchCelebrating || this.data.matchActionPending || this.data.expanded) return;
       const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
       if (!t) return;
       this._cardTouchStartX = t.clientX;
       this._cardTouchStartY = t.clientY;
       this._cardTouchDragged = false;
-      this._skipNextCardTap = false;
     },
 
     onCardTouchMove(e) {
@@ -253,16 +216,17 @@ Component({
       if (!t) return;
       const dx = t.clientX - this._cardTouchStartX;
       const dy = t.clientY - this._cardTouchStartY;
-      if (!this._cardTouchDragged && Math.abs(dx) < CARD_SWIPE_ACTIVATE_X) return;
-      if (Math.abs(dx) < Math.abs(dy)) return;
+      if (!this._cardTouchDragged && Math.max(Math.abs(dx), Math.abs(dy)) < CARD_SWIPE_ACTIVATE) return;
       this._cardTouchDragged = true;
-      const rotate = Math.max(-CARD_SWIPE_ROTATION_MAX, Math.min(CARD_SWIPE_ROTATION_MAX, dx / 12));
+      const rotate = Math.max(-CARD_ROTATION_MAX, Math.min(CARD_ROTATION_MAX, dx * 0.05));
+      const progress = clamp01(Math.max(Math.abs(dx), Math.abs(dy)) / CARD_SWIPE_THRESHOLD);
       this.setData({
         cardDragging: true,
         cardDragX: Math.round(dx),
-        cardDragY: Math.round(dy * 0.16),
+        cardDragY: Math.round(dy),
         cardDragRotation: Math.round(rotate * 10) / 10,
-        cardSwipeIntent: dx < 0 ? 'skip' : 'like',
+        likeOpacity: dx >= 0 ? progress : 0,
+        skipOpacity: dx < 0 ? progress : 0,
       });
     },
 
@@ -271,156 +235,112 @@ Component({
       const t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
       const dx = t ? t.clientX - this._cardTouchStartX : this.data.cardDragX;
       const dy = t ? t.clientY - this._cardTouchStartY : this.data.cardDragY;
-      const dragged = this._cardTouchDragged || Math.abs(dx) > CARD_SWIPE_TAP_CANCEL || Math.abs(dy) > CARD_SWIPE_TAP_CANCEL;
+      const startX = this._cardTouchStartX;
+      const dragged = this._cardTouchDragged;
       this._cardTouchStartX = undefined;
       this._cardTouchStartY = undefined;
       this._cardTouchDragged = false;
-      if (!dragged) {
+
+      const moved = Math.sqrt(dx * dx + dy * dy);
+      const outside = Math.max(Math.abs(dx), Math.abs(dy)) > CARD_SWIPE_THRESHOLD;
+
+      if (!outside) {
+        // Near-stationary tap → navigate the current person's photos by half.
+        if (!dragged && moved < CARD_TAP_MAX) {
+          this.navigateFrontPhoto(startX, t);
+        }
         this.resetCardDrag();
-        return;
-      }
-      this.ignoreNextCardTap();
-      if (Math.abs(dx) >= CARD_SWIPE_TRIGGER_X && Math.abs(dx) > Math.abs(dy)) {
-        this.resetCardDrag();
-        if (dx < 0) this.skipCurrent();
-        else this.onLike();
         return;
       }
       this.resetCardDrag();
+      if (dx < 0) this.skipCurrent();
+      else this.onLike();
     },
 
-    ignoreNextCardTap() {
-      this._skipNextCardTap = true;
-      if (this._cardTapIgnoreTimer) clearTimeout(this._cardTapIgnoreTimer);
-      this._cardTapIgnoreTimer = setTimeout(() => {
-        this._skipNextCardTap = false;
-        this._cardTapIgnoreTimer = null;
-      }, 120);
+    // Tap on the left/right half of the front photo to step through photos.
+    navigateFrontPhoto(startX, touch) {
+      const cur = this.data.current;
+      if (!cur || !cur.hasMultiplePhotos) return;
+      const n = (cur.photoItems || []).length;
+      if (n <= 1) return;
+      const x = startX !== undefined ? startX : (touch ? touch.clientX : 0);
+      const half = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).windowWidth / 2;
+      const left = x < half;
+      const idx = left
+        ? (this.data.detailPhotoIdx - 1 + n) % n
+        : (this.data.detailPhotoIdx + 1) % n;
+      this.setData({ detailPhotoIdx: idx });
     },
 
     resetCardDrag() {
-      if (!this.data.cardDragging && !this.data.cardDragX && !this.data.cardDragY && !this.data.cardDragRotation && !this.data.cardSwipeIntent) return;
-      this.setData({ cardDragging: false, cardDragX: 0, cardDragY: 0, cardDragRotation: 0, cardSwipeIntent: '' });
-    },
-
-    showProfileRequired() {
+      if (!this.data.cardDragging && !this.data.cardDragX && !this.data.cardDragY
+        && !this.data.cardDragRotation && !this.data.likeOpacity && !this.data.skipOpacity) return;
       this.setData({
-        current: null, seekLabel: '', hasMatch: false, matchCelebrating: false,
-        matchActionPending: false, loading: false, empty: true, needsProfile: true,
+        cardDragging: false, cardDragX: 0, cardDragY: 0, cardDragRotation: 0,
+        likeOpacity: 0, skipOpacity: 0,
       });
     },
 
-    showCreateProfileRequired() {
-      wx.showToast({ title: '请先创建资料', icon: 'none' });
-      this.showProfileRequired();
+    // ── Fullscreen detail ──
+    toggleExpand() {
+      if (this.data.expanded) this.collapse();
+      else this.setData({ expanded: true });
+    },
+    collapse() {
+      this.setData({ expanded: false, blockDialog: false });
+    },
+    detailPhotoPrev() {
+      const cur = this.data.current;
+      const n = cur && cur.photoItems ? cur.photoItems.length : 0;
+      if (n <= 1) return;
+      this.setData({ detailPhotoIdx: (this.data.detailPhotoIdx - 1 + n) % n });
+    },
+    detailPhotoNext() {
+      const cur = this.data.current;
+      const n = cur && cur.photoItems ? cur.photoItems.length : 0;
+      if (n <= 1) return;
+      this.setData({ detailPhotoIdx: (this.data.detailPhotoIdx + 1) % n });
     },
 
-    // ---- 我的心动 panel: swipe up on the handle to open it full screen ----
-    onSheetTouchStart(e) {
-      if (!this.data.sheetOpen && !auth.isLoggedIn()) {
-        this._loginRequiredForSheet = true;
-        return;
-      }
-      const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-      if (!t) return;
-      this._startY = t.clientY;
-      this._baseY = this.data.sheetY;
-      this._startOpen = this.data.sheetOpen;
-      this._tapToggles = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.sheetToggle === 'true';
-      this._dragged = false;
-      this._lastDy = 0;
-      this.setData({ sheetDragging: true, sheetVisible: true });
+    // ── Block confirm dialog ──
+    openBlockDialog() { this.setData({ blockDialog: true }); },
+    closeBlockDialog() { this.setData({ blockDialog: false }); },
+    confirmBlock() {
+      const cur = this.data.current;
+      const id = cur && (cur.id || cur._id);
+      this.setData({ blockDialog: false, expanded: false });
+      if (id) this.blockProfileFromDetail(id);
+    },
+    noop() {},
+
+    showProfileRequired() {
+      this.setData({
+        current: null, next: null, seekLabel: '', hasMatch: false,
+        matchCelebrating: false, matchActionPending: false,
+        loading: false, empty: true, needsProfile: true,
+        expanded: false, blockDialog: false,
+      });
     },
 
-    onSheetTouchMove(e) {
-      if (this._loginRequiredForSheet) return;
-      const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
-      if (!t) return;
-      const dy = t.clientY - this._startY;
-      this._lastDy = dy;
-      if (Math.abs(dy) > 6) this._dragged = true;
-      let y = this._baseY + dy;
-      if (y < 0) y = 0;
-      if (y > this.data.sheetClosedY) y = this.data.sheetClosedY;
-      this.setData({ sheetY: y });
-    },
-
-    onSheetTouchEnd() {
-      if (this._loginRequiredForSheet) {
-        this._loginRequiredForSheet = false;
-        this.openSheet();
-        return;
-      }
-      // The outer handle supports tap-to-toggle. The full-screen title bar only
-      // reacts to drags, so tapping the title does not close the panel.
-      if (!this._dragged) {
-        if (this._tapToggles) {
-          if (this.data.sheetOpen) this.closeSheet(); else this.openSheet();
-        } else {
-          this.openSheet();
-        }
-        return;
-      }
-      const FLICK = 24; // px — a gentle swipe past this clearly shows intent
-      const dy = this._lastDy || 0;
-      if (this._startOpen) {
-        // Started open: keep open unless clearly dragged down.
-        if (dy > FLICK) this.closeSheet(); else this.openSheet();
-      } else {
-        // Started closed: a light upward swipe opens it.
-        if (dy < -FLICK) this.openSheet(); else this.closeSheet();
-      }
-    },
-
-    openSheet() {
-      this.ensureSession().openMineWithProfileGate();
-    },
-
-    openMineSheet() {
-      this.syncSheetMetrics();
-      this.setData({ sheetDragging: false, sheetVisible: true, sheetY: 0, sheetOpen: true });
-      this.reloadMine();
-    },
-
-    resetSheetState() {
-      const y = this.data.sheetClosedY || this.data.sheetH;
-      if (!this.data.sheetOpen && !this.data.sheetVisible && !this.data.sheetDragging && this.data.sheetY === y) return;
-      this.setData({ sheetDragging: false, sheetVisible: false, sheetY: y, sheetOpen: false });
-    },
-
-    closeSheet() {
-      const y = this.data.sheetClosedY || this.data.sheetH;
-      this.setData({ sheetDragging: false, sheetY: y, sheetOpen: false });
-      setTimeout(() => { if (!this.data.sheetOpen) this.setData({ sheetVisible: false }); }, 280);
-    },
-
-    openCandidate() {
-      if (this._skipNextCardTap) {
-        this._skipNextCardTap = false;
-        if (this._cardTapIgnoreTimer) {
-          clearTimeout(this._cardTapIgnoreTimer);
-          this._cardTapIgnoreTimer = null;
-        }
-        return;
-      }
-      if (this.data.current) overlayRouter.open('/pages/candidate/candidate?id=' + this.data.current.id + '&from=heart');
-    },
+    // ── Match takeover ──
     openMatched() {
       const matched = this.ensureSession().getMatchedProfile();
       if (matched && matched.profileId) {
         overlayRouter.open('/pages/candidate/candidate?id=' + matched.profileId + '&matched=1&from=heart');
         return;
       }
-      this.openCandidate();
+      if (this.data.current) {
+        overlayRouter.open('/pages/candidate/candidate?id=' + (this.data.current.id || this.data.current._id) + '&from=heart');
+      }
     },
     continueAfterMatch() {
       this.ensureSession().continueAfterMatch();
     },
     dismissMatch() { this.continueAfterMatch(); },
+
     goEdit() {
       this.ensureSession().openCreateProfileAfterLogin();
     },
-
     openCreateProfileAfterLogin() {
       return this.ensureSession().openCreateProfileAfterLogin();
     },
