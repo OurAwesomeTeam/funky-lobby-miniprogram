@@ -57,7 +57,7 @@ Component({
   options: { styleIsolation: 'apply-shared' },
   data: {
     current: null, next: null, seekLabel: '',
-    hasMatch: false, loading: true, empty: false, needsProfile: false,
+    hasMatch: false, loading: true, empty: false, needsProfile: false, loadError: false,
     matchCelebrating: false, matchActionPending: false,
     // drag gesture state
     cardDragging: false, cardDragX: 0, cardDragY: 0, cardDragRotation: 0,
@@ -185,6 +185,10 @@ Component({
 
     load(options) {
       return this.ensureSession().load(options);
+    },
+
+    retryLoad() {
+      return this.ensureSession().load({ refresh: true });
     },
 
     startHeartProfileWatch() { this.ensureSession().startHeartProfileWatch(); },
@@ -317,7 +321,7 @@ Component({
       this.setData({
         current: null, next: null, seekLabel: '', hasMatch: false,
         matchCelebrating: false, matchActionPending: false,
-        loading: false, empty: true, needsProfile: true,
+        loading: false, empty: true, needsProfile: true, loadError: false,
         expanded: false, blockDialog: false,
       });
     },

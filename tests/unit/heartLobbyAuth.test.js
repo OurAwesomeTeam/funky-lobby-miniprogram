@@ -339,6 +339,56 @@ async function testCreateProfileButtonStillOpensEditorWhenMissing() {
   assert.deepStrictEqual(opened, ['/pages/heart-wizard/heart-wizard']);
 }
 
+async function testBrowseServerErrorShowsRetryState() {
+  resetGlobals();
+  let fail = true;
+  const view = loadHeartView({
+    api: {
+      browseHeartProfiles() {
+        if (fail) return Promise.reject({ code: 500, msg: 'internal_error' });
+        return Promise.resolve([card('fresh-target')]);
+      },
+    },
+    auth: {
+      isLoggedIn: () => true,
+      ensureLogin: () => Promise.resolve(true),
+    },
+  });
+
+  view.load();
+  await flushAll();
+  assert.strictEqual(view.data.loadError, true);
+  assert.strictEqual(view.data.loading, false);
+  assert.strictEqual(view.data.needsProfile, false);
+  assert.strictEqual(view.data.current, null);
+
+  // The retry CTA in the error state reloads and clears the error.
+  fail = false;
+  view.retryLoad();
+  await flushAll();
+  assert.strictEqual(view.data.loadError, false);
+  assert.strictEqual(view.data.current.id, 'fresh-target');
+  assert.strictEqual(view.data.empty, false);
+}
+
+async function testBrowseNoProfileShowsGateNotRetryState() {
+  resetGlobals();
+  const view = loadHeartView({
+    api: {
+      browseHeartProfiles: () => Promise.reject({ code: 404, msg: 'no_profile' }),
+    },
+    auth: {
+      isLoggedIn: () => true,
+      ensureLogin: () => Promise.resolve(true),
+    },
+  });
+
+  view.load();
+  await flushAll();
+  assert.strictEqual(view.data.needsProfile, true);
+  assert.strictEqual(view.data.loadError, false);
+}
+
 async function testActivateRefreshesExhaustedDeck() {
   resetGlobals();
   const calls = [];
@@ -612,6 +662,8 @@ async function testBrowseSwapsCloudPhotosForTempUrls() {
   await test('详情页屏蔽只会移除匹配的当前卡', testDetailBlockRemovesMatchingCurrentCardOnly);
   await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeckAfterRemovingCurrent);
   await test('创建资料按钮在登录后无资料时进入创建向导', testCreateProfileButtonStillOpensEditorWhenMissing);
+  await test('browse 服务端失败显示加载失败并可重试', testBrowseServerErrorShowsRetryState);
+  await test('browse 返回 no_profile 走创建门禁而不是加载失败态', testBrowseNoProfileShowsGateNotRetryState);
   await test('划完候选后重新进入 Heart Lobby 会刷新候选', testActivateRefreshesExhaustedDeck);
   await test('公开心动资料变化会通过 watch 刷新当前 deck', testProfileWatchRefreshesDeckOnChange);
   await test('心动资料 watch 首次未启动时会重试', testProfileWatchRetriesWhenStartReturnsEmpty);

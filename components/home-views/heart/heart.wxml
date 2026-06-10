@@ -49,6 +49,15 @@
     </view>
   </block>
 
+  <!-- ───────── Load error (browse failed for a non-gate reason) ───────── -->
+  <view wx:elif="{{loadError && !loading}}" class="fl-heart-empty">
+    <view class="fl-heart-empty__title">加载失败</view>
+    <view class="fl-heart-empty__text">网络好像开小差了，点一下再试。</view>
+    <view class="fl-cta fl-cta--outline" style="width:auto;display:inline-flex;padding:0 24px;height:46px;" data-testid="heart-load-retry" bindtap="retryLoad">
+      重新加载 <fl-icon name="arrow-right" size="13" color="#F2C12E" stroke-width="1.8"></fl-icon>
+    </view>
+  </view>
+
   <!-- ───────── Empty deck ───────── -->
   <view wx:elif="{{empty && !loading}}" class="fl-heart-empty">
     <view class="fl-heart-empty__title">今天的人划完啦</view>

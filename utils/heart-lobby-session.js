@@ -121,6 +121,7 @@ function createHeartLobbySession(adapter) {
       loading: false,
       empty: true,
       needsProfile: true,
+      loadError: false,
     }, { afterRender: true });
   }
 
@@ -162,7 +163,11 @@ function createHeartLobbySession(adapter) {
         state.idx = 0;
         render();
       }
-      setViewState({ loading: !silent, needsProfile: false });
+      // Silent background refreshes keep an existing error banner up instead of
+      // flickering it away while the retry is still in flight.
+      const startPatch = { loading: !silent, needsProfile: false };
+      if (!silent) startPatch.loadError = false;
+      setViewState(startPatch);
     }
 
     const browse = api.browseHeartProfiles || (() => Promise.resolve([]));
@@ -171,7 +176,7 @@ function createHeartLobbySession(adapter) {
       state.idx = 0;
       state.profileVersionSeen = heartProfileEvents.currentVersion();
       render();
-      setViewState({ loading: false, needsProfile: false });
+      setViewState({ loading: false, needsProfile: false, loadError: false });
       return true;
     }).catch((error) => {
       if (error && (error.msg === 'no_profile' || error.msg === 'logged_out')) {
@@ -183,7 +188,10 @@ function createHeartLobbySession(adapter) {
         state.idx = 0;
         render();
       }
-      setViewState({ loading: false, needsProfile: false });
+      // Server failures (e.g. browse 500) are an error state, not an empty
+      // deck — but only when there is no card left to show.
+      const current = (state.deck || [])[state.idx];
+      setViewState({ loading: false, needsProfile: false, loadError: !current });
       return false;
     }).then((result) => {
       state.loadingDeck = false;
