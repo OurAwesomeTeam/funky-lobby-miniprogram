@@ -52,6 +52,7 @@ function createHeartLobbySession(adapter) {
   const realtime = adapter.realtime || {};
   const heartProfileEvents = adapter.heartProfileEvents || { currentVersion: () => 0 };
   const heartMatchEvents = adapter.heartMatchEvents || { consumePendingMatch: () => null };
+  const getOpenid = adapter.getOpenid || (() => null);
   const deckLimit = adapter.deckLimit || DEFAULT_DECK_LIMIT;
   const emptyDeckRefreshMs = adapter.emptyDeckRefreshMs || DEFAULT_EMPTY_DECK_REFRESH_MS;
   const watchRefreshMs = adapter.watchRefreshMs || DEFAULT_WATCH_REFRESH_MS;
@@ -95,6 +96,10 @@ function createHeartLobbySession(adapter) {
   }
 
   function render(options) {
+    // 庆祝接管层显示期间,后台 deck 渲染(activate 并发加载/补卡/watch 刷新)不得
+    // 把它关掉或在其下换卡;关闭只由"继续划动/返回/屏蔽"等显式动作触发,
+    // 那些路径都先清 matchCelebrating 再渲染。
+    if (viewState().matchCelebrating) return;
     const deck = state.deck || [];
     const current = deck[state.idx] || null;
     setViewState({
@@ -272,7 +277,11 @@ function createHeartLobbySession(adapter) {
       const likeHeartUser = api.likeHeartUser || (() => Promise.resolve({ matched: false }));
       Promise.resolve(likeHeartUser(id)).then((result) => {
         if (result && result.matched) {
-          showMatchCelebration(current, result.profile);
+          // Match 弹层统一由 checkIncomingMatch(互相列表新增成员)触发 ——
+          // 与"先点赞方"经 attitudes watch 是同一条路径;这里只主动促发一次,
+          // 不再从点赞响应直弹。当前卡保持不动,弹层会带着对方卡片接管。
+          setViewState({ matchActionPending: false });
+          checkIncomingMatch();
         } else {
           setViewState({ matchActionPending: false });
           removeCardFromDeck(current);
@@ -311,12 +320,6 @@ function createHeartLobbySession(adapter) {
     removeCardFromDeck(data.current);
     refillDeckIfEmpty();
     return true;
-  }
-
-  function consumePendingMatch() {
-    const pending = heartMatchEvents.consumePendingMatch();
-    if (!pending) return false;
-    return showMatchCelebration(null, pending.profile || pending, pending.origin || '');
   }
 
   function continueAfterMatch() {
@@ -431,24 +434,36 @@ function createHeartLobbySession(adapter) {
   // 在云端成立,这里感知后在划卡视图实时弹出庆祝层。需要 attitudes 配置自定义
   // 读规则(read: doc._openid == auth.openid || doc.toOpenid == auth.openid;
   // 写权限保持服务端专属);未配置时 watch 静默失败重试,不影响任何主流程。──
+  function scheduleIncomingMatchWatchRetry() {
+    if (!state.active || state.incomingMatchWatchRetryTimer) return;
+    state.incomingMatchWatchRetryTimer = setTimeoutFn(() => {
+      state.incomingMatchWatchRetryTimer = null;
+      if (state.active) startIncomingMatchWatch();
+    }, watchRetryMs);
+  }
+
   function startIncomingMatchWatch() {
     if (state.incomingMatchWatcher || state.incomingMatchWatchRetryTimer) return;
+    // 自定义安全规则要求客户端查询条件可被规则证明覆盖,裸查询会被拒:
+    // 只监听"指向我的来赞"(toOpenid == 我)。本人发出的点赞不需要监听 ——
+    // matched 响应会主动促发 checkIncomingMatch。openid 未就绪时延后重试。
+    const openid = getOpenid();
+    if (!openid) {
+      scheduleIncomingMatchWatchRetry();
+      return;
+    }
     const startWatch = realtime.startCollectionWatch || (() => null);
     state.incomingMatchWatcher = startWatch({
       collection: 'attitudes',
-      where: { attitude: 'like' }, // 读规则已把可见行限定为"与我相关"
+      where: { toOpenid: openid, attitude: 'like' },
       debounceMs: watchRefreshMs,
       onRefresh: () => { checkIncomingMatch(); },
       onError: () => {
         stopIncomingMatchWatch();
-        if (state.active) {
-          state.incomingMatchWatchRetryTimer = setTimeoutFn(() => {
-            state.incomingMatchWatchRetryTimer = null;
-            if (state.active) startIncomingMatchWatch();
-          }, watchRetryMs);
-        }
+        scheduleIncomingMatchWatchRetry();
       },
     });
+    if (!state.incomingMatchWatcher) scheduleIncomingMatchWatchRetry();
   }
 
   function stopIncomingMatchWatch() {
@@ -460,24 +475,37 @@ function createHeartLobbySession(adapter) {
     }
   }
 
-  // 以"互相列表出现新成员"为准判定新 Match(首跑只取基线,不补弹历史 Match)。
+  // ── 统一的 Match 通知机制:以"互相列表出现新成员"判定新 Match 并弹层。──
+  // 先点的一方与后点的一方都走这一条路径,触发时机有三种:attitudes watch 推送、
+  // 进入划卡视图(activate)、本人点赞响应 matched 后的主动促发。首跑只取基线
+  // (历史 Match 不补弹);跨页跳转携带的 pendingMatch 上下文(profileId+origin)
+  // 用于:①让基线不吞掉"刚发生"的那条;②给弹层标注来源页(次按钮"返回上一页")。
   function checkIncomingMatch() {
     if (!state.active) return Promise.resolve(false);
     const myMatches = api.myMatches || (() => Promise.resolve([]));
     return Promise.resolve(myMatches()).then((matches) => {
       const list = Array.isArray(matches) ? matches : [];
       state.incomingMatchCheckCount = (state.incomingMatchCheckCount || 0) + 1;
+      const pending = heartMatchEvents.consumePendingMatch
+        ? heartMatchEvents.consumePendingMatch()
+        : null;
       if (!state.knownMatchIds) {
         state.knownMatchIds = {};
-        list.forEach((m) => { state.knownMatchIds[String(m.profileId || m.id || '')] = true; });
-        return false;
+        list.forEach((m) => {
+          const id = String(m.profileId || m.id || '');
+          if (pending && String(pending.profileId) === id) return; // 刚发生的不入基线
+          state.knownMatchIds[id] = true;
+        });
       }
       const fresh = list.filter((m) => !state.knownMatchIds[String(m.profileId || m.id || '')]);
       list.forEach((m) => { state.knownMatchIds[String(m.profileId || m.id || '')] = true; });
       if (!fresh.length) return false;
       const data = viewState();
-      if (data.needsProfile || data.matchCelebrating || data.matchActionPending) return false;
-      return showMatchCelebration(null, fresh[0], '');
+      if (data.needsProfile || data.matchCelebrating) return false;
+      const target = pending
+        ? (fresh.find((m) => String(m.profileId || m.id || '') === String(pending.profileId)) || fresh[0])
+        : fresh[0];
+      return showMatchCelebration(null, target, (pending && pending.origin) || '');
     }).catch(() => false);
   }
 
@@ -486,8 +514,8 @@ function createHeartLobbySession(adapter) {
     startEmptyDeckRefresh();
     startHeartProfileWatch();
     startIncomingMatchWatch();
-    checkIncomingMatch(); // 取互相列表基线,只对此后新增的互相弹层
-    if (consumePendingMatch()) return;
+    // 统一 Match 通知:取基线 + 处理跨页携带的"刚发生的 Match"(替代旧的直弹路径)
+    checkIncomingMatch();
     const version = heartProfileEvents.currentVersion();
     const data = viewState();
     const profileChanged = state.profileVersionSeen !== undefined && state.profileVersionSeen !== version;
@@ -524,7 +552,7 @@ function createHeartLobbySession(adapter) {
     openMineWithProfileGate,
     openCreateProfileAfterLogin,
     continueAfterMatch,
-    consumePendingMatch,
+    checkIncomingMatch,
     dispose,
     startEmptyDeckRefresh,
     stopEmptyDeckRefresh,

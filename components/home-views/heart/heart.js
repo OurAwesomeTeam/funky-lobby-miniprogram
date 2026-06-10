@@ -1,5 +1,6 @@
 const api = require('../../../utils/api.js');
 const realtime = require('../../../utils/realtime.js');
+const session = require('../../../utils/session.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const heartProfileEvents = require('../../../utils/heart-profile-events.js');
 const heartMatchEvents = require('../../../utils/heart-match-events.js');
@@ -89,6 +90,7 @@ Component({
         realtime,
         heartProfileEvents,
         heartMatchEvents,
+        getOpenid: () => session.openid(),
         deckLimit: 30,
         emptyDeckRefreshMs: EMPTY_DECK_REFRESH_MS,
         watchRefreshMs: HEART_PROFILE_WATCH_REFRESH_MS,

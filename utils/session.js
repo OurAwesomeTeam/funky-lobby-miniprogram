@@ -61,6 +61,11 @@ function isLoggedIn() {
   return !!(g && g.onboarded);
 }
 
+function openid() {
+  const g = globalData();
+  return (g && g.openid) || null;
+}
+
 function isAdmin() {
   const g = globalData();
   return !!(g && g.isAdmin);
@@ -77,5 +82,6 @@ module.exports = {
   clearIdentity,
   isLoggedIn,
   isAdmin,
+  openid,
   version,
 };

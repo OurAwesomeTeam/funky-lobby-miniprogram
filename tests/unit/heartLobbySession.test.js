@@ -52,6 +52,7 @@ function createHarness(overrides) {
     realtime: overrides.realtime || {},
     heartProfileEvents: overrides.heartProfileEvents || { currentVersion: () => 1 },
     heartMatchEvents: overrides.heartMatchEvents || { consumePendingMatch: () => null },
+    getOpenid: overrides.getOpenid || (() => 'openid-me'),
     getViewState: () => view,
     setViewState(patch) {
       calls.push(['setViewState', patch]);
@@ -215,18 +216,30 @@ async function testLikeLastCardRefillsDeck() {
   assert.strictEqual(view.current.id, 'fresh-target');
 }
 
+// 统一机制:点赞响应 matched 不再直弹,而是促发 checkIncomingMatch(与先点赞方
+// 同一条通知路径),互相列表出现新成员 → 弹层接管(保留当前卡语义不变)。
 async function testMatchedKeepsCurrentCard() {
+  let liked = false;
   const { session, view } = createHarness({
     api: {
       myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+      browseHeartProfiles: () => Promise.resolve([card('like-target'), card('next-target')]),
       likeHeartUser() {
+        liked = true;
         return Promise.resolve({
           matched: true,
           profile: { profileId: 'like-target', displayName: 'Match', gender: 'female', photo: '/m.jpg' },
         });
       },
+      myMatches() {
+        return Promise.resolve(liked
+          ? [{ profileId: 'like-target', displayName: 'Match', gender: 'female', photo: '/m.jpg' }]
+          : []);
+      },
     },
   });
+  session.activate(); // 基线:点赞前互相列表为空
+  await flushAll();
   setDeck(session, view, [card('like-target'), card('next-target')], 0);
 
   session.likeCurrent();
@@ -307,6 +320,8 @@ async function testIncomingMatchCelebratesForFirstLiker() {
     realtime: {
       startCollectionWatch(options) {
         if (options.collection === 'attitudes') {
+          // 自定义安全规则要求查询条件可被读规则覆盖:必须自限定到"指向我的来赞"
+          assert.deepStrictEqual(options.where, { toOpenid: 'openid-me', attitude: 'like' });
           attitudesHandlers = options;
           return { close() {} };
         }

@@ -91,7 +91,8 @@ module.exports = {
     api.likeHeartUser(this.id)
       .then((r) => {
         if (r && r.matched) {
-          heartMatchEvents.setPendingMatch(r.profile, this.origin);
+          // 只携带导航上下文;弹层本身由心动会话的统一 Match 通知机制触发。
+          heartMatchEvents.setPendingMatch({ profileId: this.id, origin: this.origin });
           // 非划卡来源:立即切到心动 Lobby 展示庆祝弹层(弹层集中渲染在心动视图,
           // 次按钮"返回上一页"会带用户回来源页 —— 对齐设计原型)。
           if (this.origin) {
