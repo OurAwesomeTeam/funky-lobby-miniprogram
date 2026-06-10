@@ -126,7 +126,7 @@
     wx:if="{{relation === 'matched' || relation === 'liked'}}"
     class="fl-heart-float-actions fl-heart-float-actions--matched-detail"
   >
-    <view class="fl-heart-pill fl-heart-pill--undo" data-testid="candidate-back-pill" bindtap="back">
+    <view class="fl-heart-pill fl-heart-pill--undo" data-testid="candidate-back-pill" bindtap="backFromDetail">
       <fl-icon name="back" size="16" color="#F2C12E" stroke-width="1.8"></fl-icon>
       返回
     </view>

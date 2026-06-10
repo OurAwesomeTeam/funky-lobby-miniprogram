@@ -135,6 +135,19 @@ module.exports = {
 
   back() { overlayRouter.back({ fallbackUrl: '/pages/home/home?view=heart' }); },
 
+  // Bottom 返回 pill. Per design screen 07 (已 Match 对象的资料页), a mutual
+  // match's detail page returns to 点赞 → 我的 Match rather than the screen it
+  // came from. Arriving from the It's-a-Match takeover also dismisses the
+  // deck's celebration so switching back to 滑卡 doesn't replay it.
+  backFromDetail() {
+    if (this.relation !== 'matched') { this.back(); return; }
+    if (this.fromHeart) {
+      const heart = findHeartView();
+      if (heart && heart.continueAfterMatch) heart.continueAfterMatch();
+    }
+    overlayRouter.replaceAll('/pages/my-heart/my-heart?tab=results');
+  },
+
   startHeartProfileWatch() {
     if (this._heartProfileWatcher || !this.id) return;
     this._heartProfileWatcher = realtime.startCollectionWatch({

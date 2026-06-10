@@ -97,6 +97,10 @@ async function overlayElement(miniProgram, route, timeout) {
 async function scopeFor(miniProgram, scope, startEl) {
   if (scope === 'host') return hostPage(miniProgram);
   if (scope === 'mine') return mineElement(miniProgram);
+  // 'overlay:<route>' — an element inside a specific open overlay component.
+  if (typeof scope === 'string' && scope.indexOf('overlay:') === 0) {
+    return overlayElement(miniProgram, scope.slice('overlay:'.length));
+  }
   return startEl; // 'view' (component element) or 'page' (page object)
 }
 
@@ -176,6 +180,17 @@ const SETUPS = {
     await likeBtn.tap();
     await sleep(600);
     await waitForData(startEl, (d) => d && d.matchCelebrating === true, '到达 It\'s a Match 弹层', 12000);
+  },
+  // after: reach the takeover, then open the matched candidate's detail overlay
+  // (查看 TA 的资料) so the next op can exercise the detail page's own buttons.
+  async openMatchedCandidate(miniProgram, envId, startEl) {
+    await SETUPS.reachMatchTakeover(miniProgram, envId, startEl);
+    const btn = await queryWithRetry(startEl, '[data-testid="heart-match-detail-button"]');
+    assert(btn, 'Match 弹层缺少「查看 TA 的资料」按钮');
+    await btn.tap();
+    await sleep(600);
+    const overlay = await overlayElement(miniProgram, 'pages/candidate/candidate');
+    await waitForData(overlay, (d) => d && d.relation === 'matched' && d.c, '候选资料(已Match)加载', 12000);
   },
   // after: switch the 我的心动·查看点赞 panel to the 赞过谁 category.
   async selectLikedCategory(miniProgram) {
@@ -464,6 +479,15 @@ const SPECS = [
     start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, incomingLike: true }, login: 'admin', ready: 'd.loading === false && d.current', readyScope: 'view', setup: 'reachMatchTakeover' },
     op: { selector: '[data-testid="heart-match-detail-button"]', scope: 'view', note: 'openMatched → open candidate?matched=1 (home top → overlay)' },
     dest: { kind: 'overlay', value: 'pages/candidate/candidate' },
+  },
+  {
+    name: '候选(已Match)→查看点赞：在候选资料页(已Match)点「返回」，应到达我的心动·查看点赞页',
+    fromScreen: 'candidate 候选资料(已Match)', toScreen: 'my-heart 查看点赞 (results)',
+    // Per design screen 07: the matched detail's bottom 返回 lands on 点赞 →
+    // 我的 Match (replaceAll), and dismisses the deck's takeover on the way out.
+    start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, incomingLike: true }, login: 'admin', ready: 'd.loading === false && d.current', readyScope: 'view', setup: 'openMatchedCandidate' },
+    op: { selector: '[data-testid="candidate-back-pill"]', scope: 'overlay:pages/candidate/candidate', note: 'backFromDetail → continueAfterMatch + replaceAll my-heart?tab=results (overlay → overlay)' },
+    dest: { kind: 'overlay', value: 'pages/my-heart/my-heart', ready: 'd.tab === "results"', scope: 'mine' },
   },
   {
     name: 'Match→继续划动：在 Match 弹层点「继续划动」，应回到心动划卡页',
