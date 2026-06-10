@@ -19,7 +19,7 @@ module.exports = async function globalSetup() {
     execFileSync(findCliPath(), ['close', '--project', TMP_PROJECT], { stdio: 'ignore', timeout: 30000 });
   } catch (e) {}
   const projectPath = copyProject();
-  const port = process.env.WECHAT_DEVTOOLS_PORT
+  let port = process.env.WECHAT_DEVTOOLS_PORT
     ? Number(process.env.WECHAT_DEVTOOLS_PORT)
     : await getPort(9420);
 
@@ -40,6 +40,9 @@ module.exports = async function globalSetup() {
     try { execFileSync('osascript', ['-e', 'quit app "wechatwebdevtools"'], { timeout: 20000 }); } catch (e) {}
     await new Promise((resolve) => setTimeout(resolve, 6000));
     try { execFileSync('pkill', ['-f', 'cli.*auto --project'], { timeout: 8000 }); } catch (e) {}
+    // quit 是异步的:旧实例若还没释放自动化端口,原端口重启会报 "Port xxx is in use"。
+    // 等真正释放;超时仍被占用就换一个空闲端口(端口被 env 钉死时只能报错)。
+    port = await waitForPortRelease(port);
     devtoolsWindow('snapshot');
     miniProgram = await launch(projectPath, { port, trustProject: true });
     devtoolsWindow('move-out');
@@ -85,6 +88,20 @@ async function waitForFontReady(miniProgram) {
     await new Promise((resolve) => setTimeout(resolve, 1500));
   }
   console.warn(`[e2e setup] 中文字体就绪等待超时(最后状态: ${last});视觉类对比可能出现字体回退差异。`);
+}
+
+async function waitForPortRelease(port, timeoutMs) {
+  const deadline = Date.now() + (timeoutMs || 30000);
+  while (Date.now() < deadline) {
+    if (await getPort(port) === port) return port; // getPort 空闲时原样返回
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  if (process.env.WECHAT_DEVTOOLS_PORT) {
+    throw new Error(`端口 ${port} 在 IDE 重启后仍被占用(WECHAT_DEVTOOLS_PORT 已钉死,无法改用其他端口)。`);
+  }
+  const fallback = await getPort(port + 1);
+  console.warn(`[e2e setup] 端口 ${port} 迟迟未释放,改用空闲端口 ${fallback} 重启。`);
+  return fallback;
 }
 
 async function waitForAppReady(miniProgram) {
