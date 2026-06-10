@@ -1,5 +1,7 @@
 # E2E 自动化测试（Jest + Gherkin）
 
+> 想知道「都测了什么」请读 [TESTING.md](TESTING.md)（全部测试项目的人类可读总览）；本文是运行与排障手册。
+
 端到端测试完全由 **中文 Gherkin 行为规格驱动**：`docs/BDD/features/*.feature` 既是行为文档也是可执行测试。
 Jest 是唯一 runner；每个 feature 由 `tests/e2e/specs/**` 下的同名 spec 绑定，步骤定义在
 `tests/e2e/steps/`，自动化仍经 `miniprogram-automator` 驱动微信开发者工具模拟器。
