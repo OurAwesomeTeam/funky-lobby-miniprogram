@@ -34,7 +34,7 @@
       <view class="fl-he-help">主头像 1 张，生活照至少 2 张</view>
       <view class="fl-he-photos">
         <view wx:for="{{form.photos}}" wx:key="*this" class="fl-he-photo {{index === 0 ? 'fl-he-photo--primary' : ''}}">
-          <image src="{{item}}" mode="aspectFill"></image>
+          <image class="fl-he-photo__img" src="{{item}}" mode="aspectFill"></image>
           <view class="fl-he-photo__del" data-i="{{index}}" bindtap="removePhoto">×</view>
           <view wx:if="{{index === 0}}" class="fl-he-photo__primary">主头像</view>
           <view wx:elif="{{index <= 2}}" class="fl-he-photo__primary fl-he-photo__primary--life">生活照</view>
@@ -219,7 +219,7 @@
         <view class="fl-he-help">上传即资料加权，提升曝光。</view>
         <view class="fl-he-photos">
           <view wx:for="{{form.checkinPhotos}}" wx:key="*this" class="fl-he-photo">
-            <image src="{{item}}" mode="aspectFill"></image>
+            <image class="fl-he-photo__img" src="{{item}}" mode="aspectFill"></image>
             <view class="fl-he-photo__del" data-i="{{index}}" bindtap="removeCheckinPhoto">×</view>
           </view>
           <view wx:if="{{form.checkinPhotos.length < 3}}" class="fl-he-photo fl-he-photo--add" bindtap="addCheckinPhoto">
@@ -323,23 +323,23 @@
         <text class="fl-he-optional">展示控制</text>
       </view>
       <view class="fl-he-switch">
-        <view>
-          <text>隐藏年龄</text>
-          <text>对外不展示年龄和星座</text>
+        <view class="fl-he-switch__col">
+          <text class="fl-he-switch__label">隐藏年龄</text>
+          <text class="fl-he-switch__sub">对外不展示年龄和星座</text>
         </view>
         <switch checked="{{form.privacy.hideAge}}" color="#F2C12E" data-field="hideAge" bindchange="onPrivacy"></switch>
       </view>
       <view class="fl-he-switch">
-        <view>
-          <text>隐藏收入、学历</text>
-          <text>对外不展示收入、学历和院校</text>
+        <view class="fl-he-switch__col">
+          <text class="fl-he-switch__label">隐藏收入、学历</text>
+          <text class="fl-he-switch__sub">对外不展示收入、学历和院校</text>
         </view>
         <switch checked="{{form.privacy.hideIncomeEducation}}" color="#F2C12E" data-field="hideIncomeEducation" bindchange="onPrivacy"></switch>
       </view>
       <view class="fl-he-switch">
-        <view>
-          <text>隐藏区县位置</text>
-          <text>对外只显示城市</text>
+        <view class="fl-he-switch__col">
+          <text class="fl-he-switch__label">隐藏区县位置</text>
+          <text class="fl-he-switch__sub">对外只显示城市</text>
         </view>
         <switch checked="{{form.privacy.hideDistrict}}" color="#F2C12E" data-field="hideDistrict" bindchange="onPrivacy"></switch>
       </view>

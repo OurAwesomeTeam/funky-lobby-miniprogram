@@ -11,7 +11,7 @@
       bindchange="onPhotoSwiperChange"
     >
       <swiper-item wx:for="{{profile.photoItems}}" wx:key="*this" class="fl-heart-dvphoto__slide">
-        <image src="{{item}}" mode="aspectFill"></image>
+        <image class="fl-heart-dvphoto__slide-img" src="{{item}}" mode="aspectFill"></image>
       </swiper-item>
     </swiper>
 
@@ -27,11 +27,11 @@
     <!-- Photo top-right relation stamp -->
     <view wx:if="{{relation === 'matched'}}" class="fl-heart-dvphoto__stamp" data-testid="candidate-mutual-stamp">
       <fl-icon name="heart-filled" size="13" color="#1a1106"></fl-icon>
-      <text>已 Match</text>
+      <text class="fl-heart-dvphoto__stamp-text">已 Match</text>
     </view>
     <view wx:elif="{{relation === 'liked'}}" class="fl-heart-dvphoto__stamp fl-heart-dvphoto__stamp--liked" data-testid="candidate-liked-stamp">
       <fl-icon name="heart-filled" size="13" color="#F2C12E"></fl-icon>
-      <text>已点赞</text>
+      <text class="fl-heart-dvphoto__stamp-text">已点赞</text>
     </view>
   </view>
 

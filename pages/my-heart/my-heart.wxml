@@ -3,6 +3,6 @@
 
   <heart-mine class="fl-mine-host" id="heartMine" data-testid="heart-mine" init-tab="{{initTab}}" auto="{{true}}"></heart-mine>
 
-  <heart-subnav active="{{tab === 'results' ? 'match' : 'profile'}}"></heart-subnav>
-  <fl-tabbar active="heart"></fl-tabbar>
+  <heart-subnav class="fl-mine-bottom" active="{{tab === 'results' ? 'match' : 'profile'}}"></heart-subnav>
+  <fl-tabbar class="fl-mine-bottom" active="heart"></fl-tabbar>
 </view>

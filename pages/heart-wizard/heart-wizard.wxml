@@ -67,7 +67,7 @@
             <view class="fl-he-help">主头像 1 张（必须露脸），生活照至少 2 张，最多 8 张。</view>
             <view class="fl-he-photos">
               <view wx:for="{{form.photos}}" wx:key="*this" class="fl-he-photo {{index === 0 ? 'fl-he-photo--primary' : ''}}">
-                <image src="{{item}}" mode="aspectFill"></image>
+                <image class="fl-he-photo__img" src="{{item}}" mode="aspectFill"></image>
                 <view class="fl-he-photo__del" data-i="{{index}}" bindtap="removePhoto">×</view>
                 <view wx:if="{{index === 0}}" class="fl-he-photo__primary">主头像</view>
                 <view wx:elif="{{index <= 2}}" class="fl-he-photo__primary fl-he-photo__primary--life">生活照</view>
@@ -229,7 +229,7 @@
               <view class="fl-he-help">上传即资料加权，提升曝光。</view>
               <view class="fl-he-photos">
                 <view wx:for="{{form.checkinPhotos}}" wx:key="*this" class="fl-he-photo">
-                  <image src="{{item}}" mode="aspectFill"></image>
+                  <image class="fl-he-photo__img" src="{{item}}" mode="aspectFill"></image>
                   <view class="fl-he-photo__del" data-i="{{index}}" bindtap="removeCheckinPhoto">×</view>
                 </view>
                 <view wx:if="{{form.checkinPhotos.length < 3}}" class="fl-he-photo fl-he-photo--add" bindtap="addCheckinPhoto">

@@ -246,7 +246,7 @@
 .fl-he-photo--primary {
   border-color: var(--fl-yellow);
 }
-.fl-he-photo image {
+.fl-he-photo__img {
   width: 100%;
   height: 100%;
 }
@@ -339,19 +339,19 @@
 .fl-he-switch:last-child {
   border-bottom: 0;
 }
-.fl-he-switch view {
+.fl-he-switch__col {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
-.fl-he-switch text:first-child {
+.fl-he-switch__label {
   font-family: var(--fl-font-zh-body);
   font-size: 13px;
   color: var(--fl-screen-fg);
 }
-.fl-he-switch text:last-child {
+.fl-he-switch__sub {
   font-family: var(--fl-font-zh-body);
   font-size: 11px;
   color: var(--fl-screen-mute);
