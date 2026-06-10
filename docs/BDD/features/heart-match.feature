@@ -14,11 +14,10 @@
       那么 A 与 B 立即成为互相 Match
       而且 A 的屏幕应弹出 "It's a Match!" 界面
 
-    # 已实现:心动会话监听 attitudes(与我相关的行),对方回赞 → 互相列表出现新成员
-    # → 划卡视图被动弹出庆祝层。测试以第一人称反串"先点赞的一方"(原文的 B),
+    # Match 通知是单一机制:先点/后点双方都经 checkIncomingMatch(互相列表新增成员)
+    # 弹层;先点赞方由 attitudes watch 推送促发(依赖该集合的自定义读规则,见
+    # docs/E2E_TESTS.md 前置条件)。测试以第一人称反串"先点赞的一方"(原文的 B),
     # 对方回赞由 e2eTestHelper.seedIncomingLike 模拟。
-    # 前置:attitudes 集合需配置自定义读规则(见 docs/E2E_TESTS.md);未配置前 @skip。
-    @skip
     场景: 先点赞的一方也同步收到弹层
       假如 我已对 "Daisy 戴茜" 点赞且对方尚未回应
       而且 我处于“心动 Lobby 划卡”页

@@ -53,11 +53,16 @@
 > 详情页“已结束”禁用态（pages/detail 第三分支 + goRegister 守卫）、非划卡页 Match
 > 弹层“返回上一页”（pendingMatch 携带来源 + 弹层次按钮/子导航按来源切换，对齐
 > 设计原型 heart-lobby.jsx）、管理端公开清除隐藏原因（api heartProfile.adminUpdate
-> 对齐 setVisibility 语义）、先点赞方被动收到 Match 弹层（心动会话新增 attitudes
-> watch → 互相列表出现新成员即弹层，含单测覆盖）。
+> 对齐 setVisibility 语义）、先点赞方被动收到 Match 弹层（attitudes watch）。
+>
+> 同日收尾：Match 庆祝弹层统一为单一通知机制——先点/后点双方都经
+> `checkIncomingMatch`（互相列表出现新成员）弹层，触发时机为 attitudes watch 推送 /
+> 进入划卡视图 / 本人点赞响应促发；点赞响应直弹路径已删除。两个配套要点：
+> ① attitudes watch 查询必须自限定为 `{toOpenid: 我, attitude: 'like'}`（CloudBase
+> 自定义安全规则要求客户端查询条件可被读规则覆盖，裸查询被拒后的重试循环还会
+> 干扰共享 realtime 连接，曾连带弄死 heartProfiles watch）；② 庆祝接管层显示期间
+> 后台 deck 渲染不得清 matchCelebrating（activate 的并发加载曾把刚弹出的层关掉）。
 
-- `@skip`（2）：
+- `@skip`（1）：
   - flows「报名→成功」——e2e 云环境报名 `db.runTransaction` 既有挂起问题（独立跟踪）。
-  - heart-match「先点赞的一方也同步收到弹层」——产品代码已实现，等待 `attitudes`
-    集合配置自定义读规则（见 docs/E2E_TESTS.md 前置条件）后摘除。
 - `@spec-gap`（0）/ `@manual`（0）。
