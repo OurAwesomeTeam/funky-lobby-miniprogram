@@ -51,6 +51,10 @@ function pinDevtoolsLibVersion(projectPath) {
   const configPath = path.join(projectPath, 'project.config.json');
   const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   config.libVersion = E2E_LIB_VERSION;
+  // e2e 专属窗口标题:让 DevTools 窗口名区别于开发者自己打开的同名项目窗口,
+  // tools/e2e-devtools-window.py 以 (app, 标题) 识别窗口 —— 同名会让"新窗口"
+  // 判定失效(宁可不动),从而 move-out 不生效、截图可能被遮挡。
+  config.projectname = 'funky-lobby-e2e';
   if (config.packOptions && Array.isArray(config.packOptions.ignore)) {
     config.packOptions.ignore = config.packOptions.ignore.filter((item) => {
       const value = item && item.value;

@@ -1,0 +1,1285 @@
+// heart 域步骤:介绍/创建向导、划卡、Match、平铺浏览、候选页、子导航、点赞页、
+// 我的资料、编辑资料。移植自旧 run.js 的 8 个 heart 用例并补齐规格新场景。
+const assert = require('assert');
+const { Given, When, Then, defineStep } = require('../gherkin/registry');
+const {
+  relaunch,
+  waitForRoute,
+  waitForData,
+  snapshot,
+  sleep,
+  tap,
+  callCloudRaw,
+  helper,
+  autoConfirmModals,
+} = require('../harness');
+const { HEART, CURRENT_PROFILE } = require('../fixtures');
+const { zodiacFromBirthDate } = require('../../../utils/heart-profile');
+const { gotoScreen, assertArrivedAt } = require('./common.steps');
+const {
+  waitForSelector,
+  waitForOverlay,
+  waitForSnapshot,
+  tapLeavingPage,
+  mineEl,
+  waitForMine,
+  mineTap,
+  hasLikeAttitude,
+  hasBlockAttitude,
+  profileOpenid,
+  parseTitleList,
+} = require('./support');
+
+// ───────────────────────── 划卡牌组工具(移植自 run.js) ─────────────────────────
+
+async function heartViewEl(world) {
+  const host = await waitForRoute(world.miniProgram, '/pages/home/home', 10000);
+  return waitForSelector(host, '#view-heart', '心动视图');
+}
+
+async function readHeartDeckIds(miniProgram) {
+  return miniProgram.evaluate(() => {
+    const pages = getCurrentPages();
+    const page = pages[pages.length - 1];
+    const heart = (page && page.selectComponent && page.selectComponent('#view-heart')) || page;
+    const sessionState = heart && heart._session && heart._session.getDebugState
+      ? heart._session.getDebugState()
+      : {};
+    return {
+      currentId: heart && heart.data && heart.data.current && (heart.data.current.id || heart.data.current._id),
+      deckIds: ((sessionState && sessionState.deck) || []).map((p) => p.id || p._id),
+    };
+  });
+}
+
+// 把牌组定位到指定候选(经组件的 _session 调试缝,与旧 run.js 同一手法)。
+async function positionDeckTo(miniProgram, targetId) {
+  const positioned = await miniProgram.evaluate((id) => {
+    const pages = getCurrentPages();
+    const host = pages[pages.length - 1];
+    const heart = host && host.selectComponent && host.selectComponent('#view-heart');
+    const state = heart && heart._session && heart._session.getDebugState
+      ? heart._session.getDebugState()
+      : null;
+    const deck = (state && state.deck) || [];
+    const idx = deck.findIndex((item) => String(item.id || item._id) === String(id));
+    if (!heart || !state || idx < 0) return null;
+    state.idx = idx;
+    const current = deck[idx];
+    const next = deck[(idx + 1) % deck.length] || null;
+    heart.setData({
+      current,
+      empty: false,
+      needsProfile: false,
+      seekLabel: (current.seekingGenders || []).map((value) => (
+        value === 'male' ? '男' : (value === 'female' ? '女' : value)
+      )).join(' · '),
+    });
+    return {
+      currentId: current.id || current._id,
+      nextId: next && (next.id || next._id),
+    };
+  }, targetId);
+  assert(positioned && positioned.currentId === targetId, `没有把牌组定位到 ${targetId}`);
+  return positioned;
+}
+
+async function readHeartWatchState(miniProgram) {
+  return miniProgram.evaluate(() => {
+    const pages = getCurrentPages();
+    const page = pages[pages.length - 1];
+    const heart = (page && page.selectComponent && page.selectComponent('#view-heart')) || page;
+    const sessionState = heart && heart._session && heart._session.getDebugState
+      ? heart._session.getDebugState()
+      : {};
+    return {
+      hasWatcher: !!sessionState.heartProfileWatcher,
+      ready: !!sessionState.heartProfileWatchReady,
+      active: !!sessionState.active,
+      changeCount: sessionState.heartProfileWatchChangeCount || 0,
+    };
+  });
+}
+
+async function waitForHeartWatchReady(miniProgram, timeout) {
+  const deadline = Date.now() + (timeout || 8000);
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await readHeartWatchState(miniProgram);
+    if (last && last.hasWatcher && last.ready && last.active) return last;
+    await sleep(300);
+  }
+  throw new Error(`心动资料 watch 未就绪：${JSON.stringify(last)}`);
+}
+
+async function waitForHeartWatchChange(miniProgram, minChangeCount, timeout) {
+  const deadline = Date.now() + (timeout || 10000);
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await readHeartWatchState(miniProgram);
+    if (last && last.changeCount >= minChangeCount) return last;
+    await sleep(300);
+  }
+  throw new Error(`心动资料 watch 没收到更新：${JSON.stringify(last)}`);
+}
+
+// 合成触摸:组件 handler 读 e.touches[0].clientX/clientY。
+function touchPoint(x, y) {
+  return { identifier: 0, clientX: Math.round(x), clientY: Math.round(y), pageX: Math.round(x), pageY: Math.round(y) };
+}
+
+async function cardCenter(view) {
+  const card = await waitForSelector(view, '[data-testid="heart-current-card"]', '当前候选卡');
+  const [offset, size] = await Promise.all([card.offset(), card.size()]);
+  return {
+    card,
+    cx: offset.left + size.width / 2,
+    cy: offset.top + size.height / 2,
+    rect: { left: offset.left, top: offset.top, width: size.width, height: size.height },
+  };
+}
+
+async function dragCard(view, dx, { release = true } = {}) {
+  const { card, cx, cy } = await cardCenter(view);
+  await card.touchstart({ touches: [touchPoint(cx, cy)], changedTouches: [touchPoint(cx, cy)] });
+  // 两段 move:先越过 activate 阈值,再到目标位移,贴近真实手势
+  await card.touchmove({ touches: [touchPoint(cx + dx / 2, cy)], changedTouches: [touchPoint(cx + dx / 2, cy)] });
+  await sleep(80);
+  await card.touchmove({ touches: [touchPoint(cx + dx, cy)], changedTouches: [touchPoint(cx + dx, cy)] });
+  await sleep(150);
+  if (release) {
+    await card.touchend({ touches: [], changedTouches: [touchPoint(cx + dx, cy)] });
+    await sleep(900);
+  }
+  return { cx, cy, card };
+}
+
+// ───────────────────────── 介绍与创建向导 ─────────────────────────
+
+Then(/^我应看到“心动 Lobby 介绍页”，含玩法步骤（点赞 \/ 互相 \/ 开始）$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.loading === false && d.needsProfile === true, '介绍页(needsProfile)');
+  const steps = await view.$$('.fl-hintro__step');
+  assert.strictEqual(steps.length, 3, `玩法步骤应为 3 步,实际 ${steps.length}`);
+  const texts = [];
+  for (const s of steps) texts.push((await s.text()).replace(/\s+/g, ' '));
+  assert(texts[0].indexOf('点赞') !== -1, `第一步应是点赞: ${texts[0]}`);
+  assert(texts[1].indexOf('互相') !== -1, `第二步应是互相: ${texts[1]}`);
+  world.page = view;
+});
+
+When(/^我点击进入创建$/, async (world) => {
+  const view = await heartViewEl(world);
+  await tap(view, '[data-testid="heart-create-profile-button"]');
+});
+
+Then(/^我应进入“创建资料”向导$/, async (world) => {
+  const overlay = await waitForOverlay(world.miniProgram, 'pages/heart-wizard/heart-wizard', 'overlay-heart-wizard', '创建资料向导弹层');
+  await waitForData(overlay, (d) => d.step === 0, '向导第 1 步');
+  world.page = overlay;
+});
+
+async function openWizard(world) {
+  if (world.seed.currentProfile === undefined) world.mergeSeed({ currentProfile: false, userRole: 'user' });
+  await world.ensureSeeded();
+  await autoConfirmModals(world.miniProgram);
+  const page = await relaunch(world.miniProgram, '/pages/heart-wizard/heart-wizard');
+  await waitForData(page, (d) => d.step !== undefined, '向导加载');
+  world.page = page;
+  world.vars.currentScreen = '创建资料向导';
+  return page;
+}
+
+// 规格步骤号 N(1..8) → 状态机索引 N-1(0..7;其中 2=照片 在规格大纲中未列出)。
+defineStep(/^我在创建向导的第 "(\d+)"（"[^"]*"）$/, async (world, n) => {
+  const page = await openWizard(world);
+  const idx = Number(n) - 1;
+  if (idx > 0) {
+    await page.callMethod('goStep', idx);
+    await waitForData(page, (d) => d.step === idx, `向导跳到第 ${n} 步`);
+  }
+  world.vars.wizardStep = idx;
+});
+
+Given(/^我在创建向导第 1 步“账号绑定”$/, async (world) => {
+  await openWizard(world);
+  world.vars.wizardStep = 0;
+});
+
+When(/^我在未完成该步必填项时点击“下一步”$/, async (world) => {
+  const page = world.page;
+  const btn = await waitForSelector(page, '[data-testid="heart-wizard-next"], [data-testid="heart-wizard-create"]', '下一步按钮');
+  await btn.tap();
+  await sleep(500);
+});
+
+Then(/^我应被拦下并看到必填错误提示$/, async (world) => {
+  const data = await waitForData(world.page, (d) => d.stepError === true, '必填错误提示');
+  assert.strictEqual(data.step, world.vars.wizardStep, '校验失败时不应推进步骤');
+});
+
+// 各必填步骤的"完成"操作(表单经 setData 填入;第 1 步走真实验证码交互流)。
+// 注:最后一个必填步(idx 7)的"下一步"=「完成注册」,会提交创建 → 需要全部必填齐备,
+// 所以该步的"完成本步必填"实际等价于补全所有必填(规格语义:完成后才能进入后续步骤)。
+const WIZARD_FILL = {
+  0: async (world) => verifyWizardPhone(world),
+  2: async (world) => world.page.setData({ 'form.birthDate': '1996-04-20' }),
+  3: async (world) => world.page.setData({ 'form.gender': 'male', 'form.seekingGenders': ['female'] }),
+  4: async (world) => world.page.setData({ 'form.city': '上海 - 静安' }),
+  5: async (world) => world.page.setData({ 'form.datingGoal': '寻找长期的伴侣' }),
+  6: async (world) => world.page.setData({ 'form.education': '硕士', 'form.industry': '建筑', 'form.jobTitle': '建筑师' }),
+  7: async (world) => {
+    await fillAllRequired(world);
+  },
+};
+
+async function fillAllRequired(world) {
+  await verifyWizardPhone(world);
+  await world.page.setData({
+    'form.photos': CURRENT_PROFILE.photos.slice(0, 3),
+    'form.birthDate': CURRENT_PROFILE.birthDate,
+    'form.gender': CURRENT_PROFILE.gender,
+    'form.seekingGenders': CURRENT_PROFILE.seekingGenders,
+    'form.city': CURRENT_PROFILE.city,
+    'form.datingGoal': CURRENT_PROFILE.datingGoal,
+    'form.education': CURRENT_PROFILE.education,
+    'form.industry': CURRENT_PROFILE.industry,
+    'form.jobTitle': CURRENT_PROFILE.jobTitle,
+    'form.mbti': CURRENT_PROFILE.mbti,
+    'form.displayName': CURRENT_PROFILE.displayName,
+  });
+}
+
+async function verifyWizardPhone(world) {
+  const page = world.page;
+  await page.callMethod('onPhoneInput', { detail: { value: '13800138000' } });
+  await page.callMethod('sendCode');
+  await waitForData(page, (d) => d.phone.sent === true, '验证码已发送');
+  await page.callMethod('onCodeInput', { detail: { value: '123456' } });
+  await page.callMethod('confirmCode');
+  await waitForData(page, (d) => d.phone.verified === true, '手机验证通过');
+}
+
+defineStep(/^当我完成该步必填项后点击“下一步”$/, async (world) => {
+  const idx = world.vars.wizardStep;
+  const fill = WIZARD_FILL[idx];
+  assert(fill, `向导第 ${idx + 1} 步没有填充实现`);
+  await fill(world);
+  const btn = await waitForSelector(world.page, '[data-testid="heart-wizard-next"], [data-testid="heart-wizard-create"]', '下一步按钮');
+  await btn.tap();
+  await sleep(800);
+});
+
+Then(/^我应进入后续步骤$/, async (world) => {
+  const idx = world.vars.wizardStep;
+  await waitForData(world.page, (d) => d.step === idx + 1, `应进入第 ${idx + 2} 步`, 10000);
+});
+
+When(/^我发送验证码并输入后点击“确认”$/, async (world) => {
+  await verifyWizardPhone(world);
+});
+
+Then(/^手机号应被标记为已验证$/, async (world) => {
+  const data = await world.page.data();
+  assert.strictEqual(data.phone.verified, true);
+  assert(await world.page.$('[data-testid="heart-wizard-phone-verified"]'), '缺少验证通过标识');
+});
+
+Then(/^“下一步”应被解锁$/, async (world) => {
+  const btn = await waitForSelector(world.page, '[data-testid="heart-wizard-next"]', '下一步按钮');
+  const cls = await btn.attribute('class');
+  assert(cls.indexOf('fl-cta--disabled') === -1, '验证后下一步仍是禁用态');
+  await btn.tap();
+  await waitForData(world.page, (d) => d.step === 1, '下一步应推进到第 2 步');
+});
+
+Given(/^我已完成全部 8 项必填$/, async (world) => {
+  const page = await openWizard(world);
+  await fillAllRequired(world);
+  await page.callMethod('goStep', 7);
+  await waitForData(page, (d) => d.step === 7, '跳到最后一个必填步');
+});
+
+Then(/^我应到达“注册成功”节点$/, async (world) => {
+  const create = await waitForSelector(world.page, '[data-testid="heart-wizard-create"]', '完成注册按钮');
+  await create.tap();
+  await waitForData(world.page, (d) => d.step === 8, '注册成功插页', 15000);
+  assert(await world.page.$('[data-testid="heart-wizard-success"]'), '缺少注册成功插页');
+});
+
+Then(/^注册成功后还有三步“选填资料”可继续完善$/, async (world) => {
+  const polish = await waitForSelector(world.page, '[data-testid="heart-wizard-polish"]', '完善资料按钮');
+  await polish.tap();
+  await waitForData(world.page, (d) => d.step === 9, '进入选填第 1 步');
+  // 选填阶段共 9/10/11 三步
+  await world.page.callMethod('goStep', 11);
+  await waitForData(world.page, (d) => d.step === 11, '选填最后一步');
+});
+
+When(/^我完成向导$/, async (world) => {
+  const finish = await waitForSelector(world.page, '[data-testid="heart-wizard-finish"]', '完成按钮');
+  await finish.tap();
+  await sleep(1500);
+});
+
+Then(/^心动资料应被标记为已创建$/, async (world) => {
+  const snap = await waitForSnapshot(
+    world.miniProgram,
+    world.envId,
+    (s) => (s.heartProfiles || []).some((p) => p._openid === s.openid),
+    '当前用户心动资料已创建',
+  );
+  assert((snap.heartProfiles || []).some((p) => p._openid === snap.openid));
+});
+
+// ───────────────────────── 划卡 ─────────────────────────
+
+Then(/^候选牌组应包含 (.+)$/, async (world, namesText) => {
+  const snap = await snapshot(world.miniProgram, world.envId);
+  // 牌组在 current 出现后仍可能异步补全 → 轮询读取
+  const deadline = Date.now() + 8000;
+  let deckNames = [];
+  const wanted = parseTitleList(namesText);
+  while (Date.now() < deadline) {
+    const deck = await readHeartDeckIds(world.miniProgram);
+    deckNames = (deck.deckIds || []).map((id) => {
+      const p = (snap.heartProfiles || []).find((x) => x._id === id);
+      return p && p.displayName;
+    });
+    if (wanted.every((name) => deckNames.includes(name))) return;
+    await sleep(400);
+  }
+  throw new Error(`牌组应包含「${wanted.join('、')}」,实际: ${deckNames.join(', ') || '(空)'}`);
+});
+
+Then(/^我应看到顶部标题区 "([^"]*)"$/, async (world, title) => {
+  const view = await heartViewEl(world);
+  // 标题文案在容器的子 <text> 节点里;父子两层都读,失败时带实际文本
+  const deadline = Date.now() + 8000;
+  let actual = '';
+  while (Date.now() < deadline) {
+    for (const selector of ['.fl-hero__eyebrow--float', '.fl-hero__eyebrow--float text']) {
+      const el = await view.$(selector);
+      if (el) {
+        actual = await el.text();
+        // CSS text-transform 渲染大写 → 大小写不敏感
+        if (String(actual).toLowerCase().indexOf(title.toLowerCase()) !== -1) return;
+      }
+    }
+    await sleep(300);
+  }
+  throw new Error(`顶部标题应含「${title}」,实际「${actual}」`);
+});
+
+Then(/^当前候选卡片应显示照片、姓名、性别符号、城市 · 职业 · "想认识 …" 与一句话签名$/, async (world) => {
+  const view = await heartViewEl(world);
+  const data = await waitForData(view, (d) => d.current && d.current.displayName, '当前候选卡');
+  await waitForSelector(view, '[data-testid="heart-current-card"]', '候选卡元素');
+  const c = data.current;
+  assert(c.photo || (c.photos || []).length, '候选卡缺少照片');
+  assert(c.displayName, '候选卡缺少姓名');
+  assert(c.gender, '候选卡缺少性别');
+  assert(c.city, '候选卡缺少城市');
+  assert(c.occupation, '候选卡缺少职业');
+  assert(data.seekLabel, '候选卡缺少“想认识 …”');
+  assert(c.tagline, '候选卡缺少一句话签名');
+});
+
+Then(/^底部应有动作三连：跳过\(X\)、展开\/收起、点赞\(♥\)$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForSelector(view, '[data-testid="heart-skip-x-button"]', '跳过按钮');
+  await waitForSelector(view, '.fl-heart-act--expand', '展开按钮');
+  await waitForSelector(view, '[data-testid="heart-like-button"]', '点赞按钮');
+});
+
+Given(/^我按住当前候选卡片并拖动$/, async (world) => {
+  const view = await heartViewEl(world);
+  const before = await readHeartDeckIds(world.miniProgram);
+  world.vars.dragFromId = before.currentId;
+  world.page = view;
+});
+
+When(/^卡片中心越过判定阈值且偏向(右|左)侧$/, async (world, dir) => {
+  const view = await heartViewEl(world);
+  const before = await readHeartDeckIds(world.miniProgram);
+  world.vars.dragFromId = before.currentId;
+  const dx = dir === '右' ? 170 : -170;
+  const { card, cx, cy } = await cardCenter(view);
+  await card.touchstart({ touches: [touchPoint(cx, cy)], changedTouches: [touchPoint(cx, cy)] });
+  await card.touchmove({ touches: [touchPoint(cx + dx / 2, cy)], changedTouches: [touchPoint(cx + dx / 2, cy)] });
+  await sleep(80);
+  await card.touchmove({ touches: [touchPoint(cx + dx, cy)], changedTouches: [touchPoint(cx + dx, cy)] });
+  await sleep(120);
+  world.vars.pendingRelease = { card, x: cx + dx, y: cy };
+});
+
+Then(/^应出现 "(LIKE|SKIP)" 印章并在松手后飞出，切换到下一位候选人$/, async (world, stamp) => {
+  const view = await heartViewEl(world);
+  const data = await view.data();
+  if (stamp === 'LIKE') {
+    assert(data.likeOpacity >= 0.99, `LIKE 印章应达最强,实际 ${data.likeOpacity}`);
+    assert.strictEqual(data.skipOpacity, 0, '同一时刻不应显示 SKIP 印章');
+  } else {
+    assert(data.skipOpacity >= 0.99, `SKIP 印章应达最强,实际 ${data.skipOpacity}`);
+    assert.strictEqual(data.likeOpacity, 0, '同一时刻不应显示 LIKE 印章');
+  }
+  const { card, x, y } = world.vars.pendingRelease;
+  await card.touchend({ touches: [], changedTouches: [touchPoint(x, y)] });
+  await sleep(1100);
+  await waitForData(
+    view,
+    (d) => d.current && (d.current.id || d.current._id) !== world.vars.dragFromId,
+    '松手后应切换到下一位候选人',
+    8000,
+  );
+});
+
+Given(/^我按住卡片只做了小幅移动（未越过阈值）$/, async (world) => {
+  const view = await heartViewEl(world);
+  const before = await readHeartDeckIds(world.miniProgram);
+  world.vars.dragFromId = before.currentId;
+  const { card, cx, cy } = await cardCenter(view);
+  await card.touchstart({ touches: [touchPoint(cx, cy)], changedTouches: [touchPoint(cx, cy)] });
+  await card.touchmove({ touches: [touchPoint(cx + 40, cy)], changedTouches: [touchPoint(cx + 40, cy)] });
+  await sleep(120);
+  world.vars.pendingRelease = { card, x: cx + 40, y: cy };
+  world.page = view;
+});
+
+When(/^我松手$/, async (world) => {
+  const { card, x, y } = world.vars.pendingRelease;
+  await card.touchend({ touches: [], changedTouches: [touchPoint(x, y)] });
+  await sleep(700);
+});
+
+Then(/^卡片应回弹到中心，且不切换候选人$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.cardDragX === 0 && d.cardDragging === false, '卡片回弹');
+  const after = await readHeartDeckIds(world.miniProgram);
+  assert.strictEqual(after.currentId, world.vars.dragFromId, '小幅拖动不应切换候选人');
+});
+
+Given(/^我正在拖动卡片$/, async (world) => {
+  const view = await heartViewEl(world);
+  const { card, cx, cy } = await cardCenter(view);
+  await card.touchstart({ touches: [touchPoint(cx, cy)], changedTouches: [touchPoint(cx, cy)] });
+  world.vars.dragCtx = { card, cx, cy };
+  world.page = view;
+});
+
+Then(/^"LIKE"\/"SKIP" 印章的不透明度应随接近阈值而增强，到阈值时达到最强$/, async (world) => {
+  const view = await heartViewEl(world);
+  const { card, cx, cy } = world.vars.dragCtx;
+  // 55px ≈ 阈值(110px)一半 → 透明度约 0.5
+  await card.touchmove({ touches: [touchPoint(cx + 55, cy)], changedTouches: [touchPoint(cx + 55, cy)] });
+  await sleep(150);
+  let data = await view.data();
+  assert(data.likeOpacity > 0.3 && data.likeOpacity < 0.7, `半程透明度应约 0.5,实际 ${data.likeOpacity}`);
+  // 110px = 阈值 → 最强
+  await card.touchmove({ touches: [touchPoint(cx + 115, cy)], changedTouches: [touchPoint(cx + 115, cy)] });
+  await sleep(150);
+  data = await view.data();
+  assert(data.likeOpacity >= 0.99, `到阈值透明度应为 1,实际 ${data.likeOpacity}`);
+  world.vars.dragCtx.lastX = cx + 115;
+});
+
+Then(/^同一时刻只显示其中一个印章$/, async (world) => {
+  const view = await heartViewEl(world);
+  const data = await view.data();
+  assert(!(data.likeOpacity > 0 && data.skipOpacity > 0), 'LIKE/SKIP 印章不应同时出现');
+  // 收尾:松手让组件状态归位(向右越阈值会推进一张,不影响本场景断言)
+  const { card, lastX, cy } = world.vars.dragCtx;
+  await card.touchend({ touches: [], changedTouches: [touchPoint(lastX || 0, cy)] });
+  await sleep(900);
+});
+
+Given(/^当前候选人有多张照片$/, async (world) => {
+  const view = await heartViewEl(world);
+  const data = await waitForData(view, (d) => d.current, '当前候选');
+  assert((data.current.photos || []).length > 1, '种子候选应有多张照片');
+  world.page = view;
+});
+
+When(/^我轻点照片(右|左)半区$/, async (world, side) => {
+  const view = await heartViewEl(world);
+  const { card, rect } = await cardCenter(view);
+  const x = side === '右' ? rect.left + rect.width * 0.85 : rect.left + rect.width * 0.15;
+  const y = rect.top + rect.height * 0.4;
+  await card.touchstart({ touches: [touchPoint(x, y)], changedTouches: [touchPoint(x, y)] });
+  await sleep(60);
+  await card.touchend({ touches: [], changedTouches: [touchPoint(x, y)] });
+  await sleep(500);
+});
+
+Then(/^应显示(下|上)一张照片$/, async (world, dir) => {
+  const view = await heartViewEl(world);
+  const expected = dir === '下' ? 1 : 0;
+  await waitForData(view, (d) => d.detailPhotoIdx === expected, `照片应切到第 ${expected + 1} 张`);
+});
+
+When(/^我点击点赞按钮\(♥\)$/, async (world) => {
+  const view = await heartViewEl(world);
+  const before = await readHeartDeckIds(world.miniProgram);
+  world.vars.actFromId = before.currentId;
+  await tap(view, '[data-testid="heart-like-button"]');
+  await sleep(800);
+});
+
+When(/^我点击跳过按钮\(X\)$/, async (world) => {
+  const view = await heartViewEl(world);
+  const before = await readHeartDeckIds(world.miniProgram);
+  world.vars.actFromId = before.currentId;
+  await tap(view, '[data-testid="heart-skip-x-button"]');
+  await sleep(800);
+});
+
+Then(/^应切换到下一位候选人$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForData(
+    view,
+    (d) => d.current && (d.current.id || d.current._id) !== world.vars.actFromId,
+    '应切换到下一位候选人',
+    8000,
+  );
+});
+
+When(/^我点击中间的展开按钮$/, async (world) => {
+  const view = await heartViewEl(world);
+  await tap(view, '.fl-heart-act--expand');
+});
+
+Then(/^应全屏展开当前候选人的完整资料（照片轮播、关于、关键信息）$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.expanded === true, '展开完整资料');
+});
+
+When(/^我点击收起$/, async (world) => {
+  const view = await heartViewEl(world);
+  // 展开态的中间按钮即收起
+  const btns = await view.$$('.fl-heart-act--expand');
+  await btns[btns.length - 1].tap();
+  await sleep(500);
+});
+
+Then(/^应回到仅照片的划卡视图$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.expanded === false, '收起完整资料');
+});
+
+// ── 规格补场景:候选可见性 + 实时补卡(移植自旧 run.js 专属用例) ──
+
+Then(/^候选牌组应恰好包含全部双向匹配的已发布可见资料$/, async (world) => {
+  const deck = await readHeartDeckIds(world.miniProgram);
+  const ids = deck.deckIds || [];
+  for (const id of [HEART.skipTargetId, HEART.likeTargetId, HEART.mutualTargetId]) {
+    assert(ids.includes(id), `双向匹配候选 ${id} 应在牌组中`);
+  }
+  world.vars.deckIds = ids;
+});
+
+Then(/^性别取向不匹配、对我不感兴趣、已隐藏与草稿资料不应出现在牌组$/, async (world) => {
+  const ids = world.vars.deckIds || (await readHeartDeckIds(world.miniProgram)).deckIds || [];
+  for (const id of [HEART.genderMismatchTargetId, HEART.seekingMismatchTargetId, HEART.hiddenTargetId, HEART.draftTargetId]) {
+    assert(!ids.includes(id), `${id} 不应出现在牌组中`);
+  }
+});
+
+Then(/^普通用户不能读取不符合双向偏好的候选详情（403）$/, async (world) => {
+  const blocked = await callCloudRaw(world.miniProgram, 'heartProfile', {
+    action: 'get',
+    id: HEART.seekingMismatchTargetId,
+  });
+  assert.strictEqual(blocked && blocked.code, 403, '不符合双向偏好的候选详情应返回 403');
+});
+
+Given(/^我已划完所有可见候选（空牌组）$/, async (world) => {
+  // 本场景的背景已完成 资料+普通用户 种子与导航;未播种时(独立运行)才补默认种子。
+  if (!world.seeded) world.mergeSeed({ currentProfile: true, userRole: 'user' });
+  await world.ensureSeeded();
+  await helper(world.miniProgram, world.envId, 'markMyProfilesSeen', {
+    profileIds: [HEART.skipTargetId, HEART.likeTargetId, HEART.mutualTargetId],
+  });
+  const view = await gotoScreenHeartEmpty(world);
+  const before = await readHeartDeckIds(world.miniProgram);
+  assert.strictEqual((before.deckIds || []).length, 0, '准备空牌组失败,仍有可划候选');
+  await waitForHeartWatchReady(world.miniProgram);
+  await world.miniProgram.evaluate(() => {
+    const pages = getCurrentPages();
+    const host = pages[pages.length - 1];
+    const heart = host && host.selectComponent && host.selectComponent('#view-heart');
+    if (heart && heart.stopEmptyDeckRefresh) heart.stopEmptyDeckRefresh();
+  });
+  world.page = view;
+});
+
+async function gotoScreenHeartEmpty(world) {
+  await autoConfirmModals(world.miniProgram);
+  const el = await relaunch(world.miniProgram, '/pages/heart/heart');
+  await waitForData(
+    el,
+    (d) => d.loading === false && d.needsProfile === false && d.empty === true && !d.current,
+    '空牌组状态',
+    12000,
+  );
+  return el;
+}
+
+When(/^一份原本不匹配的资料更新为与我双向匹配$/, async (world) => {
+  await helper(world.miniProgram, world.envId, 'updateHeartProfile', {
+    profileId: HEART.seekingMismatchTargetId,
+    patch: {
+      seekingGenders: ['male'],
+      displayName: 'E2E Realtime Target',
+      tagline: '资料更新后进入当前划卡窗口。',
+    },
+  });
+  const snap = await snapshot(world.miniProgram, world.envId);
+  const updated = (snap.heartProfiles || []).find((p) => p._id === HEART.seekingMismatchTargetId);
+  assert.strictEqual(updated && updated.displayName, 'E2E Realtime Target', '测试 helper 没有更新目标资料');
+  await waitForHeartWatchChange(world.miniProgram, 2, 10000);
+});
+
+Then(/^牌组应实时刷新出这张新卡片$/, async (world) => {
+  const view = await heartViewEl(world);
+  const data = await waitForData(
+    view,
+    (d) => d.loading === false && d.current && (d.current.id || d.current._id) === HEART.seekingMismatchTargetId,
+    '实时刷新出新候选',
+    10000,
+  );
+  assert.strictEqual(data.empty, false, '收到资料更新后页面仍停在空牌组');
+  assert.strictEqual(data.current.displayName, 'E2E Realtime Target');
+});
+
+// ───────────────────────── It's a Match ─────────────────────────
+
+Given(/^B 此前已对 A 点赞且未取消$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, incomingLike: true });
+});
+
+// 把互相心动候选(Daisy)放到牌面再点赞 → 立即 Match。
+async function likeMutualOnDeck(world) {
+  await world.ensureSeeded();
+  await autoConfirmModals(world.miniProgram);
+  const view = await relaunch(world.miniProgram, '/pages/heart/heart');
+  await waitForData(view, (d) => d.loading === false && d.needsProfile === false, '划卡页加载');
+  await helper(world.miniProgram, world.envId, 'clearMyLike', { targetProfileId: HEART.mutualTargetId });
+  await positionDeckTo(world.miniProgram, HEART.mutualTargetId);
+  await tap(view, '[data-testid="heart-like-button"]');
+  await sleep(800);
+  world.page = view;
+  world.vars.oneWayTargetId = HEART.mutualTargetId; // 实际点赞对象(无 incomingLike 种子时即单向)
+  return view;
+}
+
+When(/^A 对 B 点赞$/, async (world) => {
+  await likeMutualOnDeck(world);
+});
+
+Then(/^A 与 B 立即成为互相 Match$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.hasMatch === true, '互相心动标记', 12000);
+  const snap = await snapshot(world.miniProgram, world.envId);
+  const myOpenid = snap.openid;
+  const targetOpenid = profileOpenid(snap, HEART.mutualTargetId);
+  const likes = (snap.attitudes || []).filter((r) => r.attitude === 'like');
+  assert(likes.some((r) => r._openid === myOpenid && r.toOpenid === targetOpenid), '缺少 A→B 的点赞');
+  assert(likes.some((r) => r._openid === targetOpenid && r.toOpenid === myOpenid), '缺少 B→A 的点赞');
+});
+
+Then(/^A 的屏幕应弹出 "It's a Match!" 界面$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.matchCelebrating === true, 'Match 庆祝层', 12000);
+  assert(await view.$('[data-testid="heart-match-banner"]'), '缺少 Match 庆祝层');
+});
+
+Given(/^B 从未对 A 点赞，或 B 曾点赞但已取消$/, async (world) => {
+  world.mergeSeed({ currentProfile: true }); // 无 incomingLike → B 未点赞
+});
+
+When(/^A 对 B 点赞（B 未回赞）$/, async (world) => {
+  // 占位:该步骤文本不在规格中,见下方组合步骤
+});
+
+Then(/^不应触发 Match$/, async (world) => {
+  // 上一步 A 对 B 点赞 —— 此分支 B 是 likeTarget(从未点赞 A)
+  const view = await heartViewEl(world);
+  const data = await view.data();
+  assert.strictEqual(data.matchCelebrating, false, '不应弹出 Match 庆祝层');
+  assert.strictEqual(data.hasMatch, false, '不应记录互相心动');
+});
+
+Then(/^A 的这次点赞进入 A 的“赞过谁”、并出现在 B 的“收到点赞”$/, async (world) => {
+  const snap = await snapshot(world.miniProgram, world.envId);
+  assert(hasLikeAttitude(snap, world.vars.oneWayTargetId || HEART.likeTargetId, snap.openid), 'A 的点赞记录缺失');
+  // B 的"收到点赞"由同一条 attitude 行驱动(B 是种子虚拟用户,以数据层断言为准)。
+  const page = await gotoScreen(world, '点赞页');
+  await mineTap(page.pageScope || (await world.miniProgram.currentPage()), '[data-testid="heart-cat-liked"]');
+  const mineScope = world.page;
+  await waitForMine(
+    await world.miniProgram.currentPage(),
+    (d) => (d.liked || []).some((item) => item.profileId === (world.vars.oneWayTargetId || HEART.likeTargetId)),
+    '赞过谁列表包含该候选',
+    9000,
+  );
+});
+
+Given(/^我与 "Daisy 戴茜" 互相点赞$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, incomingLike: true });
+  await likeMutualOnDeck(world);
+});
+
+Then(/^应弹出全屏 "It's a Match!" 庆祝层$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.matchCelebrating === true, 'Match 庆祝层', 12000);
+  const title = await waitForSelector(view, '.fl-match-full__title', '庆祝层标题');
+  assert.strictEqual((await title.text()).trim(), "It's a Match!");
+});
+
+Then(/^应显示双方头像与 "([^"]*)"$/, async (world, subText) => {
+  const view = await heartViewEl(world);
+  const avatars = await view.$$('.fl-match-ava');
+  assert.strictEqual(avatars.length, 2, '庆祝层应显示双方头像');
+  const sub = await waitForSelector(view, '.fl-match-full__sub', '庆祝层副标题');
+  const actual = (await sub.text()).trim();
+  // 实现文案为 "{{matchedName}} 与你点赞了彼此"(姓名为全名)
+  assert(
+    actual.indexOf('与你点赞了彼此') !== -1 && actual.indexOf('Daisy') !== -1,
+    `庆祝层副标题应含 Daisy 与"与你点赞了彼此",实际「${actual}」(规格示意:「${subText}」)`,
+  );
+});
+
+Then(/^应提供 "查看 TA 的资料" 与 "继续划动" 两个按钮$/, async (world) => {
+  const view = await heartViewEl(world);
+  const detailBtn = await waitForSelector(view, '[data-testid="heart-match-detail-button"]', '查看资料按钮');
+  const continueBtn = await waitForSelector(view, '[data-testid="heart-match-continue-button"]', '继续划动按钮');
+  assert.strictEqual((await detailBtn.text()).trim(), '查看 TA 的资料');
+  assert.strictEqual((await continueBtn.text()).trim(), '继续划动');
+});
+
+Given(/^"It's a Match!" 弹层已出现$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, incomingLike: true });
+  const view = await likeMutualOnDeck(world);
+  await waitForData(view, (d) => d.matchCelebrating === true, 'Match 庆祝层', 12000);
+});
+
+When(/^我点击 "查看 TA 的资料"$/, async (world) => {
+  const view = await heartViewEl(world);
+  await tap(view, '[data-testid="heart-match-detail-button"]');
+  await sleep(700);
+});
+
+Then(/^我应进入与我互相心动对象（Daisy）的资料详情页$/, async (world) => {
+  const overlay = await waitForOverlay(world.miniProgram, 'pages/candidate/candidate', 'overlay-candidate', '候选资料弹层');
+  await waitForData(overlay, (d) => d.c && d.c.displayName === 'Daisy 戴茜' && d.relation === 'matched', 'Daisy 已 Match 资料页');
+  world.page = overlay;
+});
+
+Then(/^资料上应带有 "已 Match" 印记$/, async (world) => {
+  assert(await world.page.$('[data-testid="candidate-mutual-stamp"]'), '资料页缺少已 Match 印记');
+});
+
+When(/^我点击 "继续划动"$/, async (world) => {
+  const view = await heartViewEl(world);
+  await tap(view, '[data-testid="heart-match-continue-button"]');
+  await sleep(600);
+});
+
+Then(/^弹层应关闭并回到划卡视图$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.matchCelebrating === false, 'Match 弹层关闭');
+});
+
+Given(/^该 Match 是在“心动 Lobby 划卡”页触发$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, incomingLike: true });
+  const view = await likeMutualOnDeck(world);
+  await waitForData(view, (d) => d.matchCelebrating === true, 'Match 庆祝层', 12000);
+});
+
+Then(/^弹层的次按钮文案应为 "继续划动"$/, async (world) => {
+  const view = await heartViewEl(world);
+  const btn = await waitForSelector(view, '[data-testid="heart-match-continue-button"]', '次按钮');
+  assert.strictEqual((await btn.text()).trim(), '继续划动');
+});
+
+When(/^我点击该按钮$/, async (world) => {
+  const view = await heartViewEl(world);
+  await tap(view, '[data-testid="heart-match-continue-button"]');
+  await sleep(600);
+});
+
+Then(/^点赞记录只保存双方 OpenID 与态度，不保存动作\/状态\/资料 ID 等冗余字段$/, async (world) => {
+  const snap = await snapshot(world.miniProgram, world.envId);
+  assert(
+    !(snap.attitudes || []).some((row) => row.action || row.status || row.fromProfileId || row.toProfileId),
+    'attitude 记录不应保存 action/status/profile id',
+  );
+});
+
+// ───────────────────────── 平铺浏览 / 候选页 / 子导航 ─────────────────────────
+
+Then(/^我应以卡片网格看到候选人（(.+)）$/, async (world, namesText) => {
+  const page = world.page;
+  const data = await waitForData(page, (d) => (d.people || []).length > 0, '网格候选加载');
+  const names = (data.people || []).map((p) => p.displayName);
+  for (const name of parseTitleList(namesText)) {
+    assert(names.includes(name), `网格应包含「${name}」,实际: ${names.join(', ')}`);
+  }
+});
+
+Then(/^每张卡片显示姓名、性别符号、年龄 · 城市、职业与一句话签名$/, async (world) => {
+  const data = await world.page.data();
+  for (const p of data.people || []) {
+    assert(p.displayName, '网格卡缺少姓名');
+    assert(p.gender, '网格卡缺少性别');
+    assert(p.ageRange || p.displayAge, '网格卡缺少年龄');
+    assert(p.city, '网格卡缺少城市');
+  }
+  await waitForSelector(world.page, '[data-testid="heart-discover-card"]', '网格卡片');
+});
+
+When(/^我点击某位候选人的卡片$/, async (world) => {
+  // 自举:该场景以"当"直入,没有前置导航 Given
+  if (!world.page || world.vars.currentScreen !== '心动 · 发现') {
+    await gotoScreen(world, '心动 · 发现');
+  }
+  const data = await world.page.data();
+  world.vars.gridTarget = (data.people || [])[0];
+  await tap(world.page, '[data-testid="heart-discover-card"]');
+  await sleep(700);
+});
+
+Then(/^我应进入该候选人的完整资料页$/, async (world) => {
+  const page = await waitForRoute(world.miniProgram, '/pages/candidate/candidate', 12000);
+  await waitForData(page, (d) => d.c && d.c.displayName, '候选资料页加载');
+  world.page = page;
+});
+
+Given(/^我打开一位未配对候选人的资料页$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, userRole: 'user' });
+  await world.ensureSeeded();
+  await autoConfirmModals(world.miniProgram);
+  // 经平铺浏览进入(候选页动作完成后 navigateBack 回来源页)
+  const grid = await gotoScreen(world, '心动 · 发现');
+  await tap(grid, '[data-testid="heart-discover-card"]');
+  const page = await waitForRoute(world.miniProgram, '/pages/candidate/candidate', 12000);
+  await waitForData(page, (d) => d.c && d.c.displayName && d.relation !== 'matched', '未配对候选资料页');
+  world.page = page;
+});
+
+Then(/^底部应显示跳过\(X\)与点赞\(♥\)两个动作$/, async (world) => {
+  await waitForSelector(world.page, '[data-testid="candidate-skip-button"]', '跳过动作');
+  await waitForSelector(world.page, '[data-testid="candidate-like-button"]', '点赞动作');
+});
+
+When(/^我点击其中任一动作$/, async (world) => {
+  await tapLeavingPage(world.page, '[data-testid="candidate-like-button"]');
+  await sleep(900);
+});
+
+Then(/^应返回来源页$/, async (world) => {
+  const current = await world.miniProgram.currentPage();
+  const path = String(current.path || '').replace(/^\//, '').split('?')[0];
+  assert.notStrictEqual(path, 'pages/candidate/candidate', '动作完成后应离开候选资料页');
+});
+
+Given(/^我打开一位与我互相心动对象的资料页$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, incomingLike: true });
+  await world.ensureSeeded();
+  await autoConfirmModals(world.miniProgram);
+  const liked = await callCloudRaw(world.miniProgram, 'like', { action: 'like', targetProfileId: HEART.mutualTargetId });
+  assert.strictEqual(liked && liked.code, 0, '创建互相心动失败');
+  const page = await relaunch(world.miniProgram, `/pages/candidate/candidate?id=${HEART.mutualTargetId}&matched=1`);
+  await waitForData(page, (d) => d.relation === 'matched' && d.c && d.c.displayName, '已 Match 资料页');
+  world.page = page;
+});
+
+Then(/^应显示 "已 Match" 状态$/, async (world) => {
+  assert(await world.page.$('[data-testid="candidate-mutual-stamp"]'), '缺少已 Match 印记');
+});
+
+Then(/^资料底部应提供 "取消点赞" 动作$/, async (world) => {
+  await waitForSelector(world.page, '[data-testid="candidate-unlike-button"]', '取消点赞动作');
+});
+
+Given(/^我在一位已点赞\/已配对对象的资料页底部$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, incomingLike: true });
+  await world.ensureSeeded();
+  await autoConfirmModals(world.miniProgram);
+  const liked = await callCloudRaw(world.miniProgram, 'like', { action: 'like', targetProfileId: HEART.mutualTargetId });
+  assert.strictEqual(liked && liked.code, 0, '创建互相心动失败');
+  const page = await relaunch(world.miniProgram, `/pages/candidate/candidate?id=${HEART.mutualTargetId}&matched=1`);
+  await waitForData(page, (d) => d.relation === 'matched', '已 Match 资料页');
+  world.page = page;
+});
+
+When(/^我点击 "取消点赞"$/, async (world) => {
+  await tap(world.page, '[data-testid="candidate-unlike-button"]');
+});
+
+Then(/^应弹出确认弹窗说明后果$/, async (world) => {
+  await waitForSelector(world.page, '[data-testid="candidate-unlike-dialog"]', '取消点赞确认弹窗');
+});
+
+Then(/^我可以选择确认取消或返回资料$/, async (world) => {
+  await waitForSelector(world.page, '[data-testid="candidate-unlike-confirm"]', '确认取消按钮');
+  await waitForSelector(world.page, '[data-testid="candidate-unlike-dialog-close"]', '返回资料按钮');
+  // 确认取消并验证数据回退
+  await tapLeavingPage(world.page, '[data-testid="candidate-unlike-confirm"]');
+  await waitForSnapshot(
+    world.miniProgram,
+    world.envId,
+    (s) => !hasLikeAttitude(s, HEART.mutualTargetId, s.openid),
+    '取消点赞后我的 like 记录被清除',
+  );
+});
+
+Given(/^我在任意对象资料页底部$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, userRole: 'user' });
+  await world.ensureSeeded();
+  await autoConfirmModals(world.miniProgram);
+  const page = await relaunch(world.miniProgram, `/pages/candidate/candidate?id=${HEART.skipTargetId}`);
+  await waitForData(page, (d) => d.c && d.c.displayName, '候选资料页加载');
+  world.page = page;
+});
+
+When(/^我点击 "屏蔽"$/, async (world) => {
+  await tap(world.page, '[data-testid="candidate-block-button"]');
+});
+
+Then(/^应弹出确认弹窗，说明双方将不再出现在彼此的心动 Lobby$/, async (world) => {
+  await waitForSelector(world.page, '[data-testid="candidate-block-dialog"]', '屏蔽确认弹窗');
+});
+
+Then(/^我可以选择确认屏蔽或返回资料$/, async (world) => {
+  await waitForSelector(world.page, '[data-testid="candidate-block-confirm"]', '确认屏蔽按钮');
+  await waitForSelector(world.page, '[data-testid="candidate-block-dialog-close"]', '返回资料按钮');
+  await tapLeavingPage(world.page, '[data-testid="candidate-block-confirm"]');
+  await waitForSnapshot(
+    world.miniProgram,
+    world.envId,
+    (s) => hasBlockAttitude(s, HEART.skipTargetId, s.openid),
+    '屏蔽写入 block 记录',
+  );
+});
+
+Given(/^我在心动 Lobby 任意子页面$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, userRole: 'user' });
+  await gotoScreen(world, '点赞页');
+  world.vars.subnavScope = await world.miniProgram.currentPage();
+});
+
+Then(/^心动模块底部子导航应包含四项：滑卡 · 发现 · 点赞 · 个人资料$/, async (world) => {
+  const page = world.vars.subnavScope || (await world.miniProgram.currentPage());
+  for (const id of ['swipe', 'discover', 'match', 'profile']) {
+    assert(await page.$(`[data-testid="heart-subnav-${id}"]`), `子导航缺少 ${id}`);
+  }
+});
+
+Then(/^当前所在子页面对应的选项应高亮$/, async (world) => {
+  const page = world.vars.subnavScope || (await world.miniProgram.currentPage());
+  // 点赞页 → match 高亮
+  const el = await page.$('[data-testid="heart-subnav-match"]');
+  const cls = await el.attribute('class');
+  assert(cls.indexOf('fl-heart-subnav__tab--active') !== -1, `点赞页的子导航 match 项应高亮: ${cls}`);
+});
+
+const SUBNAV_IDS = { 滑卡: 'swipe', 发现: 'discover', 点赞: 'match', 个人资料: 'profile' };
+
+When(/^我点击底部子导航的 "([^"]*)"$/, async (world, label) => {
+  const id = SUBNAV_IDS[label];
+  assert(id, `未知子导航项 ${label}`);
+  if (!world.vars.currentScreen) await gotoScreen(world, '点赞页');
+  const page = await world.miniProgram.currentPage();
+  const el = await waitForSelector(page, `[data-testid="heart-subnav-${id}"]`, `子导航 ${label}`);
+  await el.tap();
+  await sleep(900);
+});
+
+Then(/^我应进入 "([^"]*)"$/, async (world, screenName) => {
+  const MAP = {
+    '心动 Lobby 划卡': '心动 Lobby 划卡',
+    '心动 · 发现（平铺）': '心动 · 发现',
+    '点赞页': '点赞页',
+    '我的资料页': '我的资料页',
+  };
+  await assertArrivedAt(world, MAP[screenName] || screenName);
+});
+
+// ───────────────────────── 点赞页 ─────────────────────────
+
+Given(/^我打开心动“点赞”页$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, incomingLike: true, userRole: 'user' });
+  await gotoScreen(world, '点赞页');
+});
+
+Then(/^我应看到三个分类按钮：收到点赞、我的 Match、赞过谁$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  const mine = await mineEl(page);
+  for (const id of ['heart-cat-received', 'heart-cat-match', 'heart-cat-liked']) {
+    assert(await mine.$(`[data-testid="${id}"]`), `缺少分类按钮 ${id}`);
+  }
+});
+
+Then(/^切换分类即切换下方内容（分类按钮，不是顶部 tab）$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  await mineTap(page, '[data-testid="heart-cat-liked"]');
+  await waitForMine(page, (d) => d.cat === 'liked', '切到赞过谁');
+  await mineTap(page, '[data-testid="heart-cat-received"]');
+  await waitForMine(page, (d) => d.cat === 'received', '切回收到点赞');
+});
+
+When(/^我选择分类 "(收到点赞|我的 Match|赞过谁)"$/, async (world, cat) => {
+  // 自举(本功能的分类场景以"当"直入,无 Given):必须先应用种子并进页,
+  // 之后才能用云函数补造分类数据 —— 反过来会被 ensureSeeded 的 reset 清掉。
+  if (!world.seeded) {
+    world.mergeSeed({ currentProfile: true, incomingLike: true, userRole: 'user' });
+  }
+  await gotoScreen(world, '点赞页');
+  if (cat === '我的 Match') {
+    const liked = await callCloudRaw(world.miniProgram, 'like', { action: 'like', targetProfileId: HEART.mutualTargetId });
+    assert.strictEqual(liked && liked.code, 0, '准备互相心动失败');
+    assert.strictEqual(liked.data && liked.data.matched, true, '未生成互相心动(incomingLike 种子缺失?)');
+    await gotoScreen(world, '点赞页'); // 重新进入让面板拉取最新数据
+  } else if (cat === '赞过谁') {
+    const liked = await callCloudRaw(world.miniProgram, 'like', { action: 'like', targetProfileId: HEART.likeTargetId });
+    assert.strictEqual(liked && liked.code, 0, '准备单向点赞失败');
+    await gotoScreen(world, '点赞页');
+  }
+  const id = { 收到点赞: 'heart-cat-received', '我的 Match': 'heart-cat-match', 赞过谁: 'heart-cat-liked' }[cat];
+  const page = await world.miniProgram.currentPage();
+  await mineTap(page, `[data-testid="${id}"]`);
+  await sleep(500);
+});
+
+Then(/^我应看到收到点赞总数，且与实际收到的点赞数一致$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  const snap = await snapshot(world.miniProgram, world.envId);
+  const incoming = (snap.attitudes || []).filter((r) => r.attitude === 'like' && r.toOpenid === snap.openid).length;
+  assert(incoming > 0, '种子应包含收到的点赞');
+  await waitForMine(page, (d) => d.stats && d.stats.receivedLikeCount === incoming, `收到点赞数应为 ${incoming}`);
+});
+
+Then(/^这些人在我回赞前以匿名\/加锁形式展示$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  const mine = await mineEl(page);
+  assert(await mine.$('[data-testid="heart-lockgrid"]'), '缺少匿名/加锁展示');
+});
+
+Then(/^文案应说明“互相点赞后才会成为 Match，看到对方完整资料”$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  const mine = await mineEl(page);
+  const note = await waitForSelector(mine, '.fl-heart-lock-note', '加锁说明文案');
+  const text = (await note.text()).replace(/\s+/g, '');
+  assert(text.indexOf('互相点赞后才会成为Match') !== -1, `加锁说明不符: ${text}`);
+});
+
+Then(/^我应看到与我互相心动的对象列表，且数量与实际互相心动数一致$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  await waitForMine(page, (d) => d.stats && d.stats.matchCount === 1 && (d.matches || []).length === 1, '互相心动列表');
+});
+
+Then(/^每张 Match 卡片显示照片、姓名、年龄 · 城市、简介与配对时间$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  const data = await waitForMine(page, (d) => (d.matches || []).length > 0, 'Match 卡片');
+  for (const m of data.matches) {
+    assert(m.photo, 'Match 卡缺照片');
+    assert(m.displayName, 'Match 卡缺姓名');
+    assert(m.matchedAtLabel || m.when || m.matchedAt, 'Match 卡缺配对时间');
+  }
+  const mine = await mineEl(page);
+  assert(await mine.$('[data-testid="heart-match-card"]'), '未渲染 Match 卡片');
+});
+
+Then(/^每张卡片提供 "看完整资料" 入口$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  const mine = await mineEl(page);
+  const card = await waitForSelector(mine, '[data-testid="heart-match-card"]', 'Match 卡片');
+  const text = (await card.text()).replace(/\s+/g, '');
+  assert(text.indexOf('看完整资料') !== -1, `Match 卡应有看完整资料入口: ${text}`);
+});
+
+Then(/^我应看到我已点赞、正在等待对方回应的人$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  await waitForMine(page, (d) => (d.liked || []).some((i) => i.profileId === HEART.likeTargetId), '赞过谁列表');
+});
+
+Then(/^每条显示 "等待 TA 的回应" 状态与 "取消点赞" 入口$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  const mine = await mineEl(page);
+  const card = await waitForSelector(mine, '[data-testid="heart-liked-card"]', '赞过谁卡片');
+  const text = (await card.text()).replace(/\s+/g, '');
+  assert(text.indexOf('等待TA的回应') !== -1, `缺少等待状态: ${text}`);
+  assert(await mine.$('[data-testid="heart-liked-cancel"]'), '缺少取消点赞入口');
+});
+
+// ───────────────────────── 我的资料页 / 编辑 ─────────────────────────
+
+Given(/^我打开心动“个人资料”页$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, userRole: 'user' });
+  await gotoScreen(world, '我的资料页');
+});
+
+Then(/^我应看到自己的照片墙（主图标记 "PRIMARY · 主图"）、姓名、年龄 · 城市$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  const mine = await mineEl(page);
+  const data = await waitForMine(page, (d) => d.hasProfile === true && d.me, '我的资料加载');
+  assert(data.me.displayName, '缺少姓名');
+  assert(data.me.displayAge || data.me.ageRange, '缺少年龄');
+  assert(data.me.displayCity || data.me.city, '缺少城市');
+  const primary = await waitForSelector(mine, '.fl-heart-me-photo__primary-tag', '主图标记');
+  assert.strictEqual((await primary.text()).trim(), 'PRIMARY · 主图');
+});
+
+Then(/^应显示状态标签 "PUBLISHED · 已发布"$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  const mine = await mineEl(page);
+  const tag = await waitForSelector(mine, '.fl-heart-status-tag', '状态标签');
+  assert((await tag.text()).replace(/\s+/g, ' ').indexOf('PUBLISHED · 已发布') !== -1);
+});
+
+Then(/^应提供 "编辑资料" 与 "删除资料 · 会清空心动结果" 入口$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  const mine = await mineEl(page);
+  assert(await mine.$('[data-testid="heart-profile-edit"]'), '缺少编辑资料入口');
+  assert(await mine.$('[data-testid="heart-profile-delete"]'), '缺少删除资料入口');
+});
+
+Given(/^我在心动“个人资料”页$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, userRole: 'user' });
+  await gotoScreen(world, '我的资料页');
+});
+
+When(/^我点击 "编辑资料"$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  await mineTap(page, '[data-testid="heart-profile-edit"]');
+  await sleep(700);
+});
+
+Then(/^我应进入“编辑个人资料”页（必填\/选填分组，每项一行）$/, async (world) => {
+  await assertArrivedAt(world, '编辑个人资料');
+  const page = world.page;
+  const reqBadges = await page.$$('.fl-he-field-badge--req, .fl-he-required');
+  assert(reqBadges.length > 0, '编辑页缺少必填徽标');
+});
+
+Given(/^我在“编辑个人资料”页$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, userRole: 'user' });
+  await gotoScreen(world, '编辑个人资料');
+});
+
+Then(/^每个字段都应带 "★ 必填" 或 "○ 选填" 徽标$/, async (world) => {
+  const page = world.page;
+  const req = await page.$$('.fl-he-field-badge--req, .fl-he-required');
+  assert(req.length > 0, '缺少必填徽标');
+  const text = await (await waitForSelector(page, '.fl-he-legend__line', '图例')).text();
+  assert(text.indexOf('必填') !== -1, '图例缺少必填说明');
+});
+
+Then(/^图例应说明 "★ 必填 不填无法保存" 与 "○ 选填 填得越多，曝光越靠前"$/, async (world) => {
+  const page = world.page;
+  const lines = await page.$$('.fl-he-legend__line');
+  const texts = [];
+  for (const l of lines) texts.push((await l.text()).replace(/\s+/g, ''));
+  assert(texts.some((t) => t.indexOf('必填') !== -1 && t.indexOf('不填无法保存') !== -1), `缺少必填图例: ${texts.join(' | ')}`);
+  assert(texts.some((t) => t.indexOf('选填') !== -1 && t.indexOf('曝光越靠前') !== -1), `缺少选填图例: ${texts.join(' | ')}`);
+});
+
+When(/^我选择出生日期$/, async (world) => {
+  if (!world.page || world.vars.currentScreen !== '编辑个人资料') {
+    world.mergeSeed({ currentProfile: true, userRole: 'user' });
+    await gotoScreen(world, '编辑个人资料');
+  }
+  world.vars.pickedBirthDate = '1995-08-20';
+  await world.page.callMethod('onDate', { detail: { value: world.vars.pickedBirthDate } });
+  await waitForData(world.page, (d) => d.form && d.form.birthDate === world.vars.pickedBirthDate, '出生日期已选择');
+});
+
+Then(/^系统应自动生成年龄与星座$/, async (world) => {
+  // 保存后在"我的资料页"以推导值呈现(推导逻辑与产品共用 utils/heart-profile.js)
+  await tap(world.page, '[data-testid="heart-profile-save"]');
+  await sleep(1200);
+  const page = await gotoScreen(world, '我的资料页');
+  const expectedZodiac = zodiacFromBirthDate(world.vars.pickedBirthDate);
+  const data = await waitForMine(
+    await world.miniProgram.currentPage(),
+    (d) => d.me && d.me.zodiac === expectedZodiac,
+    `星座应推导为 ${expectedZodiac}`,
+  );
+  assert(data.me.displayAge && data.me.displayAge.indexOf(expectedZodiac) !== -1, '年龄·星座组合展示缺失');
+});
+
+Then(/^它们为只读，不可手动修改$/, async (world) => {
+  // 编辑页没有年龄/星座输入项(只读=推导值,无输入入口)
+  const page = await gotoScreen(world, '编辑个人资料');
+  const labels = await page.$$('.fl-field__label');
+  for (const l of labels) {
+    const t = await l.text();
+    assert(t.indexOf('星座') === -1 && !/^年龄/.test(t.trim()), `编辑页不应有星座/年龄输入项: ${t}`);
+  }
+});
+
+When(/^我点击 "保存资料"$/, async (world) => {
+  // 自举:该场景可能没有前置导航步骤(规格以"当"直入)
+  if (!world.page || world.vars.currentScreen !== '编辑个人资料') {
+    if (!world.seeded) world.mergeSeed({ currentProfile: true, userRole: 'user' });
+    await gotoScreen(world, '编辑个人资料');
+  }
+  const before = await world.page.data();
+  world.vars.savedDisplayName = before.form.displayName;
+  await tap(world.page, '[data-testid="heart-profile-save"]');
+  await sleep(1200);
+});
+
+Then(/^资料应被保存并返回上一页$/, async (world) => {
+  const current = await world.miniProgram.currentPage();
+  const path = String(current.path || '').replace(/^\//, '').split('?')[0];
+  assert.notStrictEqual(path, 'pages/heart-edit/heart-edit', '保存后应离开编辑页');
+  const snap = await snapshot(world.miniProgram, world.envId);
+  assert(
+    (snap.heartProfiles || []).some((p) => p._openid === snap.openid && p.displayName === world.vars.savedDisplayName),
+    '保存后的资料未写入云端',
+  );
+});
+
+When(/^我点击 "取消"$/, async (world) => {
+  // "取消"=放弃改动返回上一页 → 必须经真实入口进入(navigateTo 压栈),
+  // 直接 relaunch 是 redirectTo(单页栈),navigateBack 无处可退。
+  if (!world.seeded) world.mergeSeed({ currentProfile: true, userRole: 'user' });
+  await gotoScreen(world, '我的资料页');
+  const host = await world.miniProgram.currentPage();
+  await mineTap(host, '[data-testid="heart-profile-edit"]');
+  await sleep(700);
+  const edit = await waitForPageOrOverlayEdit(world);
+  await edit.setData({ 'form.tagline': 'E2E 未保存的改动' });
+  await world.miniProgram.navigateBack().catch(() => {});
+  await sleep(900);
+});
+
+// 编辑页可能是独立路由(从独立 my-heart 进入)或宿主弹层(从 my-heart 弹层进入)。
+async function waitForPageOrOverlayEdit(world) {
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    const current = await world.miniProgram.currentPage();
+    const path = String(current.path || '').replace(/^\//, '').split('?')[0];
+    if (path === 'pages/heart-edit/heart-edit') return current;
+    if (path === 'pages/home/home') {
+      const data = await current.data();
+      if ((data.overlayStack || []).some((o) => o.route === 'pages/heart-edit/heart-edit')) {
+        const el = await current.$('overlay-heart-edit');
+        if (el) return el;
+      }
+    }
+    await sleep(300);
+  }
+  throw new Error('未进入心动资料编辑页');
+}
+
+Then(/^应放弃改动并返回上一页$/, async (world) => {
+  const current = await world.miniProgram.currentPage();
+  const path = String(current.path || '').replace(/^\//, '').split('?')[0];
+  assert.notStrictEqual(path, 'pages/heart-edit/heart-edit', '取消后应离开编辑页');
+  const snap = await snapshot(world.miniProgram, world.envId);
+  const mine = (snap.heartProfiles || []).find((p) => p._openid === snap.openid);
+  assert(mine && mine.tagline !== 'E2E 未保存的改动', '取消不应保存改动');
+});

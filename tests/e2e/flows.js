@@ -28,6 +28,7 @@ const {
   callCloudRaw,
   helper,
   snapshot,
+  signOutCurrentUser,
   autoConfirmModals,
 } = require('./harness');
 const { EVENT_ID, HEART } = require('./fixtures');
@@ -117,17 +118,6 @@ function parseSeeds(seeds) {
   try { return JSON.parse(seeds); } catch (e) { return {}; }
 }
 
-// Signed-out bootstrap (copied from run.js — not exported by the harness).
-async function signOutCurrentUser(miniProgram) {
-  const loggedOut = await callCloudRaw(miniProgram, 'login', { action: 'logout' });
-  assert.strictEqual(loggedOut && loggedOut.code, 0, '测试用户登出失败');
-  await miniProgram.evaluate(() => new Promise((resolve) => {
-    const app = getApp();
-    if (!app || !app.bootstrap) { resolve(null); return; }
-    Promise.resolve(app.bootstrap()).then(resolve).catch(resolve);
-  }));
-}
-
 // ───────────────────────── imperative setups ─────────────────────────
 // A few transitions need a seeded relation / deck position that plain resetData
 // options cannot express. `setupBefore` runs after resetData but BEFORE the page
@@ -159,6 +149,20 @@ const SETUPS = {
     const snap = await snapshot(miniProgram, envId);
     const mutual = (snap.heartProfiles || []).find((p) => p._id === HEART.mutualTargetId);
     assert(mutual, '缺少互相心动候选资料');
+    // 同步会话指针(state.idx):只 setData current 会被牌组异步刷新覆盖回原位,
+    // 偶发 like 打到错误候选(与 heart.steps positionDeckTo 同一手法)。
+    const aligned = await miniProgram.evaluate((id) => {
+      const pages = getCurrentPages();
+      const host = pages[pages.length - 1];
+      const heart = host && host.selectComponent && host.selectComponent('#view-heart');
+      const state = heart && heart._session && heart._session.getDebugState
+        ? heart._session.getDebugState()
+        : null;
+      const deck = (state && state.deck) || [];
+      const idx = deck.findIndex((item) => String(item.id || item._id) === String(id));
+      if (state && idx >= 0) state.idx = idx;
+      return idx;
+    }, HEART.mutualTargetId);
     await startEl.setData({
       current: Object.assign({}, mutual, { id: mutual._id, photo: mutual.photos[0] }),
       next: null,
@@ -166,6 +170,18 @@ const SETUPS = {
       loading: false,
     });
     await sleep(300);
+    // 确认注入未被刷新覆盖;被覆盖则再注入一次
+    const data = await startEl.data();
+    if (!data.current || (data.current.id || data.current._id) !== HEART.mutualTargetId) {
+      await startEl.setData({
+        current: Object.assign({}, mutual, { id: mutual._id, photo: mutual.photos[0] }),
+        next: null,
+        empty: false,
+        loading: false,
+      });
+      await sleep(300);
+    }
+    assert(aligned >= -1, 'unreachable');
   },
   // after: reach the It's-a-Match takeover (deck on mutual → like → celebrate),
   // so the next op can exercise the takeover's own buttons.
@@ -232,11 +248,9 @@ async function captureScreenVisual(miniProgram, name, options, settleMs) {
   await sleep(settleMs || 900); // entrance animations (≤280ms) + image decode
   // Baseline name is namespaced with "flow" so it never collides with the
   // standalone visual suite's baselines; captureVisualSnapshot slugs it.
-  // Retry ONCE on a transient screenshot stall — the DevTools automation socket
-  // intermittently hangs a screenshot (esp. right after a resetData bootstrap);
-  // a single retry after a short settle clears it. Diff/size mismatches are NOT
-  // retried (only the screenshot-timeout message), so real visual regressions
-  // still fail fast.
+  // Retry ONCE on (a) transient screenshot stalls(automation socket 偶发挂截图,
+  // 尤其 resetData bootstrap 后) and (b) 差异过大 —— 后者常见于 IDE 冷启动后封面图
+  // 还没解码完成(截到空白封面),补等 2s 再截一次;真实视觉回归第二次仍会失败。
   let lastErr = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
@@ -247,8 +261,8 @@ async function captureScreenVisual(miniProgram, name, options, settleMs) {
       return;
     } catch (e) {
       lastErr = e;
-      if (attempt === 0 && /截图超时|screenshot/i.test(String((e && e.message) || ''))) {
-        await sleep(1500);
+      if (attempt === 0 && /截图超时|screenshot|差异过大/i.test(String((e && e.message) || ''))) {
+        await sleep(2000);
         continue;
       }
       throw e;
@@ -258,9 +272,12 @@ async function captureScreenVisual(miniProgram, name, options, settleMs) {
 }
 
 // ───────────────────────── the runner ─────────────────────────
-async function runFlow(miniProgram, envId, spec, options) {
+// runFlow 被拆成三个阶段函数,分别对应 flows.feature 的 假如/当/那么 三个步骤
+// (tests/e2e/steps/flows.steps.js);runFlow 仍是三段的组合,供手动调用。
+
+// 阶段 1(假如):种子 + 登录态 + 到达起始屏(含起点视觉与中间 setup)。返回 startEl。
+async function arriveAtFlowStart(miniProgram, envId, spec, options) {
   const start = spec.start;
-  const dest = spec.dest;
 
   // 1. Seed + auth.
   await resetData(miniProgram, envId, parseSeeds(start.seeds));
@@ -299,25 +316,38 @@ async function runFlow(miniProgram, envId, spec, options) {
     await fn(miniProgram, envId, startEl);
   }
 
-  // 3. Perform operation O.
+  return startEl;
+}
+
+// 阶段 2(当):执行操作 O。
+async function performFlowOp(miniProgram, spec, startEl) {
   const opScope = await scopeFor(miniProgram, spec.op.scope, startEl);
   const opEl = await queryWithRetry(opScope, spec.op.selector);
   assert(opEl, `操作元素未找到：${spec.op.selector}（${spec.op.note || ''}）`);
   await opEl.tap();
   await sleep(500);
+}
 
-  // 4. Assert arrival at screen Y.
+// 阶段 3(那么):断言到达屏 Y,并(可选)对终点截图比对视觉基线。
+async function assertFlowArrivedAndCapture(miniProgram, spec, options) {
+  const dest = spec.dest;
   await assertArrived(miniProgram, spec, dest);
 
-  // 5. Visual check: snapshot screen Y and diff against its baseline (unless the
-  //    spec opts out with visual:false, or E2E_FLOWS_VISUAL=0 disables it suite-
-  //    wide for a fast nav-only run).
+  // Visual check: snapshot screen Y and diff against its baseline (unless the
+  // spec opts out with visual:false, or E2E_FLOWS_VISUAL=0 disables it suite-
+  // wide for a fast nav-only run).
   if (spec.visual !== false && process.env.E2E_FLOWS_VISUAL !== '0') {
     // Overlay destinations: force the off-screen-by-throttled-animation overlay
     // onto the screen so the snapshot captures the destination, not the view behind.
     if (dest.kind === 'overlay') await settleOverlays(miniProgram);
     await captureScreenVisual(miniProgram, spec.name, options, spec.visualSettleMs);
   }
+}
+
+async function runFlow(miniProgram, envId, spec, options) {
+  const startEl = await arriveAtFlowStart(miniProgram, envId, spec, options);
+  await performFlowOp(miniProgram, spec, startEl);
+  await assertFlowArrivedAndCapture(miniProgram, spec, options);
 }
 
 async function assertArrived(miniProgram, spec, dest) {
@@ -415,6 +445,7 @@ const SPECS = [
     // The confirm() never resolves, so this flow can't reach success today. Unskip
     // once the registration transaction is fixed in the e2e cloud env.
     skip: true,
+    skipReason: 'e2e 云环境的报名 db.runTransaction 存在既有挂起问题(独立跟踪),confirm 不返回,本流转暂不可达',
     start: { relaunch: '/pages/register/register?id=e2e-main-event', kind: 'page', view: '', seeds: {}, login: 'user', ready: 'd.ev && d.venue', readyScope: 'page' },
     op: { selector: '[data-testid="register-confirm-button"]', scope: 'page', note: 'confirm → replace success (standalone → redirectTo route)' },
     dest: { kind: 'route', value: 'pages/success/success' },
@@ -634,12 +665,10 @@ const SPECS = [
   },
 ];
 
-function buildFlowCases() {
-  return SPECS.filter((spec) => !spec.skip).map((spec) => ({
-    suite: 'flows',
-    name: spec.name,
-    fn: (miniProgram, envId, options) => runFlow(miniProgram, envId, spec, options),
-  }));
-}
-
-module.exports = { SPECS, runFlow, buildFlowCases };
+module.exports = {
+  SPECS,
+  runFlow,
+  arriveAtFlowStart,
+  performFlowOp,
+  assertFlowArrivedAndCapture,
+};

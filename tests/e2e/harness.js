@@ -7,7 +7,7 @@ const { DOMAIN_OF } = require('../../utils/contract.js');
 
 patchAutomatorVersionCheck();
 
-async function launch(projectPath) {
+async function launch(projectPath, extra) {
   const options = {
     cliPath: findCliPath(),
     projectPath,
@@ -15,7 +15,14 @@ async function launch(projectPath) {
   if (process.env.WECHAT_DEVTOOLS_PORT) {
     options.port = Number(process.env.WECHAT_DEVTOOLS_PORT);
   }
+  Object.assign(options, extra || {});
   return automator.launch(options);
+}
+
+// 各 spec 进程按 globalSetup 留下的 wsEndpoint 复连同一个 DevTools 实例。
+// connect() 内部也会走 checkVersion(),本模块加载时的 prototype 补丁同样覆盖它。
+async function connect(wsEndpoint) {
+  return automator.connect({ wsEndpoint });
 }
 
 function patchAutomatorVersionCheck() {
@@ -67,7 +74,13 @@ async function relaunch(miniProgram, pagePath) {
     });
   }, targetUrl);
   if (!result || !result.ok) {
-    throw new Error(`页面跳转失败：${targetUrl} ${JSON.stringify(result && result.error)}`);
+    // 长会话退化时应用内 redirectTo/reLaunch 会 "reLaunch:fail timeout" ——
+    // 退回 DevTools 驱动的 miniProgram.reLaunch(走自动化协议,不依赖页面侧 JS 调度)。
+    try {
+      await miniProgram.reLaunch(targetUrl);
+    } catch (e) {
+      throw new Error(`页面跳转失败：${targetUrl} ${JSON.stringify(result && result.error)}（DevTools 级重试也失败: ${e && e.message}）`);
+    }
   }
   const page = await waitForRoute(miniProgram, view ? '/pages/home/home' : pagePath);
   await waitForPage(page);
@@ -226,6 +239,17 @@ async function helper(miniProgram, envId, action, payload) {
   return callCloud(miniProgram, 'e2eTestHelper', Object.assign({ action, envId }, payload || {}));
 }
 
+// 登出当前测试用户并重新 bootstrap(回到未进入状态)。
+async function signOutCurrentUser(miniProgram) {
+  const loggedOut = await callCloudRaw(miniProgram, 'login', { action: 'logout' });
+  assert.strictEqual(loggedOut && loggedOut.code, 0, '测试用户登出失败');
+  await miniProgram.evaluate(() => new Promise((resolve) => {
+    const app = getApp();
+    if (!app || !app.bootstrap) { resolve(null); return; }
+    Promise.resolve(app.bootstrap()).then(resolve).catch(resolve);
+  }));
+}
+
 async function autoConfirmModals(miniProgram) {
   await miniProgram.evaluate(() => {
     wx.showModal = (opts) => {
@@ -365,6 +389,7 @@ async function assertRowLayout(scope, selector, opts) {
 
 module.exports = {
   launch,
+  connect,
   relaunch,
   waitForRoute,
   waitForPage,
@@ -378,6 +403,7 @@ module.exports = {
   resetData,
   snapshot,
   helper,
+  signOutCurrentUser,
   autoConfirmModals,
   dumpState,
   sleep,
