@@ -23,7 +23,7 @@ tests/e2e/flows.js               导航流转换图(SPECS) + 阶段执行器(flo
 - 使用 `cloud1-d5gbek9nyfa557917` 作为自动化测试环境；发布环境 `funky-lobby-release-env-d3a9637e` 被脚本与 helper 双重拦截。
 - 测试环境需部署业务网关 `api` 与 `cloudfunctions/e2eTestHelper`（改动 helper 后必须重新部署到测试环境，否则会出现 `unknown_action`/种子缺字段类失败）。
 - 测试环境 `heartProfiles` 集合读写规则：`{"read":"doc.visible == true || doc._openid == auth.openid","write":"doc._openid == auth.openid"}`（实时补卡场景依赖客户端 watch）。
-- 测试环境 `attitudes` 集合自定义规则：`{"read":"doc._openid == auth.openid || doc.toOpenid == auth.openid","create":false,"update":false,"delete":false}`（写入仍是服务端专属）。**Match 庆祝弹层统一由该机制驱动**（先点/后点双方都经"互相列表新增成员"判定，先点赞方靠 attitudes watch 推送促发），所以这条规则是 Match 弹层类场景的硬前提，上线时正式环境需要同样配置。注意：自定义规则下客户端 watch 的查询条件必须可被读规则覆盖，所以客户端查询自限定为 `{toOpenid: <本人 openid>, attitude: 'like'}`——裸查询会被拒，且失败重试循环会干扰同一连接上的其他 realtime watch（表象是 heartProfiles watch 也收不到变更）。
+- 测试环境 `attitudes` 集合自定义规则：`{"read":"doc._openid == auth.openid || doc.toOpenid == auth.openid","create":false,"update":false,"delete":false}`（写入仍是服务端专属）。**Match 庆祝弹层统一由该机制驱动**（先点/后点双方都经"互相列表新增成员"判定，先点赞方靠 attitudes watch 推送促发），所以这条规则是 Match 弹层类场景的硬前提；正式环境 `funky-lobby-release-env-d3a9637e` 已配置同样规则（2026-06-10，原为 PRIVATE）。注意：自定义规则下客户端 watch 的查询条件必须可被读规则覆盖，所以客户端查询自限定为 `{toOpenid: <本人 openid>, attitude: 'like'}`——裸查询会被拒，且失败重试循环会干扰同一连接上的其他 realtime watch（表象是 heartProfiles watch 也收不到变更）。
 - 微信开发者工具需开启安全设置里的 CLI/HTTP 服务。
 
 ## 运行
