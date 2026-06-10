@@ -14,14 +14,23 @@
       那么 A 与 B 立即成为互相 Match
       而且 A 的屏幕应弹出 "It's a Match!" 界面
 
-    # 人工验证:B 是种子虚拟用户,自动化无法同时驱动两台客户端;
-    # 配套的数据层断言(双方 match 成立)在「后点赞的一方触发 Match」里覆盖。
-    @manual
+    # 规格缺口:产品尚无让"先点赞的一方"被动收到弹层的机制 —— 心动会话唯一的
+    # 实时监听在 heartProfiles(补卡用),showMatchCelebration 仅由本人点赞动作触发
+    # (划卡 onLike / 候选页 pendingMatch),没有 attitudes 推送路径。
+    # 本场景本身可自动化(测试用户反串先点赞方,对方回赞用 e2eTestHelper.seedIncomingLike
+    # 模拟),待该推送实现后摘掉 @spec-gap 即可执行;已实现部分由下一场景覆盖。
+    @spec-gap
     场景: 先点赞的一方也同步收到弹层
       假如 B 此前已对 A 点赞且未取消
       当 A 回赞 B
       那么 B 的屏幕也应弹出 "It's a Match!" 界面
       而且 双方屏幕都展示彼此头像
+
+    场景: 先点赞的一方在对方回赞后看到 Match 结果
+      假如 我已对 "Daisy 戴茜" 点赞且对方尚未回应
+      当 对方回赞我
+      那么 点赞页的“我的 Match”应出现 "Daisy 戴茜"
+      而且 “赞过谁”不应再显示 "Daisy 戴茜"
 
     场景: 对方未点赞或已取消则不触发 Match
       假如 B 从未对 A 点赞，或 B 曾点赞但已取消

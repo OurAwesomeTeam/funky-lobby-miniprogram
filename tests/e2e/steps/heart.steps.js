@@ -808,6 +808,42 @@ When(/^我点击该按钮$/, async (world) => {
   await sleep(600);
 });
 
+// ── 先点赞的一方(测试用户反串 B):对方回赞由 e2eTestHelper.seedIncomingLike 模拟 ──
+
+Given(/^我已对 "Daisy 戴茜" 点赞且对方尚未回应$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, userRole: 'user' }); // 无 incomingLike 种子 → 单向点赞
+  await world.ensureSeeded();
+  const liked = await callCloudRaw(world.miniProgram, 'like', { action: 'like', targetProfileId: HEART.mutualTargetId });
+  assert.strictEqual(liked && liked.code, 0, `点赞失败: ${JSON.stringify(liked)}`);
+  assert.notStrictEqual(liked.data && liked.data.matched, true, '对方尚未回应,此时不应已是互相心动');
+});
+
+When(/^对方回赞我$/, async (world) => {
+  // 写入 Daisy → 我 的点赞(与 incomingLike 种子同一条数据,互相关系即告成立)
+  await helper(world.miniProgram, world.envId, 'seedIncomingLike', {});
+});
+
+Then(/^点赞页的“我的 Match”应出现 "Daisy 戴茜"$/, async (world) => {
+  await gotoScreen(world, '点赞页');
+  const host = await world.miniProgram.currentPage();
+  await mineTap(host, '[data-testid="heart-cat-match"]');
+  await waitForMine(
+    host,
+    (d) => d.cat === 'match' && (d.matches || []).some((m) => m.displayName === 'Daisy 戴茜'),
+    '我的 Match 应包含 Daisy 戴茜',
+  );
+});
+
+Then(/^“赞过谁”不应再显示 "Daisy 戴茜"$/, async (world) => {
+  const host = await world.miniProgram.currentPage();
+  await mineTap(host, '[data-testid="heart-cat-liked"]');
+  await waitForMine(
+    host,
+    (d) => d.cat === 'liked' && !(d.liked || []).some((m) => m.displayName === 'Daisy 戴茜'),
+    '赞过谁不应再包含已互相的 Daisy 戴茜',
+  );
+});
+
 Then(/^点赞记录只保存双方 OpenID 与态度，不保存动作\/状态\/资料 ID 等冗余字段$/, async (world) => {
   const snap = await snapshot(world.miniProgram, world.envId);
   assert(
