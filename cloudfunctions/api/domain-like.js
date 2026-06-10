@@ -3,7 +3,7 @@
 const { db, _ } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
 const { requireAdmin } = require('./lib-auth');
-const { myProfile, canActOnProfile, publicProfile } = require('./lib-heart');
+const { myProfile, canActOnProfile, publicProfile, withPhotoUrls } = require('./lib-heart');
 
 const attitudes = db.collection('attitudes');
 const HEART_USER_SCAN_LIMIT = 500;
@@ -147,7 +147,7 @@ async function like(event, ctx) {
     _openid: to._openid, toOpenid: ctx.OPENID, attitude: 'like',
   }).limit(1).get();
   if (!recip.data.length) return ok({ matched: false });
-  return ok({ matched: true, profile: snap(to) });
+  return ok({ matched: true, profile: snap(await withPhotoUrls(to)) });
 }
 
 async function block(event, ctx) {
@@ -183,17 +183,21 @@ async function myMatches(event, ctx) {
   const incoming = await attitudes.where({ toOpenid: ctx.OPENID, attitude: 'like' }).limit(500).get();
   const outgoing = await attitudes.where({ _openid: ctx.OPENID, attitude: 'like' }).limit(500).get();
   const mutuals = mutualsFromAttitudes(incoming.data, outgoing.data);
-  const list = [];
+  const rows = [];
   for (const mutual of mutuals) {
     const other = await profileByOpenid(mutual.otherOpenid);
     if (!other) continue;
+    rows.push({ other, matchedAt: mutual.matchedAt });
+  }
+  await withPhotoUrls(rows.map((row) => row.other));
+  const list = rows.map(({ other, matchedAt }) => {
     const s = snap(other);
-    list.push({
+    return {
       profileId: s.profileId, displayName: s.displayName, gender: s.gender,
       photo: s.photo, ageRange: s.ageRange, city: s.city,
-      incomeRange: s.incomeRange, bio: s.bio, matchedAt: relTime(mutual.matchedAt),
-    });
-  }
+      incomeRange: s.incomeRange, bio: s.bio, matchedAt: relTime(matchedAt),
+    };
+  });
   return ok(list);
 }
 
@@ -205,18 +209,21 @@ async function myLikes(event, ctx) {
   const reciprocated = {};
   (incoming.data || []).forEach((row) => { if (row._openid) reciprocated[row._openid] = true; });
   const pending = latestByOpenid(outgoing.data || [], 'toOpenid');
-  const list = [];
+  const others = [];
   for (const openid of Object.keys(pending)) {
     if (reciprocated[openid]) continue; // mutual → shown in 我的 Match
     const other = await profileByOpenid(openid);
-    if (!other) continue;
+    if (other) others.push(other);
+  }
+  await withPhotoUrls(others);
+  const list = others.map((other) => {
     const s = snap(other);
-    list.push({
+    return {
       profileId: s.profileId, displayName: s.displayName, gender: s.gender,
       photo: s.photo, ageRange: s.ageRange, city: s.city,
       occupation: s.occupation, bio: s.bio,
-    });
-  }
+    };
+  });
   return ok(list);
 }
 
@@ -242,19 +249,23 @@ async function adminRecent(event, ctx) {
   if (denied) return denied;
   const allLikes = await currentLikeAttitudesForHeartUsers();
   const pairs = mutualPairsFromAttitudes(allLikes);
-  const matchPairs = [];
+  const rows = [];
   for (const pair of pairs.slice(0, 20)) {
     const a = await profileByOpenid(pair.aOpenid);
     const b = await profileByOpenid(pair.bOpenid);
     if (!a || !b) continue;
+    rows.push({ pair, a, b });
+  }
+  await withPhotoUrls(rows.reduce((acc, row) => acc.concat([row.a, row.b]), []));
+  const matchPairs = rows.map(({ pair, a, b }) => {
     const sa = snap(a);
     const sb = snap(b);
-    matchPairs.push({
+    return {
       id: pair.pairKey, when: relTime(pair.matchedAt),
       a: { profileId: sa.profileId, name: sa.displayName, gender: sa.gender, photo: sa.photo },
       b: { profileId: sb.profileId, name: sb.displayName, gender: sb.gender, photo: sb.photo },
-    });
-  }
+    };
+  });
   return ok({ totalLikes: allLikes.length, totalMatches: pairs.length, matchPairs });
 }
 

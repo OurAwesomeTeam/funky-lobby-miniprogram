@@ -4,7 +4,7 @@ const { db, _ } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
 const { getRole, requireAdmin } = require('./lib-auth');
 const { pick } = require('./lib-shared');
-const { myProfile, canActOnProfile, publicProfile, occupationLabel } = require('./lib-heart');
+const { myProfile, canActOnProfile, publicProfile, withPhotoUrls, occupationLabel } = require('./lib-heart');
 
 const col = db.collection('heartProfiles');
 
@@ -190,7 +190,7 @@ async function browse(event, ctx) {
       if (candidates.length < limit && canActOnProfile(me, doc, { requireVisible: false })) candidates.push(doc);
     });
   }
-  return ok(candidates.map(publicProfile));
+  return ok(await withPhotoUrls(candidates.map(publicProfile)));
 }
 
 async function get(event, ctx) {
@@ -201,7 +201,7 @@ async function get(event, ctx) {
   const me = await myProfile(ctx.OPENID);
   if (!me) return fail(409, 'no_profile');
   if (!canActOnProfile(me, r.data, { requireVisible: false })) return fail(403, 'forbidden');
-  return ok(publicProfile(r.data));
+  return ok(await withPhotoUrls(publicProfile(r.data)));
 }
 
 async function adminList(event, ctx) {

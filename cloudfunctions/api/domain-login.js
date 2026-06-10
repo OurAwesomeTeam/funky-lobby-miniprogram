@@ -4,6 +4,7 @@
 const { ok, fail } = require('./lib-respond');
 const { db } = require('./lib-db');
 const { ensureUser } = require('./lib-users');
+const { displayFileUrl } = require('./lib-heart');
 
 async function login(event, ctx) {
   const { OPENID } = ctx;
@@ -15,7 +16,7 @@ async function login(event, ctx) {
     role: user.role || 'user',
     onboarded,
     nickName: onboarded ? (user.nickName || '') : '',
-    avatar: onboarded ? (user.avatar || null) : null,
+    avatar: onboarded ? (await displayFileUrl(user.avatar || null) || null) : null,
   });
 }
 
