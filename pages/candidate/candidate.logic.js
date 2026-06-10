@@ -30,6 +30,11 @@ module.exports = {
   onLoad(q) {
     this.id = q.id;
     this.fromHeart = q.from === 'heart';
+    // 非划卡来源('discover' | 'match' | 'profile',对应心动子导航的三个非划卡页):
+    // Match 弹层据此提供"返回上一页"。白名单归一化,异常值按划卡处理。
+    const ORIGIN_ALIAS = { 'heart-discover': 'discover' };
+    const origin = ORIGIN_ALIAS[q.from] || q.from || '';
+    this.origin = ['discover', 'match', 'profile'].indexOf(origin) !== -1 ? origin : '';
     this.matchedFlag = q.matched === '1';
     // Relation: a matched=1 query (from the match list / match flash) means a mutual
     // match. Otherwise, an explicit relation=liked query (from the "赞过谁" list) means
@@ -85,7 +90,16 @@ module.exports = {
   like() {
     api.likeHeartUser(this.id)
       .then((r) => {
-        if (r && r.matched) heartMatchEvents.setPendingMatch(r.profile);
+        if (r && r.matched) {
+          heartMatchEvents.setPendingMatch(r.profile, this.origin);
+          // 非划卡来源:立即切到心动 Lobby 展示庆祝弹层(弹层集中渲染在心动视图,
+          // 次按钮"返回上一页"会带用户回来源页 —— 对齐设计原型)。
+          if (this.origin) {
+            const overlayRouter = require('../../utils/overlay-router.js');
+            overlayRouter.toHomeView('heart');
+            return;
+          }
+        }
         this.back();
       })
       .catch((e) => { if (e && e.msg === 'no_profile') this.promptCreate(); else this.back(); });

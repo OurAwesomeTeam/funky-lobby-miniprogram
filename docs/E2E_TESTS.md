@@ -23,6 +23,7 @@ tests/e2e/flows.js               导航流转换图(SPECS) + 阶段执行器(flo
 - 使用 `cloud1-d5gbek9nyfa557917` 作为自动化测试环境；发布环境 `funky-lobby-release-env-d3a9637e` 被脚本与 helper 双重拦截。
 - 测试环境需部署业务网关 `api` 与 `cloudfunctions/e2eTestHelper`（改动 helper 后必须重新部署到测试环境，否则会出现 `unknown_action`/种子缺字段类失败）。
 - 测试环境 `heartProfiles` 集合读写规则：`{"read":"doc.visible == true || doc._openid == auth.openid","write":"doc._openid == auth.openid"}`（实时补卡场景依赖客户端 watch）。
+- 测试环境 `attitudes` 集合自定义规则：`{"read":"doc._openid == auth.openid || doc.toOpenid == auth.openid","create":false,"update":false,"delete":false}`（先点赞方被动收到 Match 弹层依赖客户端 watch；写入仍是服务端专属）。未配置时该场景保持 @skip，watch 在产品侧静默重试、不影响其它功能。
 - 微信开发者工具需开启安全设置里的 CLI/HTTP 服务。
 
 ## 运行

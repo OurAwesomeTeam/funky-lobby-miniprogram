@@ -808,6 +808,57 @@ When(/^我点击该按钮$/, async (world) => {
   await sleep(600);
 });
 
+// ── 非划卡页触发的 Match 弹层(来源页 → 候选页点赞成 Match → 弹层带"返回上一页") ──
+
+const MATCH_ORIGINS = {
+  '心动 · 发现': { screen: '心动 · 发现', from: 'discover', realEntry: true },
+  '心动 · 点赞': { screen: '点赞页', from: 'match', realEntry: false },
+  '心动 · 个人资料': { screen: '我的资料页', from: 'profile', realEntry: false },
+};
+
+Given(/^该 Match 是从 "([^"]*)" 触发$/, async (world, originName) => {
+  const origin = MATCH_ORIGINS[originName];
+  assert(origin, `未知 Match 来源页:${originName}`);
+  world.mergeSeed({ currentProfile: true, incomingLike: true, userRole: 'user' });
+  await gotoScreen(world, origin.screen); // 先到来源页,建立真实来源上下文
+  if (origin.realEntry) {
+    // 心动·发现有真实入口:点 Daisy 的网格卡(入口自带 from=heart-discover)
+    const grid = world.page;
+    const data = await waitForData(grid, (d) => (d.people || []).length > 0, '网格候选加载');
+    const idx = (data.people || []).findIndex((p) => (p.id || p._id) === HEART.mutualTargetId);
+    assert(idx >= 0, '网格中找不到互相心动候选');
+    const cards = await grid.$$('[data-testid="heart-discover-card"]');
+    await cards[idx].tap();
+  } else {
+    // 点赞/个人资料页没有"对未点赞候选发起点赞"的产品入口:按入口同款 URL 形态
+    // 直接打开候选页并标注来源(机制对来源一视同仁,from 由白名单约束)。
+    await world.miniProgram.navigateTo(
+      `/pages/candidate/candidate?id=${HEART.mutualTargetId}&from=${origin.from}`,
+    );
+  }
+  const candidate = await waitForRoute(world.miniProgram, '/pages/candidate/candidate', 12000);
+  await waitForData(candidate, (d) => d.c && d.c.displayName, '候选资料页加载');
+  await tapLeavingPage(candidate, '[data-testid="candidate-like-button"]');
+  await sleep(900);
+  // 点赞成 Match → 应用切到心动视图展示庆祝弹层
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.matchCelebrating === true, '非划卡来源的 Match 弹层', 12000);
+  world.vars.matchOriginName = originName;
+  world.page = view;
+});
+
+Then(/^弹层的次按钮文案应为 "返回上一页"$/, async (world) => {
+  const view = await heartViewEl(world);
+  const btn = await waitForSelector(view, '[data-testid="heart-match-continue-button"]', '次按钮');
+  assert.strictEqual((await btn.text()).trim(), '返回上一页');
+});
+
+Then(/^我应返回 "([^"]*)"$/, async (world, originName) => {
+  const origin = MATCH_ORIGINS[originName];
+  assert(origin, `未知 Match 来源页:${originName}`);
+  await assertArrivedAt(world, origin.screen);
+});
+
 // ── 先点赞的一方(测试用户反串 B):对方回赞由 e2eTestHelper.seedIncomingLike 模拟 ──
 
 Given(/^我已对 "Daisy 戴茜" 点赞且对方尚未回应$/, async (world) => {
@@ -821,6 +872,20 @@ Given(/^我已对 "Daisy 戴茜" 点赞且对方尚未回应$/, async (world) =>
 When(/^对方回赞我$/, async (world) => {
   // 写入 Daisy → 我 的点赞(与 incomingLike 种子同一条数据,互相关系即告成立)
   await helper(world.miniProgram, world.envId, 'seedIncomingLike', {});
+});
+
+Then(/^我的屏幕应实时弹出 "It's a Match!" 界面$/, async (world) => {
+  // 不做任何本人操作:庆祝层须由 attitudes watch 被动触发
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.matchCelebrating === true, '被动 Match 庆祝层', 15000);
+  const title = await waitForSelector(view, '.fl-match-full__title', '庆祝层标题');
+  assert.strictEqual((await title.text()).trim(), "It's a Match!");
+});
+
+Then(/^弹层展示双方头像$/, async (world) => {
+  const view = await heartViewEl(world);
+  const avatars = await view.$$('.fl-match-ava');
+  assert.strictEqual(avatars.length, 2, '庆祝层应显示双方头像');
 });
 
 Then(/^点赞页的“我的 Match”应出现 "Daisy 戴茜"$/, async (world) => {

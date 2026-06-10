@@ -415,19 +415,63 @@ Then(/^底部应显示票价 "([^"]*)" 与对应说明 "([^"]*)"$/, async (world
   assert(text.indexOf(sub.replace(/\s+/g, '')) !== -1, `票价说明应含「${sub}」,实际「${text}」`);
 });
 
-Then(/^底部按钮应为 "(立即报名|取消报名)"$/, async (world, label) => {
-  const selector = label === '取消报名'
-    ? '[data-testid="detail-cancel-button"]'
-    : '[data-testid="detail-register-button"]';
-  const other = label === '取消报名'
-    ? '[data-testid="detail-register-button"]'
-    : '[data-testid="detail-cancel-button"]';
-  await waitForSelector(world.page, selector, `底部按钮「${label}」`);
-  assert.strictEqual(await world.page.$(other), null, `不应同时出现另一种底部按钮`);
+const DETAIL_CTA = {
+  立即报名: '[data-testid="detail-register-button"]',
+  取消报名: '[data-testid="detail-cancel-button"]',
+  已结束: '[data-testid="detail-ended"]',
+};
+
+Then(/^底部按钮应为 "(立即报名|取消报名|已结束)"$/, async (world, label) => {
+  await waitForSelector(world.page, DETAIL_CTA[label], `底部按钮「${label}」`);
+  for (const [other, selector] of Object.entries(DETAIL_CTA)) {
+    if (other === label) continue;
+    assert.strictEqual(await world.page.$(selector), null, `不应同时出现「${other}」按钮`);
+  }
 });
 
-Then(/^按钮可点击状态应为 "是"$/, async (world) => {
-  // 详情页 CTA 是 view 标签(非 disabled 语义),存在即可点 —— 上一步已断言存在。
+Then(/^按钮可点击状态应为 "(是|否)"$/, async (world, clickable) => {
+  if (clickable === '是') {
+    // 详情页 CTA 是 view 标签(非 disabled 语义),存在即可点 —— 上一步已断言存在。
+    return;
+  }
+  // 不可点击 = 没有任何可操作按钮,且 goRegister 守卫直接返回(路由不变)。
+  assert.strictEqual(await world.page.$(DETAIL_CTA.立即报名), null, '不应出现立即报名按钮');
+  assert.strictEqual(await world.page.$(DETAIL_CTA.取消报名), null, '不应出现取消报名按钮');
+  await world.page.callMethod('goRegister');
+  await sleep(800);
+  const current = await world.miniProgram.currentPage();
+  const path = String(current.path || '').replace(/^\//, '').split('?')[0];
+  assert.strictEqual(path, 'pages/detail/detail', '已结束活动触发报名不应发生任何跳转');
+});
+
+Given(/^我从“过往活动”进入 "([^"]*)" 的详情页$/, async (world, title) => {
+  if (world.seed.designFixture === undefined) world.mergeSeed({ designFixture: true });
+  const page = await gotoScreen(world, '我的活动 · 过往活动');
+  const data = await waitForData(page, (d) => (d.events || []).some((ev) => ev.title === title), `过往列表含「${title}」`);
+  const target = (data.events || []).find((ev) => ev.title === title);
+  const row = await myEventRow(page, target.id);
+  const card = await row.$('[data-testid="event-card"]');
+  assert(card, '过往活动行缺少卡片');
+  await card.tap();
+  const detail = await waitForRoute(world.miniProgram, '/pages/detail/detail', 12000);
+  await waitForData(detail, (d) => d.ev && d.ev.title === title, '详情页加载');
+  world.page = detail;
+  world.vars.currentScreen = '活动详情';
+  world.vars.detailEvent = { _id: target.id, title };
+});
+
+Then(/^底部按钮应显示 "已结束" 且为禁用态$/, async (world) => {
+  await waitForSelector(world.page, DETAIL_CTA.已结束, '已结束按钮');
+  assert.strictEqual(await world.page.$(DETAIL_CTA.立即报名), null, '不应出现立即报名按钮');
+  assert.strictEqual(await world.page.$(DETAIL_CTA.取消报名), null, '不应出现取消报名按钮');
+});
+
+Then(/^我无法对其发起报名$/, async (world) => {
+  await world.page.callMethod('goRegister');
+  await sleep(800);
+  const current = await world.miniProgram.currentPage();
+  const path = String(current.path || '').replace(/^\//, '').split('?')[0];
+  assert.strictEqual(path, 'pages/detail/detail', '已结束活动不应能进入报名页');
 });
 
 Then(/^该活动的报名状态应被置为未报名$/, async (world) => {

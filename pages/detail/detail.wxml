@@ -100,7 +100,10 @@
 
   <view class="fl-cta-bar">
     <view class="fl-cta-bar__price">{{ev.price}}<small>{{priceSub}}</small></view>
-    <view wx:if="{{ev.registered}}" class="fl-cta fl-cta--outline" style="width:auto;padding:0 22px;height:44px;" data-testid="detail-cancel-button" bindtap="cancelRegister">
+    <view wx:if="{{past}}" class="fl-cta fl-detail-ended" style="width:auto;padding:0 22px;height:44px;" data-testid="detail-ended">
+      已结束
+    </view>
+    <view wx:elif="{{ev.registered}}" class="fl-cta fl-cta--outline" style="width:auto;padding:0 22px;height:44px;" data-testid="detail-cancel-button" bindtap="cancelRegister">
       取消报名
     </view>
     <view wx:else class="fl-cta" style="width:auto;padding:0 22px;height:44px;" data-testid="detail-register-button" bindtap="goRegister">

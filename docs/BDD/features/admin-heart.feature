@@ -33,9 +33,6 @@
     那么 该资料应恢复可见
     而且 列表与详情的状态应同步更新
 
-  # 规格缺口:管理端公开走 heartProfile.adminUpdate,只更新传入字段、不清除 flag
-  # (用户自助 setVisibility 才会清 flag,见 cloudfunctions/api/domain-heart.js)。
-  @spec-gap
   场景: 公开资料时清除隐藏原因
     假如 一份资料因某原因被隐藏并带有隐藏原因
     当 我把它重新公开

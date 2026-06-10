@@ -129,17 +129,24 @@ function createHeartLobbySession(adapter) {
     showProfileRequired();
   }
 
-  function showMatchCelebration(card, profile) {
+  function showMatchCelebration(card, profile, origin) {
     const matchProfile = profile || matchProfileFromCard(card);
     const matchCard = card || cardFromMatch(matchProfile);
     if (!matchProfile || !matchCard) return false;
     state.matchedProfile = matchProfile;
+    // 本人动作产生的 Match 也登记到已知集合,避免 attitudes watch 把它当"新增"重复弹层
+    const knownId = String(matchProfile.profileId || matchProfile.id || '');
+    if (knownId) {
+      state.knownMatchIds = state.knownMatchIds || {};
+      state.knownMatchIds[knownId] = true;
+    }
     setViewState({
       current: matchCard,
       seekLabel: seekLabel(matchCard),
       hasMatch: true,
       matchCelebrating: true,
       matchActionPending: false,
+      matchOrigin: origin || '', // 非划卡页触发时记录来源 → 次按钮变"返回上一页"
       empty: false,
       needsProfile: false,
       loading: false,
@@ -300,7 +307,7 @@ function createHeartLobbySession(adapter) {
     if (data.matchActionPending) return false;
     if (adapter.resetCardDrag) adapter.resetCardDrag();
     state.matchedProfile = null;
-    setViewState({ hasMatch: false, matchCelebrating: false, matchActionPending: false });
+    setViewState({ hasMatch: false, matchCelebrating: false, matchActionPending: false, matchOrigin: '' });
     removeCardFromDeck(data.current);
     refillDeckIfEmpty();
     return true;
@@ -309,12 +316,12 @@ function createHeartLobbySession(adapter) {
   function consumePendingMatch() {
     const pending = heartMatchEvents.consumePendingMatch();
     if (!pending) return false;
-    return showMatchCelebration(null, pending);
+    return showMatchCelebration(null, pending.profile || pending, pending.origin || '');
   }
 
   function continueAfterMatch() {
     state.matchedProfile = null;
-    setViewState({ hasMatch: false, matchCelebrating: false, matchActionPending: false });
+    setViewState({ hasMatch: false, matchCelebrating: false, matchActionPending: false, matchOrigin: '' });
     if (!state.deck) load({ refresh: true });
     else {
       removeCardFromDeck(viewState().current);
@@ -420,10 +427,66 @@ function createHeartLobbySession(adapter) {
     state.emptyDeckRefreshTimer = null;
   }
 
+  // ── 被动 Match 推送(先点赞的一方):监听 attitudes 集合,对方回赞时互相关系
+  // 在云端成立,这里感知后在划卡视图实时弹出庆祝层。需要 attitudes 配置自定义
+  // 读规则(read: doc._openid == auth.openid || doc.toOpenid == auth.openid;
+  // 写权限保持服务端专属);未配置时 watch 静默失败重试,不影响任何主流程。──
+  function startIncomingMatchWatch() {
+    if (state.incomingMatchWatcher || state.incomingMatchWatchRetryTimer) return;
+    const startWatch = realtime.startCollectionWatch || (() => null);
+    state.incomingMatchWatcher = startWatch({
+      collection: 'attitudes',
+      where: { attitude: 'like' }, // 读规则已把可见行限定为"与我相关"
+      debounceMs: watchRefreshMs,
+      onRefresh: () => { checkIncomingMatch(); },
+      onError: () => {
+        stopIncomingMatchWatch();
+        if (state.active) {
+          state.incomingMatchWatchRetryTimer = setTimeoutFn(() => {
+            state.incomingMatchWatchRetryTimer = null;
+            if (state.active) startIncomingMatchWatch();
+          }, watchRetryMs);
+        }
+      },
+    });
+  }
+
+  function stopIncomingMatchWatch() {
+    if (state.incomingMatchWatcher && state.incomingMatchWatcher.close) state.incomingMatchWatcher.close();
+    state.incomingMatchWatcher = null;
+    if (state.incomingMatchWatchRetryTimer) {
+      clearTimeoutFn(state.incomingMatchWatchRetryTimer);
+      state.incomingMatchWatchRetryTimer = null;
+    }
+  }
+
+  // 以"互相列表出现新成员"为准判定新 Match(首跑只取基线,不补弹历史 Match)。
+  function checkIncomingMatch() {
+    if (!state.active) return Promise.resolve(false);
+    const myMatches = api.myMatches || (() => Promise.resolve([]));
+    return Promise.resolve(myMatches()).then((matches) => {
+      const list = Array.isArray(matches) ? matches : [];
+      state.incomingMatchCheckCount = (state.incomingMatchCheckCount || 0) + 1;
+      if (!state.knownMatchIds) {
+        state.knownMatchIds = {};
+        list.forEach((m) => { state.knownMatchIds[String(m.profileId || m.id || '')] = true; });
+        return false;
+      }
+      const fresh = list.filter((m) => !state.knownMatchIds[String(m.profileId || m.id || '')]);
+      list.forEach((m) => { state.knownMatchIds[String(m.profileId || m.id || '')] = true; });
+      if (!fresh.length) return false;
+      const data = viewState();
+      if (data.needsProfile || data.matchCelebrating || data.matchActionPending) return false;
+      return showMatchCelebration(null, fresh[0], '');
+    }).catch(() => false);
+  }
+
   function activate() {
     state.active = true;
     startEmptyDeckRefresh();
     startHeartProfileWatch();
+    startIncomingMatchWatch();
+    checkIncomingMatch(); // 取互相列表基线,只对此后新增的互相弹层
     if (consumePendingMatch()) return;
     const version = heartProfileEvents.currentVersion();
     const data = viewState();
@@ -439,6 +502,7 @@ function createHeartLobbySession(adapter) {
     state.active = false;
     stopEmptyDeckRefresh();
     stopHeartProfileWatch();
+    stopIncomingMatchWatch();
   }
 
   function dispose() {

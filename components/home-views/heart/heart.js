@@ -66,7 +66,7 @@ Component({
     expanded: false, detailPhotoIdx: 0, ageNum: '',
     blockDialog: false,
     // match takeover
-    matchedName: '', matchedPhoto: '', mePhoto: '',
+    matchedName: '', matchedPhoto: '', mePhoto: '', matchOrigin: '',
     matchHearts: MATCH_HEARTS.map(function (h, i) { return Object.assign({ k: i }, h); }),
   },
 
@@ -337,6 +337,21 @@ Component({
       this.ensureSession().continueAfterMatch();
     },
     dismissMatch() { this.continueAfterMatch(); },
+
+    // 弹层次按钮:划卡触发 → 继续划动;非划卡页触发(matchOrigin)→ 返回上一页
+    // (回到来源页,与心动子导航同一路由语义;对齐设计原型 heart-lobby.jsx 的
+    // fromDiscover ? '返回上一页' : '继续划动')。
+    onMatchSecondary() {
+      const origin = this.data.matchOrigin;
+      this.ensureSession().continueAfterMatch();
+      if (!origin) return;
+      const url = origin === 'discover'
+        ? '/pages/heart-discover/heart-discover'
+        : origin === 'match'
+          ? '/pages/my-heart/my-heart?tab=results'
+          : '/pages/my-heart/my-heart?tab=profile';
+      overlayRouter.replaceAll(url);
+    },
 
     goEdit() {
       this.ensureSession().openCreateProfileAfterLogin();

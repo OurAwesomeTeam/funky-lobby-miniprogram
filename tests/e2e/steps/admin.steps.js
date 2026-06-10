@@ -388,6 +388,31 @@ Then(/^列表与详情的状态应同步更新$/, async (world) => {
   );
 });
 
+Given(/^一份资料因某原因被隐藏并带有隐藏原因$/, async (world) => {
+  await world.ensureSeeded();
+  const snap = await snapshot(world.miniProgram, world.envId);
+  const hidden = (snap.heartProfiles || []).find((p) => p._id === HEART.hiddenTargetId);
+  assert(hidden && hidden.visible === false && hidden.flag, '种子应包含带隐藏原因的隐藏资料');
+  const page = await relaunch(
+    world.miniProgram,
+    `/pages/admin-heart-profile/admin-heart-profile?id=${HEART.hiddenTargetId}`,
+  );
+  await waitForData(page, (d) => d.c && d.c.displayName && d.c.visible === false, '隐藏资料详情加载');
+  world.page = page;
+  world.vars.profileId = HEART.hiddenTargetId;
+});
+
+When(/^我把它重新公开$/, async (world) => {
+  await tapVisibilityToggle(world, '重新公开 · Make visible');
+});
+
+Then(/^它的隐藏原因应被清除$/, async (world) => {
+  const snap = await snapshot(world.miniProgram, world.envId);
+  const profile = (snap.heartProfiles || []).find((p) => p._id === world.vars.profileId);
+  assert.strictEqual(profile.visible, true, '资料应已公开');
+  assert(!profile.flag, `公开后隐藏原因应被清除,实际 flag=${JSON.stringify(profile.flag)}`);
+});
+
 Given(/^已存在一对互相心动（当前用户与 Daisy 戴茜）$/, async (world) => {
   await world.reseed({ currentProfile: true, incomingLike: true, userRole: 'admin' });
   const liked = await callCloudRaw(world.miniProgram, 'like', { action: 'like', targetProfileId: HEART.mutualTargetId });

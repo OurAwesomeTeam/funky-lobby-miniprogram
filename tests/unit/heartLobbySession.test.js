@@ -271,6 +271,10 @@ async function testWatchRefreshesDeckOnChange() {
     },
     realtime: {
       startCollectionWatch(options) {
+        if (options.collection === 'attitudes') {
+          // 被动 Match 推送的 watch:本用例不关心,给个空句柄
+          return { close() {} };
+        }
         assert.deepStrictEqual(options.where, { visible: true, status: 'published' });
         handlers = options;
         return { close() { closeCount += 1; } };
@@ -288,6 +292,39 @@ async function testWatchRefreshesDeckOnChange() {
   assert.strictEqual(view.current.id, 'fresh-target');
   session.deactivate();
   assert.strictEqual(closeCount, 1);
+}
+
+// 先点赞的一方:对方回赞后,attitudes watch 感知互相列表出现新成员 → 被动弹出庆祝层。
+async function testIncomingMatchCelebratesForFirstLiker() {
+  let attitudesHandlers = null;
+  const matchesByCall = [[], [{ profileId: 'p-daisy', displayName: 'Daisy 戴茜', photo: 'x.jpg' }]];
+  let matchCalls = 0;
+  const { session, view } = createHarness({
+    api: {
+      browseHeartProfiles() { return Promise.resolve([card('someone-else')]); },
+      myMatches() { return Promise.resolve(matchesByCall[Math.min(matchCalls++, matchesByCall.length - 1)]); },
+    },
+    realtime: {
+      startCollectionWatch(options) {
+        if (options.collection === 'attitudes') {
+          attitudesHandlers = options;
+          return { close() {} };
+        }
+        return { close() {} };
+      },
+    },
+  });
+
+  session.activate(); // 基线:互相列表为空
+  await flushAll();
+  assert(attitudesHandlers, 'attitudes watch should start');
+  assert.strictEqual(view.matchCelebrating, false);
+
+  attitudesHandlers.onRefresh(); // 对方回赞 → 互相列表出现 Daisy
+  await flushAll();
+  assert.strictEqual(view.matchCelebrating, true, '先点赞方应被动收到庆祝层');
+  assert.strictEqual(view.matchOrigin, '', '被动弹层属于划卡语境(次按钮=继续划动)');
+  assert.strictEqual((view.current && view.current.id), 'p-daisy');
 }
 
 async function testWatchRetriesWhenStartReturnsEmpty() {
@@ -322,6 +359,7 @@ async function testWatchRetriesWhenStartReturnsEmpty() {
   await test('互相心动时保留当前卡并进入庆祝态', testMatchedKeepsCurrentCard);
   await test('划完候选后重新进入 Heart Lobby 会刷新候选', testActivateRefreshesExhaustedDeck);
   await test('公开心动资料变化会通过 watch 刷新当前 deck', testWatchRefreshesDeckOnChange);
+  await test('先点赞的一方在对方回赞后会被动收到庆祝层', testIncomingMatchCelebratesForFirstLiker);
   await test('心动资料 watch 首次未启动时会重试', testWatchRetriesWhenStartReturnsEmpty);
   console.log('\nheartLobbySession: ' + passed + ' passed');
 })().catch((err) => {
