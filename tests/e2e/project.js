@@ -9,6 +9,8 @@ const TMP_PROJECT = path.join(TMP_ROOT, 'project');
 const E2E_LIB_VERSION = process.env.E2E_LIB_VERSION || '3.15.2';
 
 const EXCLUDED = new Set([
+  '.claude',
+  '.design-ref',
   '.git',
   '.e2e-tmp',
   'node_modules',
@@ -52,9 +54,12 @@ function pinDevtoolsLibVersion(projectPath) {
   const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   config.libVersion = E2E_LIB_VERSION;
   if (config.packOptions && Array.isArray(config.packOptions.ignore)) {
+    // The release package ships only the images the app itself references; all
+    // fixture photos under images/ are pack-ignored. The e2e copy needs them
+    // back so the simulator can serve the seeded profiles' local photo paths.
     config.packOptions.ignore = config.packOptions.ignore.filter((item) => {
       const value = item && item.value;
-      return !(item && item.type === 'file' && /^images\/e2e_/.test(String(value || '')));
+      return !(item && item.type === 'file' && /^images\//.test(String(value || '')));
     });
   }
   fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + os.EOL);

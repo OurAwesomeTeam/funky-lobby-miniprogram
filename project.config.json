@@ -3,6 +3,18 @@
   "packOptions": {
     "ignore": [
       {
+        "value": ".claude",
+        "type": "folder"
+      },
+      {
+        "value": ".design-ref",
+        "type": "folder"
+      },
+      {
+        "value": "tools",
+        "type": "folder"
+      },
+      {
         "value": "funky-lobby",
         "type": "folder"
       },
@@ -68,6 +80,38 @@
       },
       {
         "value": "images/e2e_heart_seeking_mismatch.jpg",
+        "type": "file"
+      },
+      {
+        "value": "images/event_cover_white.png",
+        "type": "file"
+      },
+      {
+        "value": "images/heart_portrait_1.jpg",
+        "type": "file"
+      },
+      {
+        "value": "images/heart_portrait_daisy.jpg",
+        "type": "file"
+      },
+      {
+        "value": "images/heart_portrait_kai.jpg",
+        "type": "file"
+      },
+      {
+        "value": "images/space_dining_wide.png",
+        "type": "file"
+      },
+      {
+        "value": "images/space_lounge_yellow.png",
+        "type": "file"
+      },
+      {
+        "value": "images/space_night_shisha.png",
+        "type": "file"
+      },
+      {
+        "value": "images/space_storefront.png",
         "type": "file"
       },
       {
