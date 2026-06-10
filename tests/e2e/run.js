@@ -260,8 +260,33 @@ async function waitForOverlay(miniProgram, route, selector, label, timeout) {
   return waitForSelector(host, selector, label || `${route} 弹层`, timeout);
 }
 
+// The candidate profile content (photo carousel, sections, danger zone and its
+// confirm dialogs) lives in the shared <profile-detail> component. Automator
+// selectors don't pierce custom components, so query through the component
+// element — same pattern as heart-mine below.
+async function candidateDetailEl(page) {
+  return waitForSelector(page, 'profile-detail', '候选资料 profile-detail 组件');
+}
+
+async function waitForDetailSelector(page, selector, label, timeout) {
+  const detail = await candidateDetailEl(page);
+  return waitForSelector(detail, selector, label, timeout);
+}
+
+// Tap inside profile-detail; swallows the page-destroyed race when the tap
+// navigates away (same contract as tapLeavingPage).
+async function detailTap(page, selector, label) {
+  const el = await waitForDetailSelector(page, selector, label);
+  try {
+    await el.tap();
+  } catch (e) {
+    if (String((e && e.message) || e).indexOf('page destroyed') === -1) throw e;
+  }
+  await sleep(300);
+}
+
 async function changeCandidatePhotoBySwiper(page, index) {
-  const photo = await waitForSelector(page, '[data-testid="candidate-photo-swiper"]', '候选详情照片 swiper');
+  const photo = await waitForDetailSelector(page, '[data-testid="candidate-photo-swiper"]', '候选详情照片 swiper');
   await photo.swipeTo(index);
 }
 
@@ -907,9 +932,9 @@ async function testHeartActions(miniProgram, envId) {
   // candidate-block-button opens candidate-block-dialog, then candidate-block-confirm
   // commits and navigates away.
   page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.skipTargetId}`);
-  await tap(page, '[data-testid="candidate-block-button"]');
-  await waitForSelector(page, '[data-testid="candidate-block-dialog"]', '候选屏蔽确认弹窗');
-  await tapLeavingPage(page, '[data-testid="candidate-block-confirm"]');
+  await detailTap(page, '[data-testid="candidate-block-button"]', '候选屏蔽按钮');
+  await waitForDetailSelector(page, '[data-testid="candidate-block-dialog"]', '候选屏蔽确认弹窗');
+  await detailTap(page, '[data-testid="candidate-block-confirm"]', '确认屏蔽');
   snap = await waitForSnapshot(
     miniProgram,
     envId,
@@ -958,9 +983,9 @@ async function testHeartActions(miniProgram, envId) {
   // candidate-unlike-confirm). It is shown when matched=1 (or relation=liked).
   page = await relaunch(miniProgram, `/pages/candidate/candidate?id=${HEART.mutualTargetId}&matched=1`);
   await waitForData(page, (d) => d.relation === 'matched', '候选已 Match 状态');
-  await tap(page, '[data-testid="candidate-unlike-button"]');
-  await waitForSelector(page, '[data-testid="candidate-unlike-dialog"]', '候选取消点赞确认弹窗');
-  await tapLeavingPage(page, '[data-testid="candidate-unlike-confirm"]');
+  await detailTap(page, '[data-testid="candidate-unlike-button"]', '候选取消点赞按钮');
+  await waitForDetailSelector(page, '[data-testid="candidate-unlike-dialog"]', '候选取消点赞确认弹窗');
+  await detailTap(page, '[data-testid="candidate-unlike-confirm"]', '确认取消点赞');
   await sleep(1200);
   page = await relaunch(miniProgram, '/pages/my-heart/my-heart?tab=results');
   await mineTap(page, '[data-testid="heart-cat-match"]');

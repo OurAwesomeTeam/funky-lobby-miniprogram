@@ -1,0 +1,160 @@
+<!-- The shared 全屏资料详情 content. Markup (and the candidate-* testids the e2e
+     suite drives) moved verbatim from pages/candidate/candidate.wxml. -->
+<block wx:if="{{profile}}">
+  <!-- 3:4 portrait photo carousel -->
+  <view class="fl-heart-dvphoto" data-testid="candidate-photo">
+    <swiper
+      class="fl-heart-dvphoto__swiper"
+      data-testid="candidate-photo-swiper"
+      current="{{photoIndex}}"
+      circular="{{profile.hasMultiplePhotos}}"
+      bindchange="onPhotoSwiperChange"
+    >
+      <swiper-item wx:for="{{profile.photoItems}}" wx:key="*this" class="fl-heart-dvphoto__slide">
+        <image src="{{item}}" mode="aspectFill"></image>
+      </swiper-item>
+    </swiper>
+
+    <!-- Segment bars (one per photo, active = yellow) -->
+    <view wx:if="{{profile.hasMultiplePhotos}}" class="fl-heart-dvphoto__bars">
+      <view
+        wx:for="{{profile.photoItems}}"
+        wx:key="*this"
+        class="fl-heart-dvphoto__bar {{index === photoIndex ? 'fl-heart-dvphoto__bar--on' : ''}}"
+      ></view>
+    </view>
+
+    <!-- Photo top-right relation stamp -->
+    <view wx:if="{{relation === 'matched'}}" class="fl-heart-dvphoto__stamp" data-testid="candidate-mutual-stamp">
+      <fl-icon name="heart-filled" size="13" color="#1a1106"></fl-icon>
+      <text>已 Match</text>
+    </view>
+    <view wx:elif="{{relation === 'liked'}}" class="fl-heart-dvphoto__stamp fl-heart-dvphoto__stamp--liked" data-testid="candidate-liked-stamp">
+      <fl-icon name="heart-filled" size="13" color="#F2C12E"></fl-icon>
+      <text>已点赞</text>
+    </view>
+  </view>
+
+  <!-- Sub meta line: city · occupation · 想认识 seeking -->
+  <view class="fl-heart-detail__sub" data-testid="candidate-sub">
+    <text wx:if="{{profile.city}}">{{profile.city}}</text>
+    <text wx:if="{{profile.city && profile.occupation}}">·</text>
+    <text wx:if="{{profile.occupation}}">{{profile.occupation}}</text>
+    <text wx:if="{{(profile.city || profile.occupation) && seekLabel}}">·</text>
+    <text wx:if="{{seekLabel}}">想认识 <text class="fl-heart-card__seek">{{seekLabel}}</text></text>
+  </view>
+
+  <!-- 交友目标 · Looking For -->
+  <view wx:if="{{profile.datingGoal}}" class="fl-section">
+    <view class="fl-section__rule"></view>
+    <view class="fl-section__head">
+      <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+      <view class="fl-section__head-col">
+        <text class="fl-section__label">交友目标 · Looking For</text>
+      </view>
+    </view>
+    <view class="fl-heart-goal-text" data-testid="candidate-goal">{{profile.datingGoal}}</view>
+  </view>
+
+  <!-- About · 介绍 -->
+  <view wx:if="{{profile.bio}}" class="fl-section">
+    <view class="fl-section__rule"></view>
+    <view class="fl-section__head">
+      <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+      <view class="fl-section__head-col">
+        <text class="fl-section__label">About · 介绍</text>
+      </view>
+    </view>
+    <view class="fl-heart-cand-bio" data-testid="candidate-bio">{{profile.bio}}</view>
+  </view>
+
+  <!-- Key Info · 关键信息 -->
+  <view class="fl-section">
+    <view class="fl-section__rule"></view>
+    <view class="fl-section__head">
+      <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+      <view class="fl-section__head-col">
+        <text class="fl-section__label">Key Info · 关键信息</text>
+      </view>
+    </view>
+    <view class="fl-fact-list" data-testid="candidate-fact-list">
+      <view wx:if="{{profile.occupation}}" class="fl-fact-row" data-testid="candidate-fact-job">
+        <fl-icon class="fl-fact-row__icon" name="briefcase" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
+        <text class="fl-fact-row__value">{{profile.occupation}}</text>
+        <text class="fl-fact-row__label">职业 · Job</text>
+      </view>
+      <view wx:if="{{profile.genderLabel}}" class="fl-fact-row" data-testid="candidate-fact-gender">
+        <fl-icon class="fl-fact-row__icon" name="user" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
+        <text class="fl-fact-row__value">{{profile.genderLabel}}</text>
+        <text class="fl-fact-row__label">性别 · Gender</text>
+      </view>
+      <view wx:if="{{profile.city}}" class="fl-fact-row" data-testid="candidate-fact-location">
+        <fl-icon class="fl-fact-row__icon" name="pin" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
+        <text class="fl-fact-row__value">{{profile.city}}</text>
+        <text class="fl-fact-row__label">居住地 · Location</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- Bottom danger zone -->
+  <view class="fl-profile-danger" data-testid="candidate-danger">
+    <view
+      wx:if="{{relation === 'matched' || relation === 'liked'}}"
+      class="fl-profile-danger__btn"
+      data-testid="candidate-unlike-button"
+      bindtap="openUnlikeDialog"
+    >
+      <fl-icon name="x" size="15" color="rgba(242,193,46,0.7)" stroke-width="1.7"></fl-icon>
+      取消点赞
+    </view>
+    <view
+      class="fl-profile-danger__btn fl-profile-danger__btn--block"
+      data-testid="candidate-block-button"
+      bindtap="openBlockDialog"
+    >
+      <fl-icon name="lock" size="15" color="#E5564B" stroke-width="1.7"></fl-icon>
+      屏蔽此用户
+    </view>
+  </view>
+
+  <!-- Block confirm dialog -->
+  <view
+    wx:if="{{confirmBlock}}"
+    class="fl-blockdlg-scrim"
+    data-testid="candidate-block-dialog"
+    bindtap="closeBlockDialog"
+  >
+    <view class="fl-blockdlg" catchtap="noop">
+      <view class="fl-blockdlg__close" data-testid="candidate-block-dialog-close" bindtap="closeBlockDialog">
+        <fl-icon name="x" size="22" color="rgba(242,193,46,0.7)" stroke-width="1.6"></fl-icon>
+      </view>
+      <view class="fl-blockdlg__title">要屏蔽{{profile.displayName}}吗?</view>
+      <view class="fl-blockdlg__body">屏蔽后你们将不再出现在彼此的心动 Lobby 里，可随时在设置中解除。</view>
+      <view class="fl-blockdlg__actions">
+        <view class="fl-blockdlg__btn fl-blockdlg__btn--danger" data-testid="candidate-block-confirm" bindtap="confirmBlockAction">是的，屏蔽</view>
+        <view class="fl-blockdlg__btn fl-blockdlg__btn--text" bindtap="closeBlockDialog">不，返回个人资料</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Unlike confirm dialog -->
+  <view
+    wx:if="{{confirmUnlike}}"
+    class="fl-blockdlg-scrim"
+    data-testid="candidate-unlike-dialog"
+    bindtap="closeUnlikeDialog"
+  >
+    <view class="fl-blockdlg" catchtap="noop">
+      <view class="fl-blockdlg__close" data-testid="candidate-unlike-dialog-close" bindtap="closeUnlikeDialog">
+        <fl-icon name="x" size="22" color="rgba(242,193,46,0.7)" stroke-width="1.6"></fl-icon>
+      </view>
+      <view class="fl-blockdlg__title">取消点赞{{profile.displayName}}吗?</view>
+      <view class="fl-blockdlg__body" wx:if="{{relation === 'matched'}}">取消后你们的match会被移除，此操作无法撤销。</view>
+      <view class="fl-blockdlg__body" wx:else>取消后将撤回你对 TA 的点赞，TA 不会知道你曾点赞过。</view>
+      <view class="fl-blockdlg__actions">
+        <view class="fl-blockdlg__btn fl-blockdlg__btn--danger" data-testid="candidate-unlike-confirm" bindtap="confirmUnlikeAction">是的，取消点赞</view>
+        <view class="fl-blockdlg__btn fl-blockdlg__btn--text" bindtap="closeUnlikeDialog">不，返回个人资料</view>
+      </view>
+    </view>
+  </view>
+</block>

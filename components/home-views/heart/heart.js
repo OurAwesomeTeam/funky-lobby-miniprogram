@@ -64,7 +64,6 @@ Component({
     likeOpacity: 0, skipOpacity: 0,
     // fullscreen detail
     expanded: false, detailPhotoIdx: 0, ageNum: '',
-    blockDialog: false,
     // match takeover
     matchedName: '', matchedPhoto: '', mePhoto: '',
     matchHearts: MATCH_HEARTS.map(function (h, i) { return Object.assign({ k: i }, h); }),
@@ -128,7 +127,6 @@ Component({
         if (String(prevId || '') !== String(nextId || '')) {
           next.detailPhotoIdx = 0;
           next.expanded = false;
-          next.blockDialog = false;
         }
       }
 
@@ -175,7 +173,7 @@ Component({
     activate() {
       const session = this.ensureSession();
       this.resetCardDrag();
-      this.setData({ expanded: false, blockDialog: false });
+      this.setData({ expanded: false });
       session.activate();
     },
 
@@ -291,51 +289,43 @@ Component({
       else this.setData({ expanded: true });
     },
     collapse() {
-      this.setData({ expanded: false, blockDialog: false });
+      this.setData({ expanded: false });
     },
-    detailPhotoPrev() {
-      const cur = this.data.current;
-      const n = cur && cur.photoItems ? cur.photoItems.length : 0;
-      if (n <= 1) return;
-      this.setData({ detailPhotoIdx: (this.data.detailPhotoIdx - 1 + n) % n });
-    },
-    detailPhotoNext() {
-      const cur = this.data.current;
-      const n = cur && cur.photoItems ? cur.photoItems.length : 0;
-      if (n <= 1) return;
-      this.setData({ detailPhotoIdx: (this.data.detailPhotoIdx + 1) % n });
+    // profile-detail emits photochange; the deck owns detailPhotoIdx so the
+    // front card and the expanded detail step through photos in sync.
+    onDetailPhotoChange(e) {
+      const index = Number(e && e.detail && e.detail.index);
+      if (!Number.isFinite(index)) return;
+      this.setData({ detailPhotoIdx: index });
     },
 
-    // ── Block confirm dialog ──
-    openBlockDialog() { this.setData({ blockDialog: true }); },
-    closeBlockDialog() { this.setData({ blockDialog: false }); },
-    confirmBlock() {
+    // Confirmed 屏蔽 emitted by the shared profile-detail component.
+    onDetailBlock() {
       const cur = this.data.current;
       const id = cur && (cur.id || cur._id);
-      this.setData({ blockDialog: false, expanded: false });
+      this.setData({ expanded: false });
       if (id) this.blockProfileFromDetail(id);
     },
-    noop() {},
 
     showProfileRequired() {
       this.setData({
         current: null, next: null, seekLabel: '', hasMatch: false,
         matchCelebrating: false, matchActionPending: false,
         loading: false, empty: true, needsProfile: true, loadError: false,
-        expanded: false, blockDialog: false,
+        expanded: false,
       });
     },
 
     // ── Match takeover ──
+    // 查看 TA 的资料 always navigates to the 资料页 (single 全屏资料详情 carrier,
+    // see CONTEXT.md): matches can arrive asynchronously from any heart screen,
+    // so the matched person is NOT necessarily the current deck card.
     openMatched() {
       const matched = this.ensureSession().getMatchedProfile();
-      if (matched && matched.profileId) {
-        overlayRouter.open('/pages/candidate/candidate?id=' + matched.profileId + '&matched=1&from=heart');
-        return;
-      }
-      if (this.data.current) {
-        overlayRouter.open('/pages/candidate/candidate?id=' + (this.data.current.id || this.data.current._id) + '&from=heart');
-      }
+      const cur = this.data.current;
+      const id = (matched && matched.profileId) || (cur && (cur.id || cur._id));
+      if (!id) return;
+      overlayRouter.open('/pages/candidate/candidate?id=' + id + '&matched=1&from=heart');
     },
     continueAfterMatch() {
       this.ensureSession().continueAfterMatch();

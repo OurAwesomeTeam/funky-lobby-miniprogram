@@ -4,6 +4,12 @@ const heartDetail = require('../../utils/heart-detail.js');
 const heartMatchEvents = require('../../utils/heart-match-events.js');
 const realtime = require('../../utils/realtime.js');
 
+function ageNumFromRange(ageRange) {
+  // ageRange is like "27 岁 · 水瓶座"; pull the leading number.
+  const m = (ageRange || '').match(/\d+/);
+  return m ? m[0] : '';
+}
+
 function findHeartView() {
   const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
   for (let i = pages.length - 1; i >= 0; i -= 1) {
@@ -19,12 +25,12 @@ module.exports = {
     c: null,
     matched: false,
     relation: 'none',
+    fullscreen: false,
+    ageNum: '',
     genderLabel: '',
     seekLabel: '',
     genderMark: '',
     photoIndex: 0,
-    confirmBlock: false,
-    confirmUnlike: false,
   },
 
   onLoad(q) {
@@ -52,6 +58,9 @@ module.exports = {
       this.setData({
         c, matched: this.matchedFlag,
         relation: this.relation,
+        // Matched/liked profiles render as the fullscreen detail (design 07/07b).
+        fullscreen: this.relation === 'matched' || this.relation === 'liked',
+        ageNum: ageNumFromRange(c.ageRange),
         genderLabel: c.genderLabel || '—',
         seekLabel: c.seekingLabel || '',
         genderMark: c.genderMark || '',
@@ -70,14 +79,10 @@ module.exports = {
     this.setData({ c: next, photoIndex: next.photoIndex || 0 });
   },
 
-  selectPhoto(e) {
-    const index = Number(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.index);
-    if (!Number.isFinite(index)) return;
-    this.setPhotoIndex(index);
-  },
-
-  onPhotoSwiperChange(e) {
-    const index = Number(e && e.detail && e.detail.current);
+  // profile-detail emits photochange; the page owns photoIndex (and mirrors it
+  // into c.photo/c.photoIndex) so tests and bindings keep one source of truth.
+  onDetailPhotoChange(e) {
+    const index = Number(e && e.detail && e.detail.index);
     if (!Number.isFinite(index)) return;
     this.setPhotoIndex(index);
   },
@@ -113,18 +118,22 @@ module.exports = {
       });
   },
   undo() {
-    api.cancelHeartUserLike(this.id).then(() => this.back()).catch(() => this.back());
+    api.cancelHeartUserLike(this.id)
+      .then(() => {
+        // Unliking from the match flow unmakes the match — dismiss the deck's
+        // celebration so 滑卡 doesn't replay it.
+        if (this.fromHeart && this.relation === 'matched') {
+          const heart = findHeartView();
+          if (heart && heart.continueAfterMatch) heart.continueAfterMatch();
+        }
+        this.back();
+      })
+      .catch(() => this.back());
   },
 
-  openBlockDialog() { this.setData({ confirmBlock: true }); },
-  closeBlockDialog() { this.setData({ confirmBlock: false }); },
-  confirmBlockAction() { this.setData({ confirmBlock: false }); this.block(); },
-
-  openUnlikeDialog() { this.setData({ confirmUnlike: true }); },
-  closeUnlikeDialog() { this.setData({ confirmUnlike: false }); },
-  confirmUnlikeAction() { this.setData({ confirmUnlike: false }); this.undo(); },
-
-  noop() {},
+  // Confirmed actions emitted by the shared profile-detail component.
+  onDetailUnlike() { this.undo(); },
+  onDetailBlock() { this.block(); },
 
   promptCreate() {
     wx.showModal({
