@@ -63,19 +63,35 @@ async function ensureCollections() {
   return created;
 }
 
+// 注意:这里的 get 失败绝不能当成"集合已空"吞掉 —— 否则 clear 静默失败后,
+// 固定 _id 的种子插入会撞 E11000 重复键(曾真实发生)。读失败重试,持续失败就抛,
+// 让 runner 明确报 reset 失败,而不是带着脏数据继续跑。
 async function clearCollection(name) {
   const col = db.collection(name);
   let removed = 0;
-  while (true) {
-    const res = await col.limit(100).get().catch(() => ({ data: [] }));
+  for (let round = 0; round < 60; round += 1) {
+    const res = await getWithRetry(col, 3);
     const docs = res.data || [];
-    if (!docs.length) break;
+    if (!docs.length) return removed;
     for (const doc of docs) {
       await col.doc(doc._id).remove().catch(() => {});
       removed += 1;
     }
   }
-  return removed;
+  throw new Error(`clearCollection(${name}) exceeded max rounds`);
+}
+
+async function getWithRetry(col, attempts) {
+  let lastErr = null;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return await col.limit(100).get();
+    } catch (e) {
+      lastErr = e;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+  throw lastErr;
 }
 
 async function clearAll() {
@@ -100,7 +116,8 @@ function venue() {
     latitude: 31.207995,
     longitude: 121.440812,
     booking: {
-      qrImage: '',
+      // 非空二维码图片让欢迎页订座弹层可被 e2e 验证(展示层;真实扫码跳转人工验证)。
+      qrImage: E2E_IMAGES.spaceStorefront,
       qrCaption: '测试环境',
       appId: '',
       path: '',
@@ -319,17 +336,18 @@ async function reset(event) {
   const created = await ensureCollections();
   const removed = await clearAll();
 
-  await addDoc('settings', venue());
+  // 固定 _id 的种子一律走 setDoc(upsert):即便 clear 因瞬时故障漏删,reset 仍幂等。
+  await setDoc('settings', 'venue', venue());
   if (event.designFixture) {
     // design-baseline alignment: seed the 7 .design-ref events verbatim so the
     // mini-program renders the same content the design baselines were drawn from.
-    for (const ev of designEvents()) await addDoc('events', ev);
+    for (const ev of designEvents()) await setDoc('events', ev._id, ev);
   } else {
-    await addDoc('events', eventDoc());
+    await setDoc('events', EVENT_ID, eventDoc());
     if (event.pastEvents) {
-      await addDoc('events', pastEventDoc(PAST_REGISTERED_ONLY, 'Screenplay Salon', '2026-05-03', 'P001', E2E_IMAGES.spaceDining));
-      await addDoc('events', pastEventDoc(PAST_FAVORITE_ONLY, 'City Night Screening', '2026-05-10', 'P002', E2E_IMAGES.spaceNightShisha));
-      await addDoc('events', pastEventDoc(PAST_BOTH, 'Wine Night Stand', '2026-05-17', 'P003', E2E_IMAGES.spaceStorefront));
+      await setDoc('events', PAST_REGISTERED_ONLY, pastEventDoc(PAST_REGISTERED_ONLY, 'Screenplay Salon', '2026-05-03', 'P001', E2E_IMAGES.spaceDining));
+      await setDoc('events', PAST_FAVORITE_ONLY, pastEventDoc(PAST_FAVORITE_ONLY, 'City Night Screening', '2026-05-10', 'P002', E2E_IMAGES.spaceNightShisha));
+      await setDoc('events', PAST_BOTH, pastEventDoc(PAST_BOTH, 'Wine Night Stand', '2026-05-17', 'P003', E2E_IMAGES.spaceStorefront));
     }
   }
   await setDoc('users', OPENID, {
@@ -343,9 +361,11 @@ async function reset(event) {
     createdAt: db.serverDate(),
     updatedAt: db.serverDate(),
   });
-  if (event.designFixture) {
+  if (event.designFixture && event.designFixture !== 'bare') {
     // funky-open-night (upcoming) + screenplay-salon (completed/past) are the
     // fixture's registered events → my-events incoming/past show them.
+    // designFixture:'bare' keeps the same 7 events but seeds NO registrations
+    // (for "我没有任何已报名或已收藏的活动" class scenarios).
     await seedRegistration(OPENID, 'funky-open-night');
     await seedRegistration(OPENID, 'screenplay-salon');
   } else if (event.pastEvents) {
@@ -451,6 +471,7 @@ async function reset(event) {
       gender: 'female',
       seekingGenders: ['male'],
       visible: false,
+      flag: '照片待审核', // 管理端隐藏行需要展示隐藏原因(⚑ flag)
       birthDate: '1997-07-19',
       city: '上海',
       datingGoal: '长期交往，但不拒绝短期交往',
@@ -486,7 +507,7 @@ async function reset(event) {
     }),
   ];
   if (event.currentProfile) profiles.push(currentProfile(OPENID));
-  for (const profile of profiles) await addDoc('heartProfiles', profile);
+  for (const profile of profiles) await setDoc('heartProfiles', profile._id, profile);
   if (event.incomingLike && event.currentProfile) {
     await seedIncomingLike(OPENID);
   }

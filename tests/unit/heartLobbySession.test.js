@@ -53,6 +53,7 @@ function createHarness(overrides) {
     realtime: overrides.realtime || {},
     heartProfileEvents: overrides.heartProfileEvents || { currentVersion: () => 1 },
     heartMatchEvents: overrides.heartMatchEvents || { consumePendingMatch: () => null },
+    getOpenid: overrides.getOpenid || (() => 'openid-me'),
     getViewState: () => view,
     setViewState(patch) {
       calls.push(['setViewState', patch]);
@@ -216,18 +217,30 @@ async function testLikeLastCardRefillsDeck() {
   assert.strictEqual(view.current.id, 'fresh-target');
 }
 
+// 统一机制:点赞响应 matched 不再直弹,而是促发 checkIncomingMatch(与先点赞方
+// 同一条通知路径),互相列表出现新成员 → 弹层接管(保留当前卡语义不变)。
 async function testMatchedKeepsCurrentCard() {
+  let liked = false;
   const { session, view } = createHarness({
     api: {
       myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+      browseHeartProfiles: () => Promise.resolve([card('like-target'), card('next-target')]),
       likeHeartUser() {
+        liked = true;
         return Promise.resolve({
           matched: true,
           profile: { profileId: 'like-target', displayName: 'Match', gender: 'female', photo: '/m.jpg' },
         });
       },
+      myMatches() {
+        return Promise.resolve(liked
+          ? [{ profileId: 'like-target', displayName: 'Match', gender: 'female', photo: '/m.jpg' }]
+          : []);
+      },
     },
   });
+  session.activate(); // 基线:点赞前互相列表为空
+  await flushAll();
   setDeck(session, view, [card('like-target'), card('next-target')], 0);
 
   session.likeCurrent();
@@ -350,6 +363,10 @@ async function testWatchRefreshesDeckOnChange() {
     },
     realtime: {
       startCollectionWatch(options) {
+        if (options.collection === 'attitudes') {
+          // 被动 Match 推送的 watch:本用例不关心,给个空句柄
+          return { close() {} };
+        }
         assert.deepStrictEqual(options.where, { visible: true, status: 'published' });
         handlers = options;
         return { close() { closeCount += 1; } };
@@ -367,6 +384,111 @@ async function testWatchRefreshesDeckOnChange() {
   assert.strictEqual(view.current.id, 'fresh-target');
   session.deactivate();
   assert.strictEqual(closeCount, 1);
+}
+
+// 先点赞的一方:对方回赞后,attitudes watch 感知互相列表出现新成员 → 被动弹出庆祝层。
+async function testIncomingMatchCelebratesForFirstLiker() {
+  let attitudesHandlers = null;
+  const matchesByCall = [[], [{ profileId: 'p-daisy', displayName: 'Daisy 戴茜', photo: 'x.jpg' }]];
+  let matchCalls = 0;
+  const { session, view } = createHarness({
+    api: {
+      browseHeartProfiles() { return Promise.resolve([card('someone-else')]); },
+      myMatches() { return Promise.resolve(matchesByCall[Math.min(matchCalls++, matchesByCall.length - 1)]); },
+    },
+    realtime: {
+      startCollectionWatch(options) {
+        if (options.collection === 'attitudes') {
+          // 自定义安全规则要求查询条件可被读规则覆盖:必须自限定到"指向我的来赞"
+          assert.deepStrictEqual(options.where, { toOpenid: 'openid-me', attitude: 'like' });
+          attitudesHandlers = options;
+          return { close() {} };
+        }
+        return { close() {} };
+      },
+    },
+  });
+
+  session.activate(); // 基线:互相列表为空
+  await flushAll();
+  assert(attitudesHandlers, 'attitudes watch should start');
+  assert.strictEqual(view.matchCelebrating, false);
+
+  attitudesHandlers.onRefresh(); // 对方回赞 → 互相列表出现 Daisy
+  await flushAll();
+  assert.strictEqual(view.matchCelebrating, true, '先点赞方应被动收到庆祝层');
+  assert.strictEqual(view.matchOrigin, '', '被动弹层属于划卡语境(次按钮=继续划动)');
+  assert.strictEqual((view.current && view.current.id), 'p-daisy');
+}
+
+// 组合回归(merge):加载失败态下收到 match 推送 → 庆祝层取代加载失败态。
+async function testIncomingMatchClearsLoadError() {
+  let attitudesHandlers = null;
+  const matchesByCall = [[], [{ profileId: 'p-daisy', displayName: 'Daisy 戴茜', photo: 'x.jpg' }]];
+  let matchCalls = 0;
+  const { session, view } = createHarness({
+    api: {
+      browseHeartProfiles() { return Promise.reject({ code: 500, msg: 'internal_error' }); },
+      myMatches() { return Promise.resolve(matchesByCall[Math.min(matchCalls++, matchesByCall.length - 1)]); },
+    },
+    realtime: {
+      startCollectionWatch(options) {
+        if (options.collection === 'attitudes') {
+          attitudesHandlers = options;
+          return { close() {} };
+        }
+        return { close() {} };
+      },
+    },
+  });
+
+  session.activate();
+  await flushAll();
+  assert.strictEqual(view.loadError, true, '浏览失败应先进入加载失败态');
+  assert.strictEqual(view.matchCelebrating, false);
+
+  attitudesHandlers.onRefresh(); // 对方回赞 → 互相列表出现 Daisy
+  await flushAll();
+  assert.strictEqual(view.matchCelebrating, true, '失败态不应挡住被动庆祝层');
+  assert.strictEqual(view.loadError, false, 'match 推送应清除加载失败态');
+  assert.strictEqual((view.current && view.current.id), 'p-daisy');
+}
+
+// 组合回归(merge):庆祝层活跃期间后台加载失败不得把弹层顶掉(同 render 的约定)。
+async function testLoadFailureUnderCelebrationKeepsScrim() {
+  let fail = false;
+  let attitudesHandlers = null;
+  const matchesByCall = [[], [{ profileId: 'p-daisy', displayName: 'Daisy 戴茜', photo: 'x.jpg' }]];
+  let matchCalls = 0;
+  const { session, view } = createHarness({
+    api: {
+      browseHeartProfiles() {
+        if (fail) return Promise.reject({ code: 500, msg: 'internal_error' });
+        return Promise.resolve([card('someone-else')]);
+      },
+      myMatches() { return Promise.resolve(matchesByCall[Math.min(matchCalls++, matchesByCall.length - 1)]); },
+    },
+    realtime: {
+      startCollectionWatch(options) {
+        if (options.collection === 'attitudes') {
+          attitudesHandlers = options;
+          return { close() {} };
+        }
+        return { close() {} };
+      },
+    },
+  });
+
+  session.activate();
+  await flushAll();
+  attitudesHandlers.onRefresh(); // 对方回赞 → 庆祝层
+  await flushAll();
+  assert.strictEqual(view.matchCelebrating, true);
+
+  fail = true;
+  await session.load({ refresh: true, silent: true }); // 弹层下的后台刷新失败
+  assert.strictEqual(view.loadError, false, '庆祝层活跃期间失败不得切到失败态');
+  assert.strictEqual(view.matchCelebrating, true, '庆祝层应保持显示');
 }
 
 async function testWatchRetriesWhenStartReturnsEmpty() {
@@ -405,6 +527,9 @@ async function testWatchRetriesWhenStartReturnsEmpty() {
   await test('静默刷新失败保持加载失败态，成功后清除', testSilentRefreshKeepsLoadErrorUntilSuccess);
   await test('屏幕上还有卡时加载失败不会切到失败态', testLoadFailureWithVisibleCardSkipsLoadError);
   await test('公开心动资料变化会通过 watch 刷新当前 deck', testWatchRefreshesDeckOnChange);
+  await test('先点赞的一方在对方回赞后会被动收到庆祝层', testIncomingMatchCelebratesForFirstLiker);
+  await test('加载失败态下收到 match 推送会清除失败态并庆祝', testIncomingMatchClearsLoadError);
+  await test('庆祝层活跃期间后台加载失败不会顶掉弹层', testLoadFailureUnderCelebrationKeepsScrim);
   await test('心动资料 watch 首次未启动时会重试', testWatchRetriesWhenStartReturnsEmpty);
   console.log('\nheartLobbySession: ' + passed + ' passed');
 })().catch((err) => {

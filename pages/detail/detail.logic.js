@@ -2,6 +2,7 @@ const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const realtime = require('../../utils/realtime.js');
+const myEvents = require('../../utils/myEvents.js');
 
 const FUNKY_LOBBY_LOCATION = {
   latitude: 31.207995,
@@ -43,7 +44,7 @@ function resolveVenueLocation(venue) {
 }
 
 module.exports = {
-  data: { ev: null, venue: null, dateChip: '', isFav: false, priceSub: '', error: '' },
+  data: { ev: null, venue: null, dateChip: '', isFav: false, priceSub: '', past: false, error: '' },
 
   onLoad(q) {
     this.eventId = q.id;
@@ -67,7 +68,9 @@ module.exports = {
       ev = Object.assign({}, ev, { registered: !!registered });
       const dateChip = (ev.shortDate || '').replace('月', '.').replace('日', '');
       const priceSub = ev.price === 'FREE' ? '免费入场' : (ev.price === 'PWYC' ? 'Pay What You Can' : '门票');
-      this.setData({ ev, venue, dateChip, priceSub, isFav: (favs || []).indexOf(ev.id) !== -1, error: '' });
+      // 已结束活动(状态 completed 或日期早于今天)不可报名:底部 CTA 切换为禁用的"已结束"。
+      const past = myEvents.isPast(ev);
+      this.setData({ ev, venue, dateChip, priceSub, past, isFav: (favs || []).indexOf(ev.id) !== -1, error: '' });
     }).catch((e) => this.setData({ error: (e && e.msg) || '加载失败' }));
   },
 
@@ -77,6 +80,7 @@ module.exports = {
       .catch(() => wx.showToast({ title: '收藏失败', icon: 'none' }));
   },
   goRegister() {
+    if (this.data.past) return; // 已结束活动不可发起报名
     this.stopEventWatch();
     overlayRouter.open('/pages/register/register?id=' + this.data.ev.id);
   },

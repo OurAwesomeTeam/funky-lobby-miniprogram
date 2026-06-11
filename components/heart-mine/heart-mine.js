@@ -112,12 +112,12 @@ Component({
     openMatch(e) {
       const id = e.currentTarget.dataset.id;
       if (!id) return;
-      overlayRouter.open('/pages/candidate/candidate?id=' + encodeURIComponent(id) + '&matched=1');
+      overlayRouter.open('/pages/candidate/candidate?id=' + encodeURIComponent(id) + '&matched=1&from=match');
     },
     openLiked(e) {
       const id = e.currentTarget.dataset.id;
       if (!id) return;
-      overlayRouter.open('/pages/candidate/candidate?id=' + encodeURIComponent(id) + '&relation=liked');
+      overlayRouter.open('/pages/candidate/candidate?id=' + encodeURIComponent(id) + '&relation=liked&from=match');
     },
     cancelLike(e) {
       const id = e.currentTarget.dataset.id;

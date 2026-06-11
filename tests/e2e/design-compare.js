@@ -4,7 +4,19 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { compareImages, writeDiff } = require('./image-diff');
+
+// pixelmatch v7 是纯 ESM:jest 的 CJS 沙箱加载不了,但裸 Node(≥22)的 require(esm) 可以。
+// 对比经 image-diff-cli.js 子进程执行,让本模块在 jest 内零 ESM 依赖。
+function compareImagesViaSubprocess(baselinePath, currentPath, opts, diffOut) {
+  const out = execFileSync(process.execPath, [
+    path.join(__dirname, 'image-diff-cli.js'),
+    baselinePath,
+    currentPath,
+    JSON.stringify(opts || {}),
+    diffOut || '',
+  ], { encoding: 'utf8', timeout: 60000 });
+  return JSON.parse(out);
+}
 
 const BASELINE_DIR = path.join(__dirname, 'design-baselines');
 const RESULT_DIR = path.join(__dirname, '..', '..', 'test-results', 'e2e-design');
@@ -69,18 +81,18 @@ async function captureDesignSnapshot(miniProgram, name, ctx, perSpec) {
   if (!fs.existsSync(baselinePath)) {
     throw new Error(`设计基线不存在：${baselinePath}（先跑 node tests/e2e/design-render.js ${slug(name)} 生成）`);
   }
-  const result = compareImages(baselinePath, currentPath, {
+  const diffPath = path.join(ctx.diffDir, file);
+  const result = compareImagesViaSubprocess(baselinePath, currentPath, {
     method: perSpec.method || 'pixelmatch',
     maxDiffPercent: perSpec.maxDiffPercent != null ? perSpec.maxDiffPercent : ctx.maxDiffPercent,
     ssimThreshold: perSpec.ssimThreshold != null ? perSpec.ssimThreshold : ctx.ssimThreshold,
-  });
+  }, diffPath);
   if (result.error) throw new Error(`设计基线 ${name} ${result.error}`);
   const metric = result.method === 'ssim'
     ? `ssim=${result.ssim.toFixed(4)} (≥${result.threshold})`
     : `diff=${(result.diffPercent * 100).toFixed(2)}% (≤${(result.maxDiffPercent * 100).toFixed(1)}%)`;
   if (!result.pass) {
-    writeDiff(result, path.join(ctx.diffDir, file));
-    throw new Error(`设计基线 ${name} 不符：${metric}，diff=${path.join(ctx.diffDir, file)}`);
+    throw new Error(`设计基线 ${name} 不符：${metric}，diff=${diffPath}`);
   }
   return { name, status: 'matched', metric };
 }

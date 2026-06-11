@@ -218,6 +218,9 @@ async function adminUpdate(event, ctx) {
   const patch = { updatedAt: db.serverDate() };
   if (event.visible !== undefined) patch.visible = !!event.visible;
   if (event.flag !== undefined) patch.flag = event.flag;
+  // 管理端重新公开时清除隐藏原因(与用户自助 setVisibility 的语义对齐):
+  // 原因描述的是"为什么被隐藏",资料一旦公开它就过期了。
+  if (patch.visible === true && event.flag === undefined) patch.flag = null;
   await col.doc(event.id).update({ data: patch });
   return ok({ _id: event.id });
 }

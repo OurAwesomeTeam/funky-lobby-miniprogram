@@ -1,5 +1,6 @@
 const api = require('../../../utils/api.js');
 const realtime = require('../../../utils/realtime.js');
+const session = require('../../../utils/session.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const heartProfileEvents = require('../../../utils/heart-profile-events.js');
 const heartMatchEvents = require('../../../utils/heart-match-events.js');
@@ -65,7 +66,7 @@ Component({
     // fullscreen detail
     expanded: false, detailPhotoIdx: 0, ageNum: '',
     // match takeover
-    matchedName: '', matchedPhoto: '', mePhoto: '',
+    matchedName: '', matchedPhoto: '', mePhoto: '', matchOrigin: '',
     matchHearts: MATCH_HEARTS.map(function (h, i) { return Object.assign({ k: i }, h); }),
   },
 
@@ -88,6 +89,7 @@ Component({
         realtime,
         heartProfileEvents,
         heartMatchEvents,
+        getOpenid: () => session.openid(),
         deckLimit: 30,
         emptyDeckRefreshMs: EMPTY_DECK_REFRESH_MS,
         watchRefreshMs: HEART_PROFILE_WATCH_REFRESH_MS,
@@ -331,6 +333,21 @@ Component({
       this.ensureSession().continueAfterMatch();
     },
     dismissMatch() { this.continueAfterMatch(); },
+
+    // 弹层次按钮:划卡触发 → 继续划动;非划卡页触发(matchOrigin)→ 返回上一页
+    // (回到来源页,与心动子导航同一路由语义;对齐设计原型 heart-lobby.jsx 的
+    // fromDiscover ? '返回上一页' : '继续划动')。
+    onMatchSecondary() {
+      const origin = this.data.matchOrigin;
+      this.ensureSession().continueAfterMatch();
+      if (!origin) return;
+      const url = origin === 'discover'
+        ? '/pages/heart-discover/heart-discover'
+        : origin === 'match'
+          ? '/pages/my-heart/my-heart?tab=results'
+          : '/pages/my-heart/my-heart?tab=profile';
+      overlayRouter.replaceAll(url);
+    },
 
     goEdit() {
       this.ensureSession().openCreateProfileAfterLogin();

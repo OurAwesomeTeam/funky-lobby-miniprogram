@@ -173,7 +173,7 @@
         </view>
         <view class="fl-match-full__actions">
           <view class="fl-match-full__btn fl-match-full__btn--primary" data-testid="heart-match-detail-button" catchtap="openMatched">查看 TA 的资料</view>
-          <view class="fl-match-full__btn fl-match-full__btn--ghost" data-testid="heart-match-continue-button" catchtap="continueAfterMatch">继续划动</view>
+          <view class="fl-match-full__btn fl-match-full__btn--ghost" data-testid="heart-match-continue-button" catchtap="onMatchSecondary">{{matchOrigin ? '返回上一页' : '继续划动'}}</view>
         </view>
         <view class="fl-match-full__foot">在 Funky Lobby，你们找到了彼此 ✻</view>
       </view>
@@ -221,5 +221,6 @@
 
     </view>
 
-  <heart-subnav active="swipe"></heart-subnav>
+  <!-- 非划卡页触发的 Match 弹层期间,子导航按来源页高亮(对齐设计原型) -->
+  <heart-subnav active="{{matchCelebrating && matchOrigin ? matchOrigin : 'swipe'}}"></heart-subnav>
 </view>
