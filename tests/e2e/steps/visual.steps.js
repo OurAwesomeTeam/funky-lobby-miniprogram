@@ -6,6 +6,7 @@ const {
   waitForData,
   resetData,
   callCloudRaw,
+  helper,
   sleep,
   autoConfirmModals,
 } = require('../harness');
@@ -48,6 +49,16 @@ Given(/^无资料用户种子已就绪$/, async (world) => {
   if (activeSeedKey === 'bare-user') return;
   await resetData(world.miniProgram, world.envId, { userRole: 'user' });
   activeSeedKey = 'bare-user';
+});
+
+Given(/^空牌组种子已就绪（有资料且已划完所有候选）$/, async (world) => {
+  world.seeded = true;
+  if (activeSeedKey === 'empty-deck') return;
+  await resetData(world.miniProgram, world.envId, { currentProfile: true, userRole: 'user' });
+  await helper(world.miniProgram, world.envId, 'markMyProfilesSeen', {
+    profileIds: [HEART.skipTargetId, HEART.likeTargetId, HEART.mutualTargetId],
+  });
+  activeSeedKey = 'empty-deck';
 });
 
 When(/^我进入视觉快照屏幕 "([^"]*)"$/, async (world, name) => {

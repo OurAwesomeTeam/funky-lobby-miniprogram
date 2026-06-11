@@ -104,6 +104,7 @@ const VISUAL_SCREENS = {
   'candidate-matched': { route: `/pages/candidate/candidate?id=${H.mutualTargetId}&matched=1`, ready: (p, h) => h.waitForData(p, (d) => d.c && d.c.displayName, '已 Match 资料视觉加载') },
   'admin-heart-profile': { route: `/pages/admin-heart-profile/admin-heart-profile?id=${H.mutualTargetId}`, ready: (p, h) => h.waitForData(p, (d) => d.c && d.c.displayName, '管理员资料详情视觉加载') },
   'heart-intro-no-profile': { route: '/pages/heart/heart', ready: (p, h) => h.waitForData(p, (d) => d.loading === false && d.needsProfile === true, '无资料创建资料门禁视觉加载') },
+  'heart-deck-empty': { route: '/pages/heart/heart', ready: (p, h) => h.waitForData(p, (d) => d.loading === false && d.needsProfile === false && d.empty === true && !d.current, '空牌组视觉加载') },
 };
 
 // seed 分 4 组(同组复用一次 resetData;adminMatch 组额外补一次 like 造互相心动)。

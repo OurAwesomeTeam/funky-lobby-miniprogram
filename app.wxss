@@ -19,7 +19,9 @@ page {
   /* Functional (dark mode) */
   --fl-screen-bg: #000;
   --fl-screen-fg: #F2C12E;
+  --fl-screen-strong: rgba(242, 193, 46, 0.85);
   --fl-screen-soft: rgba(242, 193, 46, 0.7);
+  --fl-screen-label: rgba(242, 193, 46, 0.55);
   --fl-screen-mute: rgba(242, 193, 46, 0.42);
   --fl-screen-faint: rgba(242, 193, 46, 0.18);
   --fl-screen-rule: rgba(242, 193, 46, 0.32);
@@ -250,7 +252,10 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
 .fl-section { padding: 18px var(--fl-pad-x) 6px; }
 .fl-section__rule { height: 1px; background: var(--fl-screen-rule); margin: 0 0 14px; }
 .fl-section__head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-.fl-section__label { font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--fl-screen-mute); }
+/* fl-icon 内部 image 是 inline-block，宿主继承字号后 line box 高于图形，
+   图形在 flex 居中后仍偏上；置为 block 让宿主高度等于图形本身 */
+.fl-section__head .fl-icon { display: block; }
+.fl-section__label { font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--fl-screen-strong); }
 .fl-section__title { font-family: var(--fl-font-zh); font-size: 22px; color: var(--fl-screen-fg); letter-spacing: 0.06em; margin: 0; }
 .fl-section__head-col { display: flex; flex-direction: column; gap: 2px; flex: 1; }
 .fl-link-btn { background: transparent; border: 0; padding: 0; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-soft); line-height: 1; }

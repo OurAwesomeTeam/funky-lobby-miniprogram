@@ -893,10 +893,6 @@
   border-bottom: 1px solid var(--fl-screen-rule);
 }
 .fl-fact-row:last-child { border-bottom: none; }
-.fl-fact-row__icon {
-  flex: 0 0 auto;
-  color: var(--fl-screen-mute);
-}
 .fl-fact-row__value {
   flex: 1 1 auto;
   min-width: 0;
@@ -911,7 +907,7 @@
   font-size: 9px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--fl-screen-mute);
+  color: var(--fl-screen-label);
 }
 
 /* ── 7. Danger zone + block dialog ── */

@@ -102,25 +102,45 @@
     </view>
     <view class="fl-fact-list" data-testid="candidate-fact-list">
       <view wx:if="{{profile.occupation}}" class="fl-fact-row" data-testid="candidate-fact-job">
-        <fl-icon class="fl-fact-row__icon" name="briefcase" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
         <text class="fl-fact-row__value">{{profile.occupation}}</text>
         <text class="fl-fact-row__label">职业 · Job</text>
       </view>
       <view wx:if="{{profile.genderLabel}}" class="fl-fact-row" data-testid="candidate-fact-gender">
-        <fl-icon class="fl-fact-row__icon" name="user" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
         <text class="fl-fact-row__value">{{profile.genderLabel}}</text>
         <text class="fl-fact-row__label">性别 · Gender</text>
       </view>
       <view wx:if="{{profile.city}}" class="fl-fact-row" data-testid="candidate-fact-location">
-        <fl-icon class="fl-fact-row__icon" name="pin" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
         <text class="fl-fact-row__value">{{profile.city}}</text>
         <text class="fl-fact-row__label">居住地 · Location</text>
       </view>
     </view>
   </view>
 
+  <!-- 其余资料分组(decorateProfile 的 profileSections),空字段不渲染 -->
+  <view
+    wx:for="{{profile.profileSections}}"
+    wx:for-item="sec"
+    wx:key="key"
+    class="fl-section"
+    data-testid="candidate-section-{{sec.key}}"
+  >
+    <view class="fl-section__rule"></view>
+    <view class="fl-section__head">
+      <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+      <view class="fl-section__head-col">
+        <text class="fl-section__label">{{sec.title}}</text>
+      </view>
+    </view>
+    <view class="fl-fact-list">
+      <view wx:for="{{sec.rows}}" wx:for-item="fact" wx:key="key" class="fl-fact-row">
+        <text class="fl-fact-row__value">{{fact.value}}</text>
+        <text class="fl-fact-row__label">{{fact.label}}</text>
+      </view>
+    </view>
+  </view>
+
   <!-- Bottom danger zone -->
-  <view class="fl-profile-danger" data-testid="candidate-danger">
+  <view wx:if="{{showDanger}}" class="fl-profile-danger" data-testid="candidate-danger">
     <view
       wx:if="{{relation === 'matched' || relation === 'liked'}}"
       class="fl-profile-danger__btn"

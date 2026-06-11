@@ -1,105 +1,74 @@
 <view class="screen" wx:if="{{c}}" data-testid="admin-heart-profile-page">
-  <fl-topbar back="{{true}}" caption="Heart Admin" title="{{c.displayName}}"></fl-topbar>
+  <fl-topbar back="{{true}}">
+    <view slot="action" class="fl-admin-hp-tag">Admin view</view>
+  </fl-topbar>
+
+  <!-- 与普通详情(pages/candidate)同款全屏名头 -->
+  <view class="fl-heart-detail__header fl-admin-hp-header">
+    <view class="fl-heart-detail__name">
+      {{c.displayName}}
+      <text wx:if="{{ageNum}}" class="fl-heart-detail__age">{{ageNum}}</text>
+      <view wx:if="{{c.genderIcon}}" class="fl-gender-mark"><fl-icon name="{{c.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon></view>
+    </view>
+  </view>
 
   <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
-    <!-- Status strip — mirrors the event-edit page idiom -->
-    <view class="fl-status-strip {{c.visible ? '' : 'fl-status-strip--off'}}" data-testid="admin-heart-profile-status">
-      <view class="fl-status-strip__pip {{c.visible ? '' : 'fl-status-strip__pip--draft'}}"></view>
-      <view class="fl-status-strip__text">
-        {{c.visible ? '资料可见 · 出现在心动 Lobby' : '资料隐藏 · 不出现在心动 Lobby'}}
-        <text class="fl-status-strip__text-small">{{c.visible ? 'Visible · In Heart Lobby deck' : 'Hidden · Skipped by the deck'}}</text>
-      </view>
-      <text class="fl-status-strip__role">Admin only</text>
+    <!-- Shared 全屏资料详情 content,与普通用户看到的一致(见 components/profile-detail)。
+         管理员视角 relation 恒为 none、不渲染危险区。 -->
+    <profile-detail
+      profile="{{c}}"
+      relation="none"
+      seek-label="{{seekLabel}}"
+      photo-index="{{photoIndex}}"
+      show-danger="{{false}}"
+      bind:photochange="onDetailPhotoChange"
+    ></profile-detail>
+
+    <view style="height:230px;"></view>
+  </scroll-view>
+
+  <!-- 悬浮管理员面板 — 视觉语言取自详情页的悬浮返回键/点赞按钮 -->
+  <view class="fl-admin-hp-float" data-testid="admin-heart-profile-panel">
+    <view class="fl-admin-hp-float__head">
+      <fl-icon name="lock" size="12" color="#F2C12E" stroke-width="1.8"></fl-icon>
+      <text class="fl-admin-hp-float__title">管理员面板 · Admin panel</text>
+      <view class="fl-admin-hp-float__pip {{c.visible ? '' : 'fl-admin-hp-float__pip--off'}}"></view>
     </view>
 
-    <!-- Hero — large round avatar + name -->
-    <view class="fl-admin-hp-hero">
-      <view class="fl-admin-hp-hero__photo {{c.visible ? '' : 'fl-admin-hp-hero__photo--hidden'}}">
-        <image class="fl-fill-img" src="{{c.photo}}" mode="aspectFill"></image>
-        <view wx:if="{{!c.visible}}" class="fl-admin-hp-hero__veil">
-          <fl-icon name="eye-off" size="20" color="#F2C12E" stroke-width="1.8"></fl-icon>
-          <text>Hidden</text>
-        </view>
+    <view class="fl-admin-hp-float__grid">
+      <view class="fl-admin-hp-float__cell">
+        <text class="fl-admin-hp-float__label">手机号 · Phone</text>
+        <text class="fl-admin-hp-float__value" data-testid="admin-heart-profile-phone">{{c.phone || '未登记'}}</text>
       </view>
-      <view class="fl-admin-hp-hero__head">
-        <view class="fl-admin-hp-hero__name">
-          {{c.displayName}}
-          <view class="fl-gender-mark">
-            <fl-icon class="fl-gender-mark__icon" name="{{c.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon>
-          </view>
-        </view>
-        <view class="fl-admin-hp-hero__meta">{{c.ageRange}} · {{c.city}} · {{c.occupation}}</view>
+      <view class="fl-admin-hp-float__cell">
+        <text class="fl-admin-hp-float__label">收到心动</text>
+        <text class="fl-admin-hp-float__value">{{c.receivedLikes || 0}}</text>
       </view>
-    </view>
-
-    <!-- Stats — small inline -->
-    <view class="fl-admin-hp-stats">
-      <view class="fl-admin-hp-stat">
-        <text class="fl-admin-hp-stat__num">{{c.receivedLikes || 0}}</text>
-        <text class="fl-admin-hp-stat__label">收到心动 · Likes</text>
-      </view>
-      <view class="fl-admin-hp-stats__sep"></view>
-      <view class="fl-admin-hp-stat">
-        <text class="fl-admin-hp-stat__num">{{c.matches || 0}}</text>
-        <text class="fl-admin-hp-stat__label">互相心动 · Matches</text>
-      </view>
-      <view class="fl-admin-hp-stats__sep"></view>
-      <view class="fl-admin-hp-stat">
-        <text class="fl-admin-hp-stat__num">{{c.genderLabel || '—'}}</text>
-        <text class="fl-admin-hp-stat__label">性别 · Gender</text>
+      <view class="fl-admin-hp-float__cell">
+        <text class="fl-admin-hp-float__label">Match 数</text>
+        <text class="fl-admin-hp-float__value">{{c.matches || 0}}</text>
       </view>
     </view>
 
-    <view class="fl-section">
-      <view class="fl-section__rule"></view>
-      <view class="fl-section__head">
-        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
-        <view class="fl-section__head-col"><text class="fl-section__label">About · 介绍</text></view>
-      </view>
-    </view>
-    <view class="fl-admin-hp-bio" data-testid="admin-heart-profile-info-bio">{{c.bio}}</view>
+    <view class="fl-admin-hp-float__rule"></view>
 
-    <!-- Visibility control card — the only place this can be flipped -->
-    <view class="fl-section">
-      <view class="fl-section__rule"></view>
-      <view class="fl-section__head">
-        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
-        <view class="fl-section__head-col">
-          <text class="fl-section__label">Visibility · 资料可见性</text>
-          <text class="fl-section__title">管理员开关</text>
-        </view>
+    <view class="fl-admin-hp-float__vis">
+      <view class="fl-admin-hp-float__vis-text">
+        <text class="fl-admin-hp-float__vis-title">出现在心动 Lobby</text>
+        <text class="fl-admin-hp-float__vis-sub">{{c.visible ? 'Visible · In Heart Lobby deck' : 'Hidden · Skipped by the deck'}}</text>
       </view>
-    </view>
-    <view class="fl-vis-card">
-      <view class="fl-vis-card__head">
-        <view class="fl-vis-card__pip {{c.visible ? 'fl-vis-card__pip--on' : 'fl-vis-card__pip--off'}}">
-          <fl-icon name="{{c.visible ? 'eye' : 'eye-off'}}" size="14" color="#0a0a0a" stroke-width="1.8"></fl-icon>
-        </view>
-        <view class="fl-vis-card__text">
-          <text class="fl-vis-card__title">{{c.visible ? '当前：可见 · Visible' : '当前：隐藏 · Hidden'}}</text>
-          <text class="fl-vis-card__sub">{{c.visible ? '资料会出现在 Heart Lobby 的划卡牌组里。' : '划卡牌组会跳过此资料，已配对的双方仍可见历史。'}}</text>
-        </view>
-      </view>
-
-      <view wx:if="{{!c.visible && c.flag}}" class="fl-vis-card__flag">
-        <text class="flag-cap">⚑ 隐藏原因</text>
-        {{c.flag}}
-      </view>
-
       <view
-        class="fl-vis-card__toggle {{c.visible ? 'fl-vis-card__toggle--hide' : 'fl-vis-card__toggle--show'}}"
+        class="fl-admin-hp-switch {{c.visible ? 'fl-admin-hp-switch--on' : ''}}"
         data-testid="admin-heart-profile-toggle"
         bindtap="toggle"
       >
-        <fl-icon name="{{c.visible ? 'eye-off' : 'eye'}}" size="14" color="{{c.visible ? '#F2C12E' : '#000000'}}" stroke-width="1.8"></fl-icon>
-        {{c.visible ? '隐藏此资料 · Hide profile' : '重新公开 · Make visible'}}
+        <view class="fl-admin-hp-switch__knob"></view>
       </view>
-
-      <text class="fl-vis-card__note">只有管理员可以切换可见性。每次切换都会记录在「操作日志」。</text>
     </view>
 
-    <view style="height:24px;"></view>
-  </scroll-view>
-
-  <fl-tabbar active="admin-heart" admin="{{canAdmin}}"></fl-tabbar>
+    <view wx:if="{{!c.visible && c.flag}}" class="fl-admin-hp-float__flag">
+      <text class="fl-admin-hp-float__flag-cap">⚑ 隐藏原因</text>
+      {{c.flag}}
+    </view>
+  </view>
 </view>

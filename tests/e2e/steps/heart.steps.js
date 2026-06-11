@@ -701,6 +701,13 @@ Given(/^我已划完所有可见候选（空牌组）$/, async (world) => {
   world.page = view;
 });
 
+Then(/^空牌组空状态不应提供任何操作按钮$/, async (world) => {
+  // 阳性对照:先确认空状态确已渲染,再断言按钮缺席,避免"整块没渲染"误判通过。
+  await waitForSelector(world.page, '.fl-heart-empty__title', '空状态标题');
+  const cta = await world.page.$('.fl-heart-empty .fl-cta');
+  assert.strictEqual(cta, null, '空牌组空状态不应渲染操作按钮');
+});
+
 async function gotoScreenHeartEmpty(world) {
   await autoConfirmModals(world.miniProgram);
   const el = await relaunch(world.miniProgram, '/pages/heart/heart');

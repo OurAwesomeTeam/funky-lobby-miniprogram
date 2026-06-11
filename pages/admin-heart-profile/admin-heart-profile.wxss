@@ -1,35 +1,154 @@
-/* Local tweaks for the admin heart-profile moderation layout.
-   The fl-status-strip / fl-admin-hp-* / fl-vis-card base rules live in
-   styles/screens.wxss; these add the pieces that the shared sheet expresses
-   via `small`/`strong` child elements (not available in WXML) plus the
-   hidden status-strip variant. */
+/* Admin heart-profile — 全屏资料详情(复用 profile-detail) + 悬浮管理员面板。
+   悬浮视觉语言(半透明黑底 + 模糊 + 金描边 + 投影)取自 styles/screens.wxss 的
+   .fl-heart-float-actions / .fl-heart-pill。
+   注意:本文件被 components/page-overlays 副本 @import 进组件语境,只能用 class 选择器。 */
 
-/* Hidden variant — dim the strip so it reads as "off" at a glance. */
-.fl-status-strip--off { border-color: var(--fl-screen-faint); opacity: 0.92; }
-
-/* WXML has no <small>; mirror `.fl-status-strip__text small`. */
-.fl-status-strip__text-small {
-  display: block;
+/* topbar 右侧的管理员视角标签 */
+.fl-admin-hp-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 193, 46, 0.4);
+  font-family: var(--fl-font-body);
   font-size: 9px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--fl-screen-mute);
-  margin-top: 2px;
+  color: rgba(242, 193, 46, 0.75);
 }
 
-/* WXML has no <strong>/<small>; mirror `.fl-vis-card__text strong / small`. */
-.fl-vis-card__title {
+/* 名头沿用 .fl-heart-detail__header;status bar 已由 fl-topbar 占位,去掉其 54px 顶距 */
+.fl-admin-hp-header {
+  padding-top: 4px;
+  padding-right: var(--fl-pad-x);
+}
+
+/* ── 悬浮管理员面板 ── */
+.fl-admin-hp-float {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 18px;
+  z-index: 5;
+  padding: 12px 16px 14px;
+  border-radius: 24px;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid rgba(242, 193, 46, 0.55);
+  box-shadow: 0 16px 30px -12px rgba(0, 0, 0, 0.75), 0 4px 12px -4px rgba(0, 0, 0, 0.5);
+}
+
+.fl-admin-hp-float__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fl-admin-hp-float__title {
+  flex: 1;
+  font-family: var(--fl-font-body);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fl-yellow);
+}
+.fl-admin-hp-float__pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fl-yellow);
+}
+.fl-admin-hp-float__pip--off { background: #E5564B; }
+
+.fl-admin-hp-float__grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.fl-admin-hp-float__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.fl-admin-hp-float__label {
+  font-family: var(--fl-font-body);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+  white-space: nowrap;
+}
+.fl-admin-hp-float__value {
+  font-family: var(--fl-font-zh-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fl-yellow);
+}
+
+.fl-admin-hp-float__rule {
+  border-top: 1px solid var(--fl-screen-faint);
+  margin: 10px 0;
+}
+
+.fl-admin-hp-float__vis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fl-admin-hp-float__vis-title {
   display: block;
   font-family: var(--fl-font-zh-body);
   font-size: 13px;
-  font-weight: 700;
-  color: var(--fl-screen-fg);
-  margin-bottom: 2px;
+  font-weight: 600;
+  color: var(--fl-yellow);
 }
-.fl-vis-card__sub {
+.fl-admin-hp-float__vis-sub {
   display: block;
+  margin-top: 2px;
+  font-family: var(--fl-font-body);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+}
+
+/* 小型 switch(40×24),金色填充为可见、描边空心为隐藏 */
+.fl-admin-hp-switch {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--fl-screen-elev2);
+  border: 1px solid rgba(242, 193, 46, 0.35);
+  position: relative;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.fl-admin-hp-switch__knob {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(242, 193, 46, 0.45);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.fl-admin-hp-switch--on {
+  background: var(--fl-yellow);
+  border-color: var(--fl-yellow);
+}
+.fl-admin-hp-switch--on .fl-admin-hp-switch__knob {
+  transform: translateX(14px);
+  background: #14100A;
+}
+
+.fl-admin-hp-float__flag {
+  margin-top: 10px;
   font-family: var(--fl-font-zh-body);
   font-size: 11px;
-  color: var(--fl-screen-soft);
-  line-height: 1.45;
+  line-height: 1.5;
+  color: #E5564B;
 }
+.fl-admin-hp-float__flag-cap { margin-right: 6px; }

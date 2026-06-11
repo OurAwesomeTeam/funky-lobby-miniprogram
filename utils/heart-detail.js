@@ -28,9 +28,9 @@ function row(key, label, value) {
   return text ? { key, label, value: text } : null;
 }
 
-function section(title, rows) {
+function section(key, title, rows) {
   const visibleRows = (rows || []).filter(Boolean);
-  return visibleRows.length ? { title, rows: visibleRows } : null;
+  return visibleRows.length ? { key, title, rows: visibleRows } : null;
 }
 
 function infoRow(key, label, value) {
@@ -114,42 +114,45 @@ function decorateProfile(doc) {
     infoRow('bio', '介绍', c.bio),
     infoRow('openers', '开场', c.openersText),
   ].filter(Boolean);
+  // 全屏资料详情在 Key Info 之后逐组渲染的分组。分组与行标签对应
+  // heart-edit / heart-wizard 的表单分组;bio 不在此处(详情页有独立的
+  // About 区块),空值的行与空组由 row()/section() 直接丢弃。
   c.profileSections = [
-    section('More · 补充资料', [
-      row('height', '身高', c.heightCm ? c.heightCm + 'cm' : ''),
-      row('hometown', '户籍地', c.hometown),
-      row('living', '居住', c.livingStyle),
-      row('relationship', '状态', c.relationshipStatus),
-      row('children', '子女', c.childrenStatus),
+    section('work', 'Work · 学历从业', [
+      row('education', '最高学历 · Education', educationLine),
+      row('mbti', 'MBTI · Personality', c.mbti),
     ]),
-    section('Income · 经济信息', [
-      row('income', '收入', incomeLine),
-      row('company', '公司', c.companyName),
-      row('school', '院校', schoolLine),
+    section('more', 'More · 基础补充', [
+      row('height', '身高 · Height', c.heightCm ? c.heightCm + 'cm' : ''),
+      row('hometown', '户籍地 · Hometown', c.hometown),
+      row('living', '居住方式 · Living', c.livingStyle),
+      row('relationship', '婚恋状态 · Status', c.relationshipStatus),
+      row('children', '子女情况 · Children', c.childrenStatus),
     ]),
-    section('Funky Lobby · 门店', [
-      row('visit', '到店', c.storeVisitFrequency),
-      row('time', '时间', c.storeTimeSlots),
+    section('income', 'Income · 经济信息', [
+      row('income', '税后月收入 · Income', incomeLine),
+      row('company', '就职公司 · Company', c.companyName),
+      row('school', '毕业院校 · School', schoolLine),
     ]),
-    section('Habits · 生活习惯', [
-      row('smoking', '抽烟', c.smoking),
-      row('drinking', '饮酒', c.drinking),
-      row('fitness', '健身', c.fitness),
-      row('pets', '宠物', c.pets),
-      row('languages', '语言', c.languages),
+    section('store', 'House Only · 门店专属', [
+      row('visit', '到店频次 · Visit', c.storeVisitFrequency),
+      row('time', '常来时间段 · Time', c.storeTimeSlots),
     ]),
-    section('Relationship · 婚恋规划', [
-      row('marriage', '规划', c.marriagePlan),
-      row('qualities', '看重', c.partnerQualities),
+    section('habits', 'Habits · 生活习惯', [
+      row('smoking', '抽烟习惯 · Smoke', c.smoking),
+      row('drinking', '饮酒习惯 · Drink', c.drinking),
+      row('fitness', '健身频率 · Fitness', c.fitness),
+      row('pets', '宠物 · Pets', c.pets),
+      row('languages', '语言能力 · Languages', c.languages),
     ]),
-    section('Interests · 兴趣', [
-      row('interests', '标签', c.interestTags),
-      row('music', '音乐', c.favoriteSinger),
+    section('plan', 'Relationship · 婚恋规划', [
+      row('marriage', '婚恋规划 · Plan', c.marriagePlan),
+      row('qualities', '看重品质 · Quality', c.partnerQualities),
     ]),
-    section('About · 自我介绍', [
-      row('bio', '介绍', c.bio),
-      row('openers', '开场白', c.openersText),
-    ]),
+    section('interests', 'Interests · 兴趣简介', [
+      row('interests', '兴趣标签 · Tags', c.interestTags),
+      row('music', '喜欢的歌手 · Music', c.favoriteSinger),
+    ].concat(c.openersText.map((text, i) => row('opener' + (i + 1), '开场白 ' + (i + 1) + ' · Opener', text)))),
   ].filter(Boolean);
   return withPhotoIndex(c, 0);
 }
