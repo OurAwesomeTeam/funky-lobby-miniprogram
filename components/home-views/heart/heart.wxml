@@ -60,8 +60,8 @@
 
   <!-- ───────── Empty deck ───────── -->
   <view wx:elif="{{empty && !loading}}" class="fl-heart-empty">
-    <view class="fl-heart-empty__title">今天的人划完啦</view>
-    <view class="fl-heart-empty__text">明天再来一轮，或先完善你的资料。</view>
+    <view class="fl-heart-empty__title">都看完啦</view>
+    <view class="fl-heart-empty__text">现在的人你都见过了，新朋友加入后会出现在这里。</view>
     <view class="fl-cta fl-cta--outline" style="width:auto;display:inline-flex;padding:0 22px;height:44px;" data-testid="heart-empty-edit" bindtap="goEdit">编辑我的资料</view>
   </view>
 
