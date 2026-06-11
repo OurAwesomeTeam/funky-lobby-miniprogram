@@ -41,8 +41,8 @@ the tests needs Accessibility permission to move the window. Details in [docs/E2
   - `topbar` — in-screen sticky bar (status-bar spacer, centered logo, back pill, action slot)
   - `tabbar` — bottom tab shortcut rendered inside `pages/home/home`
   - `event-card` — fullbleed overlay event card (favorite toggle, registered stamp, CTA)
-- `components/page-overlays/` — overlay wrappers that reuse existing page markup and logic for Back-capable pages
-- `utils/overlay-router.js` — opens Back-capable pages inside the `home` overlay stack when possible, with old page routes kept as fallback
+- `components/page-overlays/` — overlay wrappers that reuse existing page markup and logic for Back-capable pages; generated from the `OVERLAY_ROUTES` manifest by `npm run gen:overlays` (do not edit by hand — `tests/unit/overlayArtifacts.test.js` checks for drift)
+- `utils/overlay-router.js` — opens Back-capable pages inside the `home` overlay stack when possible, with old page routes kept as fallback; its `OVERLAY_ROUTES` is the single registration point (the manifest) for overlay-capable routes
 - `pages/` — 16 screens:
   - Entry: `welcome`, `home`
   - Events: `discover`, `detail`, `register`, `success`, `my-events`

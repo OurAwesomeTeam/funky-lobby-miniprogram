@@ -4,6 +4,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
 const HEART_VIEW = path.join(ROOT, 'components/home-views/heart/heart.js');
 const DOMAIN_HEART = path.join(ROOT, 'cloudfunctions/api/domain-heart.js');
+const { createFakeDb, createFakeCloud } = require('./helpers/fake-db.js');
 
 let passed = 0;
 
@@ -556,56 +557,19 @@ async function testProfileWatchRetriesWhenStartReturnsEmpty() {
   }
 }
 
+// domain-heart 经 lib-db 的数据访问 seam 取数:测试侧用 setDatabase/setCloud
+// 注入内存假实现(helpers/fake-db.js),不再用 require 缓存替换偷换模块。
 function loadHeartDomain(db, cloud) {
-  const libDbPath = path.join(ROOT, 'cloudfunctions/api/lib-db.js');
-  const domainPath = DOMAIN_HEART;
-  const libHeartPath = path.join(ROOT, 'cloudfunctions/api/lib-heart.js');
-  const libAuthPath = path.join(ROOT, 'cloudfunctions/api/lib-auth.js');
-
-  [domainPath, libDbPath, libHeartPath, libAuthPath].forEach(clearModule);
-  stubModule(libDbPath, {
-    cloud: cloud || { getTempFileURL: async () => ({ fileList: [] }) },
-    db,
-    _: {
-      neq: (value) => ({ $neq: value }),
-      in: (value) => ({ $in: value }),
-      nin: (value) => ({ $nin: value }),
-    },
-  });
-  stubModule(libAuthPath, {
-    getRole: async () => 'user',
-    requireAdmin: async () => null,
-    requireOnboarded: async () => ({ code: 401, msg: 'logged_out' }),
-  });
-  return require(domainPath);
+  const libDb = require(path.join(ROOT, 'cloudfunctions/api/lib-db.js'));
+  libDb.setDatabase(db);
+  libDb.setCloud(cloud || createFakeCloud());
+  return require(DOMAIN_HEART);
 }
 
 async function testBrowseReturnsNoProfileWithoutOwnProfile() {
   // OpenID-only model: a deck requires the caller's own profile. With no profile,
   // browse returns the create gate (no_profile) — there is no anonymous public deck.
-  const captured = [];
-  const db = {
-    serverDate: () => 'now',
-    collection(name) {
-      assert.strictEqual(name, 'heartProfiles');
-      return {
-        where(query) {
-          captured.push(query);
-          // The only query that runs is the caller's own-profile lookup, which
-          // finds nothing → browse short-circuits before scanning candidates.
-          return {
-            limit() {
-              return { get: async () => ({ data: [] }) };
-            },
-            skip() {
-              return { limit() { return { get: async () => ({ data: [] }) }; } };
-            },
-          };
-        },
-      };
-    },
-  };
-  const domain = loadHeartDomain(db);
+  const domain = loadHeartDomain(createFakeDb({ heartProfiles: [], attitudes: [] }));
 
   const res = await domain.actions.browse({ limit: 2 }, { OPENID: 'anon-openid' });
   assert.strictEqual(res.code, 404);
@@ -625,37 +589,9 @@ async function testBrowseSwapsCloudPhotosForTempUrls() {
     visible: true, status: 'published',
     photos: ['cloud://env.bucket-123/heart/a.jpg', '/images/local.png'],
   };
-  const db = {
-    serverDate: () => 'now',
-    collection(name) {
-      if (name === 'attitudes') {
-        return {
-          where() {
-            return { limit() { return { get: async () => ({ data: [] }) }; } };
-          },
-        };
-      }
-      assert.strictEqual(name, 'heartProfiles');
-      return {
-        where(query) {
-          if (query._openid === 'me-openid') {
-            return { limit() { return { get: async () => ({ data: [me] }) }; } };
-          }
-          return {
-            skip(offset) {
-              return {
-                limit() {
-                  return { get: async () => ({ data: offset === 0 ? [candidate] : [] }) };
-                },
-              };
-            },
-          };
-        },
-      };
-    },
-  };
+  const db = createFakeDb({ heartProfiles: [me, candidate], attitudes: [] });
   const requested = [];
-  const cloud = {
+  const cloud = createFakeCloud({
     getTempFileURL: async ({ fileList }) => {
       requested.push(...fileList);
       return {
@@ -666,7 +602,7 @@ async function testBrowseSwapsCloudPhotosForTempUrls() {
         })),
       };
     },
-  };
+  });
   const domain = loadHeartDomain(db, cloud);
 
   const res = await domain.actions.browse({ limit: 5 }, { OPENID: 'me-openid' });

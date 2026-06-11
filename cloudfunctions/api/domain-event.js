@@ -6,8 +6,9 @@ const { ok, fail } = require('./lib-respond');
 const { getRole, requireAdmin } = require('./lib-auth');
 const { ensureUser } = require('./lib-users');
 const { pick } = require('./lib-shared');
+const { COLLECTIONS } = require('./lib-schema');
 
-const events = db.collection('events');
+const events = () => db.collection(COLLECTIONS.EVENTS);
 
 const EDITABLE = [
   'room', 'title', 'subtitle', 'blurb', 'date', 'weekday', 'shortDate',
@@ -21,7 +22,7 @@ function withId(e) {
 
 async function listEventsByStatus(status) {
   const where = status ? { status } : {};
-  const res = await events.where(where).orderBy('date', 'asc').limit(100).get();
+  const res = await events().where(where).orderBy('date', 'asc').limit(100).get();
   return res.data || [];
 }
 
@@ -30,14 +31,14 @@ function message(kind, title, desc, time) {
 }
 
 async function getEventTitleMap() {
-  const all = await events.limit(200).get();
+  const all = await events().limit(200).get();
   const map = {};
   (all.data || []).forEach((e) => { map[e._id] = e.title || e._id; });
   return map;
 }
 
 async function settingsGet() {
-  const res = await db.collection('settings').doc('venue').get().catch(() => null);
+  const res = await db.collection(COLLECTIONS.SETTINGS).doc('venue').get().catch(() => null);
   if (!res || !res.data) return fail(404, 'settings_missing');
   return ok(res.data);
 }
@@ -47,7 +48,7 @@ async function list(event, ctx) {
   let status = event.status;
   if (role !== 'admin') status = 'published'; // users only ever see published
   const where = status ? { status } : {};
-  const res = await events.where(where).orderBy('date', 'asc').limit(100).get();
+  const res = await events().where(where).orderBy('date', 'asc').limit(100).get();
   return ok(res.data);
 }
 
@@ -66,7 +67,7 @@ async function favoriteEvents(event, ctx) {
   const user = await ensureUser(ctx.OPENID);
   const ids = user.favorites || [];
   if (!ids.length) return ok([]);
-  const res = await events.where({ _id: _.in(ids) }).get();
+  const res = await events().where({ _id: _.in(ids) }).get();
   return ok(res.data || []);
 }
 
@@ -74,19 +75,19 @@ async function favoriteToggle(event, ctx) {
   if (!ctx.OPENID) return fail(401, 'no_openid');
   const eventId = event.eventId;
   if (!eventId) return fail(400, 'missing_eventId');
-  const ev = await events.doc(eventId).get().catch(() => null);
+  const ev = await events().doc(eventId).get().catch(() => null);
   if (!ev || !ev.data) return fail(404, 'event_not_found');
   const user = await ensureUser(ctx.OPENID);
   const favorites = (user.favorites || []).slice();
   const i = favorites.indexOf(eventId);
   const isFav = i === -1;
   if (isFav) favorites.push(eventId); else favorites.splice(i, 1);
-  await db.collection('users').doc(ctx.OPENID).update({ data: { favorites, updatedAt: db.serverDate() } });
+  await db.collection(COLLECTIONS.USERS).doc(ctx.OPENID).update({ data: { favorites, updatedAt: db.serverDate() } });
   return ok({ favorites, isFav });
 }
 
 async function get(event) {
-  const res = await events.doc(event.id).get().catch(() => null);
+  const res = await events().doc(event.id).get().catch(() => null);
   if (!res || !res.data) return fail(404, 'not_found');
   return ok(res.data);
 }
@@ -95,7 +96,7 @@ async function adminDashboard(event, ctx) {
   const denied = await requireAdmin(ctx.OPENID);
   if (denied) return denied;
 
-  const settings = await db.collection('settings').doc('venue').get().catch(() => null);
+  const settings = await db.collection(COLLECTIONS.SETTINGS).doc('venue').get().catch(() => null);
   if (!settings || !settings.data) return fail(404, 'settings_missing');
   const published = await listEventsByStatus('published');
   const drafts = await listEventsByStatus('draft');
@@ -117,7 +118,7 @@ async function adminDashboard(event, ctx) {
     messages.push(message('draft', '草稿待发布', (e.title || '未命名活动') + ' 仍在草稿状态。'));
   });
 
-  const regs = db.collection('registrations');
+  const regs = db.collection(COLLECTIONS.REGISTRATIONS);
   const recentActive = await regs.where({ status: 'active' }).orderBy('createdAt', 'desc').limit(5).get().catch(() => ({ data: [] }));
   const recentCancelled = await regs.where({ status: 'cancelled' }).orderBy('cancelledAt', 'desc').limit(5).get().catch(() => ({ data: [] }));
   if ((recentActive.data || []).length || (recentCancelled.data || []).length) {
@@ -151,7 +152,7 @@ async function create(event, ctx) {
   doc.going = 0;
   doc.createdAt = db.serverDate();
   doc.updatedAt = db.serverDate();
-  const r = await events.add({ data: doc });
+  const r = await events().add({ data: doc });
   return ok({ _id: r._id });
 }
 
@@ -161,7 +162,7 @@ async function update(event, ctx) {
   if (!event.id) return fail(400, 'missing_id');
   const patch = pick(event.data, EDITABLE);
   patch.updatedAt = db.serverDate();
-  await events.doc(event.id).update({ data: patch });
+  await events().doc(event.id).update({ data: patch });
   return ok({ _id: event.id });
 }
 
@@ -169,7 +170,7 @@ async function remove(event, ctx) {
   const denied = await requireAdmin(ctx.OPENID);
   if (denied) return denied;
   if (!event.id) return fail(400, 'missing_id');
-  await events.doc(event.id).remove();
+  await events().doc(event.id).remove();
   return ok({ _id: event.id });
 }
 
@@ -178,7 +179,7 @@ function statusTransition(targetStatus) {
     const denied = await requireAdmin(ctx.OPENID);
     if (denied) return denied;
     if (!event.id) return fail(400, 'missing_id');
-    await events.doc(event.id).update({ data: { status: targetStatus, updatedAt: db.serverDate() } });
+    await events().doc(event.id).update({ data: { status: targetStatus, updatedAt: db.serverDate() } });
     return ok({ _id: event.id, status: targetStatus });
   };
 }

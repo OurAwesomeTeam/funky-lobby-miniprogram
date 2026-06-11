@@ -10,10 +10,11 @@
 //   profile    { nickName?, avatar? }  when present, written on create AND update;
 //                                       a nickName marks the user onboarded (product-level login)
 const { db } = require('./lib-db');
+const { COLLECTIONS } = require('./lib-schema');
 
 async function ensureUser(openid, options) {
   options = options || {};
-  const users = db.collection('users');
+  const users = db.collection(COLLECTIONS.USERS);
   const profile = options.profile || null;
   const existing = await users.doc(openid).get().catch(() => null);
 

@@ -23,6 +23,7 @@
 
   <block wx:for="{{overlayStack}}" wx:key="key">
     <view class="fl-page-overlay {{item.entering ? 'fl-page-overlay--entering' : ''}} {{item.closing ? 'fl-page-overlay--closing' : ''}} {{item.active && overlayEdgeDragging ? 'fl-page-overlay--dragging' : ''}}" style="z-index:{{item.zIndex}};{{item.active && overlayEdgeX ? 'transform: translateX(' + overlayEdgeX + 'px);' : ''}}">
+      <!-- gen:overlay-stack start — 自动生成,请勿手改。来源: utils/overlay-router.js (OVERLAY_ROUTES)。重新生成: npm run gen:overlays -->
       <overlay-detail wx:if="{{item.route === 'pages/detail/detail'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-detail>
       <overlay-register wx:if="{{item.route === 'pages/register/register'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-register>
       <overlay-success wx:if="{{item.route === 'pages/success/success'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-success>
@@ -36,6 +37,7 @@
       <overlay-admin-edit wx:if="{{item.route === 'pages/admin-edit/admin-edit'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-admin-edit>
       <overlay-admin-registrations wx:if="{{item.route === 'pages/admin-registrations/admin-registrations'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-admin-registrations>
       <overlay-admin-heart-profile wx:if="{{item.route === 'pages/admin-heart-profile/admin-heart-profile'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-admin-heart-profile>
+      <!-- gen:overlay-stack end -->
 
       <!-- 左缘右滑返回(路由层通用,只挂在栈顶 overlay 上):catch 独占手势,
            避免与页面内滚动/轮播互相触发;提交动作见 onOverlayEdgeTouchEnd。 -->

@@ -5,8 +5,9 @@ const { ok, fail } = require('./lib-respond');
 const { getRole, requireAdmin } = require('./lib-auth');
 const { pick } = require('./lib-shared');
 const { myProfile, canActOnProfile, publicProfile, withPhotoUrls, occupationLabel } = require('./lib-heart');
+const { COLLECTIONS, PROFILE_STATUS } = require('./lib-schema');
 
-const col = db.collection('heartProfiles');
+const col = () => db.collection(COLLECTIONS.HEART_PROFILES);
 
 const EDITABLE = [
   'displayName', 'gender', 'seekingGenders', 'city', 'occupation',
@@ -100,7 +101,7 @@ async function removeAnySeeking() {
   const updatedIds = [];
 
   while (true) {
-    const r = await col.skip(scanned).limit(100).get();
+    const r = await col().skip(scanned).limit(100).get();
     const docs = r.data || [];
     if (!docs.length) break;
     scanned += docs.length;
@@ -109,7 +110,7 @@ async function removeAnySeeking() {
       const values = doc.seekingGenders;
       if (!Array.isArray(values) || values.indexOf('any') === -1) continue;
       const next = values.filter((v) => v !== 'any');
-      await col.doc(doc._id).update({ data: { seekingGenders: next, updatedAt: db.serverDate() } });
+      await col().doc(doc._id).update({ data: { seekingGenders: next, updatedAt: db.serverDate() } });
       updated += 1;
       updatedIds.push(doc._id);
     }
@@ -131,20 +132,20 @@ async function upsert(event, ctx) {
   const existing = await myProfile(ctx.OPENID);
   if (existing) {
     fields.updatedAt = db.serverDate();
-    await col.doc(existing._id).update({ data: fields });
+    await col().doc(existing._id).update({ data: fields });
     return ok({ _id: existing._id });
   }
   const doc = Object.assign({
-    _openid: ctx.OPENID, visible: true, flag: null, status: 'published',
+    _openid: ctx.OPENID, visible: true, flag: null, status: PROFILE_STATUS.PUBLISHED,
     createdAt: db.serverDate(), updatedAt: db.serverDate(),
   }, fields);
-  const r = await col.add({ data: doc });
+  const r = await col().add({ data: doc });
   return ok({ _id: r._id });
 }
 
 async function remove(event, ctx) {
   const existing = await myProfile(ctx.OPENID);
-  if (existing) await col.doc(existing._id).remove();
+  if (existing) await col().doc(existing._id).remove();
   return ok({ deleted: !!existing });
 }
 
@@ -153,7 +154,7 @@ async function setVisibility(event, ctx) {
   if (!existing) return fail(404, 'no_profile');
   const patch = { visible: !!event.visible, updatedAt: db.serverDate() };
   if (patch.visible) patch.flag = null;
-  await col.doc(existing._id).update({ data: patch });
+  await col().doc(existing._id).update({ data: patch });
   return ok({ _id: existing._id, visible: patch.visible });
 }
 
@@ -168,12 +169,12 @@ async function browse(event, ctx) {
     return fail(404, 'no_profile');
   }
 
-  const seen = await db.collection('attitudes')
+  const seen = await db.collection(COLLECTIONS.ATTITUDES)
     .where({ _openid: ctx.OPENID }).limit(500).get();
   const excludeOpenids = seen.data.map((l) => l.toOpenid).filter(Boolean);
   const where = {
     visible: true,
-    status: 'published',
+    status: PROFILE_STATUS.PUBLISHED,
     _openid: _.nin([ctx.OPENID].concat(excludeOpenids)),
     gender: _.in(me.seekingGenders),
   };
@@ -181,7 +182,7 @@ async function browse(event, ctx) {
   const candidates = [];
   let scanned = 0;
   while (candidates.length < limit) {
-    const r = await col.where(where).skip(scanned).limit(50).get();
+    const r = await col().where(where).skip(scanned).limit(50).get();
     const docs = r.data || [];
     if (!docs.length) break;
     scanned += docs.length;
@@ -194,7 +195,7 @@ async function browse(event, ctx) {
 }
 
 async function get(event, ctx) {
-  const r = await col.doc(event.id).get().catch(() => null);
+  const r = await col().doc(event.id).get().catch(() => null);
   if (!r || !r.data) return fail(404, 'not_found');
   if ((await getRole(ctx.OPENID)) === 'admin') return ok(r.data);
   if (r.data._openid === ctx.OPENID) return ok(r.data);
@@ -207,7 +208,7 @@ async function get(event, ctx) {
 async function adminList(event, ctx) {
   const denied = await requireAdmin(ctx.OPENID);
   if (denied) return denied;
-  const r = await col.orderBy('createdAt', 'asc').limit(200).get();
+  const r = await col().orderBy('createdAt', 'asc').limit(200).get();
   return ok(r.data);
 }
 
@@ -221,7 +222,7 @@ async function adminUpdate(event, ctx) {
   // 管理端重新公开时清除隐藏原因(与用户自助 setVisibility 的语义对齐):
   // 原因描述的是"为什么被隐藏",资料一旦公开它就过期了。
   if (patch.visible === true && event.flag === undefined) patch.flag = null;
-  await col.doc(event.id).update({ data: patch });
+  await col().doc(event.id).update({ data: patch });
   return ok({ _id: event.id });
 }
 
