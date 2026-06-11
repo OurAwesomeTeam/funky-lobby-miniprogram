@@ -135,6 +135,23 @@ async function waitForPageOrOverlay(miniProgram, spec, name) {
   throw new Error(`应到达「${name}」(${target}),实际路由 ${lastPath}`);
 }
 
+// 路由层左缘右滑返回:在 home 宿主栈顶 overlay 的左缘触摸条上向右拖过
+// 提交阈值(OVERLAY_EDGE_COMMIT_PX=70,见 pages/home/home.js)。
+When(/^我从屏幕左缘向右滑动$/, async (world) => {
+  const home = await waitForRoute(world.miniProgram, '/pages/home/home', 10000);
+  const strip = await waitForSelector(home, '[data-testid="overlay-back-edge"]', '左缘返回触摸条');
+  const pt = (x, y) => ({ identifier: 0, clientX: x, clientY: y, pageX: x, pageY: y });
+  const y = 300;
+  await strip.touchstart({ touches: [pt(6, y)], changedTouches: [pt(6, y)] });
+  await sleep(80);
+  await strip.touchmove({ touches: [pt(56, y)], changedTouches: [pt(56, y)] });
+  await sleep(80);
+  await strip.touchmove({ touches: [pt(106, y)], changedTouches: [pt(106, y)] });
+  await sleep(80);
+  await strip.touchend({ touches: [], changedTouches: [pt(106, y)] });
+  await sleep(900);
+});
+
 async function gotoScreenStep(world, name) {
   await gotoScreen(world, name);
 }

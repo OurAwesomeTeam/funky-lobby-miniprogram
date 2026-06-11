@@ -38,6 +38,20 @@
   transform: translateX(100%);
 }
 
+/* 左缘右滑返回:拖动期间容器跟随手指(内联 translateX),关掉过渡;
+   松手未达阈值时撤掉内联值,靠上面的 260ms 过渡回弹到原位。 */
+.fl-page-overlay--dragging {
+  transition: none;
+}
+.fl-overlay-edge-back {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  z-index: 10;
+}
+
 /* Each visible view fills the box above the tab bar. Only one view is ever
    un-hidden at a time (hidden → display:none, which beats absolute positioning),
    so they never overlap. */
