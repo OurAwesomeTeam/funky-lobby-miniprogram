@@ -607,6 +607,31 @@ Then(/^当前候选人不应切换$/, async (world) => {
   assert.strictEqual(after.currentId, expected, '当前候选人不应切换');
 });
 
+// 详情底部动作:点赞/跳过共用一套飞出动画,方向相反。
+// 不在步骤里等待:飞出(detailExit)是瞬态,下一步要立刻读到它。
+async function tapDetailAction(world, testid) {
+  const view = await heartViewEl(world);
+  const before = await readHeartDeckIds(world.miniProgram);
+  world.vars.actFromId = before.currentId;
+  const btn = await view.$(`[data-testid="${testid}"]`);
+  assert(btn, `找不到详情页按钮 ${testid}`);
+  await btn.tap();
+}
+
+When(/^我点击详情页的点赞按钮\(♥\)$/, async (world) => {
+  await tapDetailAction(world, 'heart-detail-like-button');
+});
+
+When(/^我点击详情页的跳过按钮\(X\)$/, async (world) => {
+  await tapDetailAction(world, 'heart-detail-skip-button');
+});
+
+Then(/^全屏详情应向(右|左)滑出表示(?:点赞成功|跳过)$/, async (world, dir) => {
+  const view = await heartViewEl(world);
+  const expected = dir === '右' ? 'like' : 'skip';
+  await waitForData(view, (d) => d.detailExit === expected, `详情向${dir}滑出`, 3000);
+});
+
 When(/^我点击中间的展开按钮$/, async (world) => {
   const view = await heartViewEl(world);
   await tap(view, '.fl-heart-act--expand');
@@ -738,6 +763,24 @@ async function likeMutualOnDeck(world) {
 
 When(/^A 对 B 点赞$/, async (world) => {
   await likeMutualOnDeck(world);
+});
+
+// 同 likeMutualOnDeck 的就位手法,但停在"展开全屏详情"而不点赞。
+Given(/^互相心动候选已在牌面且我展开了其全屏详情$/, async (world) => {
+  await world.ensureSeeded();
+  await autoConfirmModals(world.miniProgram);
+  const view = await relaunch(world.miniProgram, '/pages/heart/heart');
+  await waitForData(view, (d) => d.loading === false && d.needsProfile === false, '划卡页加载');
+  await helper(world.miniProgram, world.envId, 'clearMyLike', { targetProfileId: HEART.mutualTargetId });
+  await positionDeckTo(world.miniProgram, HEART.mutualTargetId);
+  await tap(view, '.fl-heart-act--expand');
+  await waitForData(view, (d) => d.expanded === true, '展开完整资料');
+  world.page = view;
+});
+
+Then(/^全屏详情应已收起（弹层不被遮挡）$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.matchCelebrating === true && d.expanded === false, '弹层接管时详情应收起');
 });
 
 Then(/^A 与 B 立即成为互相 Match$/, async (world) => {
@@ -1194,6 +1237,68 @@ Then(/^我可以选择确认取消或返回资料$/, async (world) => {
     (s) => !hasLikeAttitude(s, HEART.mutualTargetId, s.openid),
     '取消点赞后我的 like 记录被清除',
   );
+});
+
+// ── 取消点赞 → 对方回到划卡牌组。全程经 overlay 流转保持 home 与划卡会话
+// 存活 —— relaunch 会重建会话(必然重新拉取),测不出"旧会话不刷新"的回归。──
+
+Given(/^我与一位对象已互相 Match 且划卡牌组已加载（牌组不含 TA）$/, async (world) => {
+  world.mergeSeed({ currentProfile: true, incomingLike: true });
+  await world.ensureSeeded();
+  await autoConfirmModals(world.miniProgram);
+  const liked = await callCloudRaw(world.miniProgram, 'like', { action: 'like', targetProfileId: HEART.mutualTargetId });
+  assert.strictEqual(liked && liked.code, 0, '创建互相心动失败');
+  const view = await relaunch(world.miniProgram, '/pages/heart/heart');
+  await waitForData(view, (d) => d.loading === false && d.needsProfile === false && d.current, '划卡页加载');
+  const deck = await readHeartDeckIds(world.miniProgram);
+  assert(!(deck.deckIds || []).includes(HEART.mutualTargetId), '已 Match 对象不应出现在牌组');
+  world.page = view;
+});
+
+When(/^我经子导航从“我的 Match”打开 TA 的资料页并确认取消点赞$/, async (world) => {
+  const view = await heartViewEl(world);
+  const matchTab = await waitForSelector(view, '[data-testid="heart-subnav-match"]', '子导航·点赞');
+  await matchTab.tap();
+  await sleep(900);
+  const host = await waitForRoute(world.miniProgram, '/pages/home/home');
+  const mine = await waitForSelector(host, 'overlay-my-heart', '点赞页弹层(home 需保持存活)');
+  await waitForMine(mine, (d) => d.tab === 'results', '点赞页加载', 12000);
+  await mineTap(mine, '[data-testid="heart-cat-match"]');
+  await waitForMine(mine, (d) => (d.matches || []).length > 0, '我的 Match 列表加载', 9000);
+  await mineTap(mine, '[data-testid="heart-match-card"]');
+  await sleep(700);
+  const cand = await waitForSelector(host, 'overlay-candidate', '对象资料页弹层');
+  await detailTap(cand, '[data-testid="candidate-unlike-button"]', '取消点赞按钮');
+  await detailTap(cand, '[data-testid="candidate-unlike-confirm"]', '确认取消按钮');
+  await waitForSnapshot(
+    world.miniProgram,
+    world.envId,
+    (s) => !hasLikeAttitude(s, HEART.mutualTargetId, s.openid),
+    '取消点赞后我的 like 记录被清除',
+  );
+  world.page = host;
+});
+
+When(/^我经子导航切回划卡页$/, async (world) => {
+  const host = await waitForRoute(world.miniProgram, '/pages/home/home');
+  // 取消点赞后退回点赞页弹层;从那里经子导航·滑卡原地切回(不 relaunch)。
+  const mine = await waitForSelector(host, 'overlay-my-heart', '点赞页弹层');
+  const swipeTab = await waitForSelector(mine, '[data-testid="heart-subnav-swipe"]', '子导航·滑卡');
+  await swipeTab.tap();
+  await sleep(900);
+});
+
+Then(/^划卡牌组应重新包含该对象$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.loading === false, '划卡页加载');
+  const deadline = Date.now() + 10000;
+  let ids = [];
+  while (Date.now() < deadline) {
+    ids = (await readHeartDeckIds(world.miniProgram)).deckIds || [];
+    if (ids.indexOf(HEART.mutualTargetId) !== -1) return;
+    await sleep(400);
+  }
+  assert(false, `取消点赞后牌组应重新包含 ${HEART.mutualTargetId}，实际 ${JSON.stringify(ids)}`);
 });
 
 Given(/^我在任意对象资料页底部$/, async (world) => {

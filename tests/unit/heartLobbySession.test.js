@@ -262,6 +262,102 @@ async function testMatchedKeepsCurrentCard() {
   assert.deepStrictEqual(session.getDebugState().deck.map((item) => item.id), ['like-target', 'next-target']);
 }
 
+// 点赞结果贯通返回:成功 resolve true(详情页滑出动画据此前进),
+// 失败 resolve false 且必须有可见提示(此前是静默吞掉 → "什么都没发生")。
+async function testLikeResolvesTrueOnSuccess() {
+  const { session, view } = createHarness({
+    api: {
+      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+      likeHeartUser: () => Promise.resolve({ matched: false }),
+    },
+  });
+  setDeck(session, view, [card('like-target'), card('next-target')], 0);
+
+  const result = await session.likeCurrent();
+  assert.strictEqual(result, true);
+  assert.strictEqual(view.current.id, 'next-target');
+}
+
+async function testLikeFailureResolvesFalseWithToast() {
+  const { session, view, calls } = createHarness({
+    api: {
+      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+      likeHeartUser: () => Promise.reject(new Error('network down')),
+    },
+  });
+  setDeck(session, view, [card('like-target'), card('next-target')], 0);
+
+  const result = await session.likeCurrent();
+  assert.strictEqual(result, false);
+  assert.strictEqual(view.current.id, 'like-target', '失败时不应推进牌组');
+  assert.strictEqual(view.matchActionPending, false);
+  assert.strictEqual(
+    calls.some((entry) => entry[0] === 'toast' && entry[1].title === '点赞失败，请重试'),
+    true,
+    '点赞失败必须有可见提示',
+  );
+}
+
+async function testLikeMatchedResolvesTrueAfterCelebration() {
+  let liked = false;
+  const { session, view } = createHarness({
+    api: {
+      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+      browseHeartProfiles: () => Promise.resolve([card('like-target'), card('next-target')]),
+      likeHeartUser() {
+        liked = true;
+        return Promise.resolve({ matched: true });
+      },
+      myMatches() {
+        return Promise.resolve(liked
+          ? [{ profileId: 'like-target', displayName: 'Match', gender: 'female', photo: '/m.jpg' }]
+          : []);
+      },
+    },
+  });
+  session.activate();
+  await flushAll();
+  setDeck(session, view, [card('like-target'), card('next-target')], 0);
+
+  const result = await session.likeCurrent();
+  assert.strictEqual(result, true, '互相心动也属点赞成行');
+  assert.strictEqual(view.matchCelebrating, true, '结果落定时庆祝态应已就绪');
+}
+
+// 取消点赞/点赞/屏蔽/资料保存都会 markChanged():存活中的会话(非重建)必须在
+// 下次 activate 时整组刷新,否则取消点赞的对象不会回到牌组。
+async function testActivateRefreshesOnVersionBump() {
+  let version = 1;
+  const browses = [];
+  const { session, view } = createHarness({
+    api: {
+      browseHeartProfiles(limit) {
+        browses.push(limit);
+        return Promise.resolve([card('a'), card('b')]);
+      },
+    },
+    heartProfileEvents: { currentVersion: () => version },
+  });
+
+  session.activate();
+  await flushAll();
+  assert.strictEqual(browses.length, 1);
+  assert.strictEqual(view.current.id, 'a');
+  session.deactivate();
+
+  // 版本未变:重新 activate 不重新拉取
+  session.activate();
+  await flushAll();
+  assert.strictEqual(browses.length, 1, '版本未变时 activate 不应重新拉取');
+  session.deactivate();
+
+  // markChanged(版本变化)后 activate:整组刷新
+  version = 2;
+  session.activate();
+  await flushAll();
+  assert.strictEqual(browses.length, 2, '版本变化后 activate 应重新拉取牌组');
+}
+
 async function testActivateRefreshesExhaustedDeck() {
   const calls = [];
   const { session, view } = createHarness({
@@ -534,6 +630,10 @@ async function testWatchRetriesWhenStartReturnsEmpty() {
   await test('详情页跳过只会推进匹配的当前卡', testDetailSkipOnlyCurrent);
   await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeck);
   await test('互相心动时保留当前卡并进入庆祝态', testMatchedKeepsCurrentCard);
+  await test('点赞成功时 likeCurrent resolve true', testLikeResolvesTrueOnSuccess);
+  await test('点赞失败时 resolve false 且弹出可见提示', testLikeFailureResolvesFalseWithToast);
+  await test('互相心动时 likeCurrent 在庆祝态就绪后 resolve true', testLikeMatchedResolvesTrueAfterCelebration);
+  await test('资料版本变化后 activate 会整组刷新牌组', testActivateRefreshesOnVersionBump);
   await test('划完候选后重新进入 Heart Lobby 会刷新候选', testActivateRefreshesExhaustedDeck);
   await test('browse 服务端失败会进入加载失败态，重试成功后恢复', testBrowseServerErrorShowsLoadError);
   await test('browse 返回 no_profile 走创建门禁而不是加载失败态', testNoProfileErrorShowsGateNotLoadError);

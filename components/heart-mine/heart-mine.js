@@ -129,7 +129,8 @@ Component({
           if (!r.confirm) return;
           wx.showLoading({ title: '处理中', mask: true });
           api.cancelHeartUserLike(id)
-            .then(() => { wx.hideLoading(); this.load(); })
+            // markChanged:取消点赞后 TA 重新可浏览,划卡牌组下次 activate 时整组刷新
+            .then(() => { heartProfileEvents.markChanged(); wx.hideLoading(); this.load(); })
             .catch((err) => { wx.hideLoading(); wx.showToast({ title: (err && err.msg) || '操作失败', icon: 'none' }); });
         },
       });

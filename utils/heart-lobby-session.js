@@ -257,6 +257,8 @@ function createHeartLobbySession(adapter) {
     load({ refresh: true, silent: true });
   }
 
+  // 动作的结果(true/false)一路贯通返回:调用方(如详情页的滑出动画)要等
+  // 点赞真正落定才知道该前进还是滑回。action 自身的链上需自行兜错。
   function runProfileAction(action) {
     if (state.profileActionPending) return Promise.resolve(false);
     state.profileActionPending = true;
@@ -267,8 +269,7 @@ function createHeartLobbySession(adapter) {
         showCreateProfileRequired();
         return false;
       }
-      action();
-      return true;
+      return Promise.resolve(action()).then((result) => (result === undefined ? true : result));
     }).catch(() => {
       state.profileActionPending = false;
       showToast({ title: '资料检查失败，请重试', icon: 'none' });
@@ -285,21 +286,23 @@ function createHeartLobbySession(adapter) {
       const id = current.id || current._id;
       setViewState({ matchActionPending: true });
       const likeHeartUser = api.likeHeartUser || (() => Promise.resolve({ matched: false }));
-      Promise.resolve(likeHeartUser(id)).then((result) => {
+      return Promise.resolve(likeHeartUser(id)).then((result) => {
         if (result && result.matched) {
           // Match 弹层统一由 checkIncomingMatch(互相列表新增成员)触发 ——
           // 与"先点赞方"经 attitudes watch 是同一条路径;这里只主动促发一次,
           // 不再从点赞响应直弹。当前卡保持不动,弹层会带着对方卡片接管。
           setViewState({ matchActionPending: false });
-          checkIncomingMatch();
-        } else {
-          setViewState({ matchActionPending: false });
-          removeCardFromDeck(current);
-          refillDeckIfEmpty();
+          return Promise.resolve(checkIncomingMatch()).then(() => true);
         }
+        setViewState({ matchActionPending: false });
+        removeCardFromDeck(current);
+        refillDeckIfEmpty();
+        return true;
       }).catch((error) => {
         setViewState({ matchActionPending: false });
         if (error && error.msg === 'no_profile') showProfileRequired();
+        else showToast({ title: '点赞失败，请重试', icon: 'none' });
+        return false;
       });
     });
   }

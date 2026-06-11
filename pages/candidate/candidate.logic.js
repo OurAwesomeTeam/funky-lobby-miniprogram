@@ -2,6 +2,7 @@ const api = require('../../utils/api.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
 const heartMatchEvents = require('../../utils/heart-match-events.js');
+const heartProfileEvents = require('../../utils/heart-profile-events.js');
 const realtime = require('../../utils/realtime.js');
 
 function ageNumFromRange(ageRange) {
@@ -97,6 +98,9 @@ module.exports = {
   like() {
     api.likeHeartUser(this.id)
       .then((r) => {
+        // 态度变化改变了可浏览集合:让存活中的划卡会话在下次 activate 时整组刷新
+        // (与资料保存共用同一失效信号,见 heart-lobby-session.activate)。
+        heartProfileEvents.markChanged();
         if (r && r.matched) {
           // 只携带导航上下文;弹层本身由心动会话的统一 Match 通知机制触发。
           heartMatchEvents.setPendingMatch({ profileId: this.id, origin: this.origin });
@@ -122,6 +126,7 @@ module.exports = {
   block() {
     api.blockHeartUser(this.id)
       .then(() => {
+        heartProfileEvents.markChanged(); // 同 like():屏蔽改变可浏览集合
         if (this.fromHeart) {
           const heart = findHeartView();
           if (heart && heart.blockProfileFromDetail) heart.blockProfileFromDetail(this.id);
@@ -137,6 +142,8 @@ module.exports = {
   undo() {
     api.cancelHeartUserLike(this.id)
       .then(() => {
+        // 取消点赞后 TA 重新可浏览:失效划卡牌组,切回划卡页时立刻重新出现。
+        heartProfileEvents.markChanged();
         // Unliking from the match flow unmakes the match — dismiss the deck's
         // celebration so 滑卡 doesn't replay it.
         if (this.fromHeart && this.relation === 'matched') {
@@ -145,7 +152,11 @@ module.exports = {
         }
         this.back();
       })
-      .catch(() => this.back());
+      .catch((e) => {
+        // 留在资料页并提示(此前静默退回,看起来像取消成功了)。
+        if (e && e.msg === 'no_profile') this.promptCreate();
+        else wx.showToast({ title: '取消点赞失败，请重试', icon: 'none' });
+      });
   },
 
   // Confirmed actions emitted by the shared profile-detail component.

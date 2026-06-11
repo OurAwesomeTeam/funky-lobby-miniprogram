@@ -550,10 +550,24 @@
   flex-direction: column;
   background: var(--fl-screen-bg);
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transform: translateX(0) rotate(0deg);
+  transition: opacity 0.3s ease, transform 0.42s cubic-bezier(0.3, 0.2, 0.2, 1);
   pointer-events: none;
 }
 .fl-heart-detail--open { opacity: 1; pointer-events: auto; }
+/* 详情页点赞/跳过:整页飞出(右=like、左=skip,与划卡左右滑同语义)。时长与
+   components/home-views/heart 的 DETAIL_EXIT_MS 保持一致。放在 --open 之后,
+   飞出期间盖过其 opacity/pointer-events。 */
+.fl-heart-detail--exit-like {
+  transform: translateX(112%) rotate(5deg);
+  opacity: 0;
+  pointer-events: none;
+}
+.fl-heart-detail--exit-skip {
+  transform: translateX(-112%) rotate(-5deg);
+  opacity: 0;
+  pointer-events: none;
+}
 .fl-heart-detail__scroll {
   position: relative;
   top: 42px;

@@ -181,7 +181,7 @@
   </view>
 
   <!-- ───────── Fullscreen detail takeover (covers topbar + sub-nav) ───────── -->
-  <view wx:if="{{current}}" class="fl-heart-detail {{expanded ? 'fl-heart-detail--open' : ''}}" aria-hidden="{{expanded ? '' : 'true'}}">
+  <view wx:if="{{current}}" class="fl-heart-detail {{expanded ? 'fl-heart-detail--open' : ''}} {{detailExit ? 'fl-heart-detail--exit-' + detailExit : ''}}" aria-hidden="{{expanded ? '' : 'true'}}">
     <view class="fl-heart-detail__header">
       <view class="fl-heart-detail__name">
         {{current.displayName}}
@@ -208,13 +208,13 @@
 
       <!-- Bottom action trio in detail -->
       <view class="fl-heart-float-actions fl-heart-float-actions--trio">
-        <view class="fl-heart-act fl-heart-act--pass" catchtap="onSkip">
+        <view class="fl-heart-act fl-heart-act--pass" data-testid="heart-detail-skip-button" catchtap="onDetailSkip">
           <fl-icon name="x" size="26" color="#F2C12E"></fl-icon>
         </view>
         <view class="fl-heart-act fl-heart-act--expand" catchtap="collapse">
           <fl-icon name="chev-up" size="22" color="#FFFFFF"></fl-icon>
         </view>
-        <view class="fl-heart-act fl-heart-act--like {{matchActionPending ? 'is-busy' : ''}}" catchtap="onLike">
+        <view class="fl-heart-act fl-heart-act--like {{matchActionPending ? 'is-busy' : ''}}" data-testid="heart-detail-like-button" catchtap="onDetailLike">
           <fl-icon name="heart-filled" size="26" color="#000000"></fl-icon>
         </view>
       </view>

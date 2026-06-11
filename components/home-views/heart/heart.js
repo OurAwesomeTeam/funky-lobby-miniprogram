@@ -19,6 +19,10 @@ const CARD_SWIPE_ACTIVATE = 8; // px before a move counts as a drag (vs a tap)
 const CARD_TAP_MAX = 10; // movement under this on release is treated as a tap
 const CARD_ROTATION_MAX = 22;
 
+// 详情页点赞/跳过:整个全屏详情飞出(右=like,左=skip)的时长,与
+// .fl-heart-detail--exit-* 的 transform transition 保持一致。
+const DETAIL_EXIT_MS = 420;
+
 // Decorative wine hearts scattered behind the "It's a Match!" takeover.
 const MATCH_HEARTS = [
   { l: 6, t: 9, s: 54, r: -16, o: 0.9 }, { l: 78, t: 6, s: 40, r: 14, o: 0.7 },
@@ -63,8 +67,8 @@ Component({
     // drag gesture state
     cardDragging: false, cardDragX: 0, cardDragY: 0, cardDragRotation: 0,
     likeOpacity: 0, skipOpacity: 0,
-    // fullscreen detail
-    expanded: false, detailPhotoIdx: 0, ageNum: '',
+    // fullscreen detail; detailExit: '' | 'like'(向右飞出) | 'skip'(向左飞出)
+    expanded: false, detailExit: '', detailPhotoIdx: 0, ageNum: '',
     // match takeover
     matchedName: '', matchedPhoto: '', mePhoto: '', matchOrigin: '',
     matchHearts: MATCH_HEARTS.map(function (h, i) { return Object.assign({ k: i }, h); }),
@@ -133,6 +137,9 @@ Component({
       }
 
       if (patch.matchCelebrating) {
+        // 庆祝层画在划卡区内(z-60),压不过 fixed 的全屏详情(z-400):弹层接管时
+        // 必须收起详情,否则"详情页点赞命中互相心动"看起来什么都没发生。
+        next.expanded = false;
         const matched = this._session && this._session.getMatchedProfile && this._session.getMatchedProfile();
         const cur = next.current || this.data.current;
         const matchedPhoto = (matched && matched.photo) || (cur && cur.photo) || '';
@@ -175,7 +182,7 @@ Component({
     activate() {
       const session = this.ensureSession();
       this.resetCardDrag();
-      this.setData({ expanded: false });
+      this.setData({ expanded: false, detailExit: '' });
       session.activate();
     },
 
@@ -203,6 +210,27 @@ Component({
     blockProfileFromDetail(id) { return this.ensureSession().blockProfileFromDetail(id); },
     onLike() { this.ensureSession().likeCurrent(); },
     likeCurrent(cur) { return this.ensureSession().likeCurrent(cur); },
+
+    // 详情页点赞:整个全屏详情向右飞出(与划卡右滑同语义的"点赞成功"),
+    // 同时发起点赞。成功后新卡已把详情收起,清掉飞出态不可见;失败
+    // (网络/资料门禁)则详情滑回原位,错误提示由 session 弹出。
+    onDetailLike() {
+      if (!this.data.current || this.data.matchActionPending || this.data.detailExit) return;
+      this.setData({ detailExit: 'like' });
+      const animDone = new Promise((resolve) => setTimeout(resolve, DETAIL_EXIT_MS));
+      Promise.all([this.likeCurrent(), animDone]).then(() => {
+        this.setData({ detailExit: '' });
+      });
+    },
+
+    // 详情页跳过:与点赞同一套飞出动画,方向相反(向左)。跳过是纯本地推进,
+    // 立即换卡(藏在飞出的详情后面),动画结束后清掉飞出态不可见。
+    onDetailSkip() {
+      if (!this.data.current || this.data.matchActionPending || this.data.detailExit) return;
+      this.setData({ detailExit: 'skip' });
+      setTimeout(() => { this.setData({ detailExit: '' }); }, DETAIL_EXIT_MS);
+      this.skipCurrent();
+    },
 
     // ── Free-direction drag gesture ──
     onCardTouchStart(e) {
