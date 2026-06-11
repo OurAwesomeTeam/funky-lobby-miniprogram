@@ -22,20 +22,32 @@
   <fl-tabbar class="fl-home__bar" active="{{view}}" admin="{{admin}}"></fl-tabbar>
 
   <block wx:for="{{overlayStack}}" wx:key="key">
-    <view class="fl-page-overlay {{item.entering ? 'fl-page-overlay--entering' : ''}} {{item.closing ? 'fl-page-overlay--closing' : ''}}" style="z-index:{{item.zIndex}};">
-      <overlay-detail wx:if="{{item.route === 'pages/detail/detail'}}" query="{{item.query}}" active="{{item.active}}"></overlay-detail>
-      <overlay-register wx:if="{{item.route === 'pages/register/register'}}" query="{{item.query}}" active="{{item.active}}"></overlay-register>
-      <overlay-success wx:if="{{item.route === 'pages/success/success'}}" query="{{item.query}}" active="{{item.active}}"></overlay-success>
-      <overlay-my-events wx:if="{{item.route === 'pages/my-events/my-events'}}" query="{{item.query}}" active="{{item.active}}"></overlay-my-events>
-      <overlay-candidate wx:if="{{item.route === 'pages/candidate/candidate'}}" query="{{item.query}}" active="{{item.active}}"></overlay-candidate>
-      <overlay-my-heart wx:if="{{item.route === 'pages/my-heart/my-heart'}}" query="{{item.query}}" active="{{item.active}}"></overlay-my-heart>
-      <overlay-heart-discover wx:if="{{item.route === 'pages/heart-discover/heart-discover'}}" query="{{item.query}}" active="{{item.active}}"></overlay-heart-discover>
-      <overlay-heart-edit wx:if="{{item.route === 'pages/heart-edit/heart-edit'}}" query="{{item.query}}" active="{{item.active}}"></overlay-heart-edit>
-      <overlay-heart-wizard wx:if="{{item.route === 'pages/heart-wizard/heart-wizard'}}" query="{{item.query}}" active="{{item.active}}"></overlay-heart-wizard>
-      <overlay-admin-events wx:if="{{item.route === 'pages/admin-events/admin-events'}}" query="{{item.query}}" active="{{item.active}}"></overlay-admin-events>
-      <overlay-admin-edit wx:if="{{item.route === 'pages/admin-edit/admin-edit'}}" query="{{item.query}}" active="{{item.active}}"></overlay-admin-edit>
-      <overlay-admin-registrations wx:if="{{item.route === 'pages/admin-registrations/admin-registrations'}}" query="{{item.query}}" active="{{item.active}}"></overlay-admin-registrations>
-      <overlay-admin-heart-profile wx:if="{{item.route === 'pages/admin-heart-profile/admin-heart-profile'}}" query="{{item.query}}" active="{{item.active}}"></overlay-admin-heart-profile>
+    <view class="fl-page-overlay {{item.entering ? 'fl-page-overlay--entering' : ''}} {{item.closing ? 'fl-page-overlay--closing' : ''}} {{item.active && overlayEdgeDragging ? 'fl-page-overlay--dragging' : ''}}" style="z-index:{{item.zIndex}};{{item.active && overlayEdgeX ? 'transform: translateX(' + overlayEdgeX + 'px);' : ''}}">
+      <overlay-detail wx:if="{{item.route === 'pages/detail/detail'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-detail>
+      <overlay-register wx:if="{{item.route === 'pages/register/register'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-register>
+      <overlay-success wx:if="{{item.route === 'pages/success/success'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-success>
+      <overlay-my-events wx:if="{{item.route === 'pages/my-events/my-events'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-my-events>
+      <overlay-candidate wx:if="{{item.route === 'pages/candidate/candidate'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-candidate>
+      <overlay-my-heart wx:if="{{item.route === 'pages/my-heart/my-heart'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-my-heart>
+      <overlay-heart-discover wx:if="{{item.route === 'pages/heart-discover/heart-discover'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-discover>
+      <overlay-heart-edit wx:if="{{item.route === 'pages/heart-edit/heart-edit'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-edit>
+      <overlay-heart-wizard wx:if="{{item.route === 'pages/heart-wizard/heart-wizard'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-wizard>
+      <overlay-admin-events wx:if="{{item.route === 'pages/admin-events/admin-events'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-admin-events>
+      <overlay-admin-edit wx:if="{{item.route === 'pages/admin-edit/admin-edit'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-admin-edit>
+      <overlay-admin-registrations wx:if="{{item.route === 'pages/admin-registrations/admin-registrations'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-admin-registrations>
+      <overlay-admin-heart-profile wx:if="{{item.route === 'pages/admin-heart-profile/admin-heart-profile'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-admin-heart-profile>
+
+      <!-- 左缘右滑返回(路由层通用,只挂在栈顶 overlay 上):catch 独占手势,
+           避免与页面内滚动/轮播互相触发;提交动作见 onOverlayEdgeTouchEnd。 -->
+      <view
+        wx:if="{{item.active}}"
+        class="fl-overlay-edge-back"
+        data-testid="overlay-back-edge"
+        catchtouchstart="onOverlayEdgeTouchStart"
+        catchtouchmove="onOverlayEdgeTouchMove"
+        catchtouchend="onOverlayEdgeTouchEnd"
+        catchtouchcancel="onOverlayEdgeTouchEnd"
+      ></view>
     </view>
   </block>
 </view>

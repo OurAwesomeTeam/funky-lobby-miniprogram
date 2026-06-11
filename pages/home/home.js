@@ -15,12 +15,17 @@ const store = require('../../utils/store.js');
 const session = require('../../utils/session.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const OVERLAY_DURATION = 260;
+// 左缘右滑返回:松手时向右拖动达到该距离(px)才提交返回,否则回弹。
+const OVERLAY_EDGE_COMMIT_PX = 70;
 
 Page({
   data: {
     view: 'discover',
     admin: false,
     overlayStack: [],
+    // 左缘右滑返回的拖动状态,只作用于栈顶 overlay(见 onOverlayEdgeTouch*)。
+    overlayEdgeX: 0,
+    overlayEdgeDragging: false,
   },
 
   onLoad(query) {
@@ -152,6 +157,43 @@ Page({
     const next = options && options.view;
     if (next) this.switchView(next);
     this.setData({ overlayStack: [] }, () => this.activateCurrent());
+  },
+
+  // ── 左缘右滑返回(对所有 overlay 路由通用) ──
+  // 触摸条只挂在栈顶 overlay 上(见 wxml),拖动时容器跟随手指;松手达到
+  // OVERLAY_EDGE_COMMIT_PX 即提交返回:页面组件可定义 onOverlaySwipeBack
+  // 覆盖提交动作(如 candidate 已 Match 时回点赞页),默认弹栈回上一层。
+  topOverlayComponent() {
+    const comps = this.selectAllComponents('.fl-overlay-host') || [];
+    return comps.length ? comps[comps.length - 1] : null;
+  },
+
+  onOverlayEdgeTouchStart(e) {
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    this._overlayEdgeStartX = t.clientX;
+    this.setData({ overlayEdgeDragging: true, overlayEdgeX: 0 });
+  },
+
+  onOverlayEdgeTouchMove(e) {
+    if (this._overlayEdgeStartX == null) return;
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    this.setData({ overlayEdgeX: Math.max(0, t.clientX - this._overlayEdgeStartX) });
+  },
+
+  onOverlayEdgeTouchEnd(e) {
+    if (this._overlayEdgeStartX == null) return;
+    const t = e.changedTouches && e.changedTouches[0];
+    const dx = t ? t.clientX - this._overlayEdgeStartX : 0;
+    this._overlayEdgeStartX = null;
+    // 撤掉内联 transform:回弹靠 260ms 过渡;提交后 --closing 的
+    // translateX(100%) 才能接管滑出动画(内联值会盖过 class)。
+    this.setData({ overlayEdgeDragging: false, overlayEdgeX: 0 });
+    if (dx < OVERLAY_EDGE_COMMIT_PX) return;
+    const comp = this.topOverlayComponent();
+    if (comp && comp.onOverlaySwipeBack) comp.onOverlaySwipeBack();
+    else this.closeTopOverlay({});
   },
 
   setOverlayEntering(key, entering) {

@@ -185,6 +185,10 @@ module.exports = {
     overlayRouter.replaceAll('/pages/my-heart/my-heart?tab=results');
   },
 
+  // 路由层左缘右滑返回的提交动作(见 pages/home/home.js onOverlayEdgeTouchEnd):
+  // 已 Match 的资料页按设计回点赞页而非弹栈,与底部"返回"按钮一致。
+  onOverlaySwipeBack() { this.backFromDetail(); },
+
   startHeartProfileWatch() {
     if (this._heartProfileWatcher || !this.id) return;
     this._heartProfileWatcher = realtime.startCollectionWatch({
