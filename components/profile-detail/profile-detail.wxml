@@ -102,17 +102,14 @@
     </view>
     <view class="fl-fact-list" data-testid="candidate-fact-list">
       <view wx:if="{{profile.occupation}}" class="fl-fact-row" data-testid="candidate-fact-job">
-        <fl-icon class="fl-fact-row__icon" name="briefcase" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
         <text class="fl-fact-row__value">{{profile.occupation}}</text>
         <text class="fl-fact-row__label">职业 · Job</text>
       </view>
       <view wx:if="{{profile.genderLabel}}" class="fl-fact-row" data-testid="candidate-fact-gender">
-        <fl-icon class="fl-fact-row__icon" name="user" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
         <text class="fl-fact-row__value">{{profile.genderLabel}}</text>
         <text class="fl-fact-row__label">性别 · Gender</text>
       </view>
       <view wx:if="{{profile.city}}" class="fl-fact-row" data-testid="candidate-fact-location">
-        <fl-icon class="fl-fact-row__icon" name="pin" size="17" color="rgba(242,193,46,0.42)"></fl-icon>
         <text class="fl-fact-row__value">{{profile.city}}</text>
         <text class="fl-fact-row__label">居住地 · Location</text>
       </view>
