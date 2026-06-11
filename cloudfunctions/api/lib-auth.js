@@ -2,14 +2,15 @@
 // context by the caller and is never trusted from the client payload.
 const { db } = require('./lib-db');
 const { fail } = require('./lib-respond');
+const { COLLECTIONS } = require('./lib-schema');
 
 async function getRole(openid) {
-  const r = await db.collection('users').doc(openid).get().catch(() => null);
+  const r = await db.collection(COLLECTIONS.USERS).doc(openid).get().catch(() => null);
   return (r && r.data && r.data.role) || 'user';
 }
 
 async function isOnboarded(openid) {
-  const r = await db.collection('users').doc(openid).get().catch(() => null);
+  const r = await db.collection(COLLECTIONS.USERS).doc(openid).get().catch(() => null);
   return !!(r && r.data && r.data.onboarded);
 }
 

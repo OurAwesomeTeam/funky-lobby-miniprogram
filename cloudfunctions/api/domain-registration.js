@@ -4,26 +4,27 @@
 const { db, _ } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
 const { requireAdmin } = require('./lib-auth');
+const { COLLECTIONS } = require('./lib-schema');
 
-const regs = db.collection('registrations');
+const regs = () => db.collection(COLLECTIONS.REGISTRATIONS);
 
 async function create(event, ctx) {
   const eventId = event.eventId;
   if (!eventId) return fail(400, 'missing_eventId');
-  const dup = await regs.where({ _openid: ctx.OPENID, eventId, status: 'active' }).count();
+  const dup = await regs().where({ _openid: ctx.OPENID, eventId, status: 'active' }).count();
   if (dup.total > 0) return fail(409, 'already_registered');
 
   try {
     const res = await db.runTransaction(async (t) => {
-      const evDoc = await t.collection('events').doc(eventId).get();
+      const evDoc = await t.collection(COLLECTIONS.EVENTS).doc(eventId).get();
       const ev = evDoc.data;
       if (!ev) throw 'not_found';
       if (ev.status !== 'published') throw 'not_open';
       const cap = ev.capacity || 0;
       const going = ev.going || 0;
       if (cap > 0 && going >= cap) throw 'full';
-      await t.collection('events').doc(eventId).update({ data: { going: _.inc(1) } });
-      const add = await t.collection('registrations').add({
+      await t.collection(COLLECTIONS.EVENTS).doc(eventId).update({ data: { going: _.inc(1) } });
+      const add = await t.collection(COLLECTIONS.REGISTRATIONS).add({
         data: {
           _openid: ctx.OPENID, eventId, status: 'active',
           userSnapshot: event.userSnapshot || {}, formData: event.formData || {},
@@ -44,33 +45,33 @@ async function create(event, ctx) {
 
 async function cancel(event, ctx) {
   const eventId = event.eventId;
-  const found = await regs.where({ _openid: ctx.OPENID, eventId, status: 'active' }).get();
+  const found = await regs().where({ _openid: ctx.OPENID, eventId, status: 'active' }).get();
   if (!found.data.length) return fail(404, 'not_registered');
   const regId = found.data[0]._id;
   await db.runTransaction(async (t) => {
-    await t.collection('registrations').doc(regId).update({ data: { status: 'cancelled', cancelledAt: db.serverDate() } });
-    await t.collection('events').doc(eventId).update({ data: { going: _.inc(-1) } });
+    await t.collection(COLLECTIONS.REGISTRATIONS).doc(regId).update({ data: { status: 'cancelled', cancelledAt: db.serverDate() } });
+    await t.collection(COLLECTIONS.EVENTS).doc(eventId).update({ data: { going: _.inc(-1) } });
   });
   return ok({ eventId });
 }
 
 async function listMine(event, ctx) {
-  const mine = await regs.where({ _openid: ctx.OPENID, status: 'active' }).get();
+  const mine = await regs().where({ _openid: ctx.OPENID, status: 'active' }).get();
   const ids = mine.data.map((r) => r.eventId);
   if (!ids.length) return ok([]);
-  const evs = await db.collection('events').where({ _id: _.in(ids) }).get();
+  const evs = await db.collection(COLLECTIONS.EVENTS).where({ _id: _.in(ids) }).get();
   return ok(evs.data);
 }
 
 async function isRegistered(event, ctx) {
-  const c = await regs.where({ _openid: ctx.OPENID, eventId: event.eventId, status: 'active' }).count();
+  const c = await regs().where({ _openid: ctx.OPENID, eventId: event.eventId, status: 'active' }).count();
   return ok({ registered: c.total > 0 });
 }
 
 async function listByEvent(event, ctx) {
   const denied = await requireAdmin(ctx.OPENID);
   if (denied) return denied;
-  const list = await regs.where({ eventId: event.eventId, status: 'active' }).orderBy('createdAt', 'asc').get();
+  const list = await regs().where({ eventId: event.eventId, status: 'active' }).orderBy('createdAt', 'asc').get();
   return ok(list.data);
 }
 

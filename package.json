@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test:unit": "node tests/unit/myEvents.test.js && node tests/unit/realtime.test.js && node tests/unit/profileDetail.test.js && node tests/unit/heartLobbySession.test.js && node tests/unit/heartLobbyAuth.test.js",
+    "test:unit": "node tests/unit/myEvents.test.js && node tests/unit/realtime.test.js && node tests/unit/profileDetail.test.js && node tests/unit/heartLobbySession.test.js && node tests/unit/heartLobbyAuth.test.js && node tests/unit/heartRelations.test.js && node tests/unit/overlayArtifacts.test.js",
     "test:e2e": "jest -c tests/e2e/jest.config.js",
     "test:e2e:events": "jest -c tests/e2e/jest.config.js specs/events",
     "test:e2e:heart": "jest -c tests/e2e/jest.config.js specs/heart",
@@ -17,6 +17,7 @@
     "test:e2e:list": "node tests/e2e/gherkin/list.js --strict",
     "test:e2e:steps": "node tools/check-step-coverage.js",
     "gen:features:flows": "node tools/gen-flows-feature.js",
+    "gen:overlays": "node tools/gen-overlays.js",
     "check:bdd-parity": "node tools/check-bdd-parity.js"
   },
   "devDependencies": {

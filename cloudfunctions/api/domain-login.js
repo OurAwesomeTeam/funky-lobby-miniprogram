@@ -4,6 +4,7 @@
 const { ok, fail } = require('./lib-respond');
 const { db } = require('./lib-db');
 const { ensureUser } = require('./lib-users');
+const { COLLECTIONS } = require('./lib-schema');
 const { displayFileUrl } = require('./lib-heart');
 
 async function login(event, ctx) {
@@ -23,9 +24,9 @@ async function login(event, ctx) {
 async function logout(event, ctx) {
   const { OPENID } = ctx;
   if (!OPENID) return fail(401, 'no_openid');
-  const before = await db.collection('users').doc(OPENID).get().catch(() => null);
+  const before = await db.collection(COLLECTIONS.USERS).doc(OPENID).get().catch(() => null);
   const role = (before && before.data && before.data.role) || 'user';
-  await db.collection('users').doc(OPENID).update({
+  await db.collection(COLLECTIONS.USERS).doc(OPENID).update({
     data: { onboarded: false, updatedAt: db.serverDate() },
   }).catch(() => null);
   return ok({ openid: OPENID, role, onboarded: false });

@@ -1,6 +1,7 @@
 // Heart-lobby shared helpers: a user's own profile, and the gender/visibility
 // gate used by both browse (heart) and like/block (like).
 const { cloud, db } = require('./lib-db');
+const { COLLECTIONS, PROFILE_STATUS } = require('./lib-schema');
 
 const CLOUD_FILE_PREFIX = 'cloud://';
 const TEMP_URL_CHUNK = 50; // getTempFileURL hard limit per call
@@ -54,7 +55,7 @@ async function displayFileUrl(value) {
 }
 
 async function myProfile(openid) {
-  const r = await db.collection('heartProfiles').where({ _openid: openid }).limit(1).get();
+  const r = await db.collection(COLLECTIONS.HEART_PROFILES).where({ _openid: openid }).limit(1).get();
   return r.data[0] || null;
 }
 
@@ -148,7 +149,7 @@ function canActOnProfile(me, target, options) {
   if (!me || !target) return false;
   if (requireVisible) {
     if (target.visible !== true) return false;
-    if (target.status !== 'published') return false;
+    if (target.status !== PROFILE_STATUS.PUBLISHED) return false;
     if (target._openid === me._openid) return false;
   }
   return (
