@@ -978,6 +978,46 @@ Then(/^点赞记录只保存双方 OpenID 与态度，不保存动作\/状态\/�
 
 // ───────────────────────── 平铺浏览 / 候选页 / 子导航 ─────────────────────────
 
+Given(/^我已划完所有可见候选并打开“心动 · 发现”页$/, async (world) => {
+  if (!world.seeded) world.mergeSeed({ currentProfile: true, userRole: 'user' });
+  await world.ensureSeeded();
+  await helper(world.miniProgram, world.envId, 'markMyProfilesSeen', {
+    profileIds: [HEART.skipTargetId, HEART.likeTargetId, HEART.mutualTargetId],
+  });
+  await autoConfirmModals(world.miniProgram);
+  const el = await relaunch(world.miniProgram, '/pages/heart-discover/heart-discover');
+  await waitForData(
+    el,
+    (d) => d.loading === false && !d.error && (d.people || []).length === 0,
+    '发现页空状态',
+    12000,
+  );
+  world.page = el;
+  world.vars.currentScreen = '心动 · 发现';
+});
+
+Then(/^我应看到空状态提示 "([^"]*)" 与说明 "([^"]*)"$/, async (world, title, text) => {
+  const titleEl = await waitForSelector(world.page, '.fl-heart-empty__title', '空状态标题');
+  assert.strictEqual((await titleEl.text()).trim(), title);
+  const textEl = await waitForSelector(world.page, '.fl-heart-empty__text', '空状态说明');
+  assert.strictEqual((await textEl.text()).trim(), text);
+});
+
+// 守住"样式未生效"这类回归(独立页面拿不到组件 wxss,见 styles/screens.wxss 的镜像):
+// 说明文字限宽 240px 且整体水平居中;裸样式下它会通栏贴左,两条断言都会失败。
+Then(/^空状态文案应居中且限宽$/, async (world) => {
+  const sys = await world.miniProgram.systemInfo();
+  const windowWidth = sys.windowWidth || sys.screenWidth || 375;
+  const textEl = await waitForSelector(world.page, '.fl-heart-empty__text', '空状态说明');
+  const [offset, size] = await Promise.all([textEl.offset(), textEl.size()]);
+  assert(size.width <= 241, `空状态说明应限宽 240px,实际 ${size.width}px`);
+  const center = offset.left + size.width / 2;
+  assert(
+    Math.abs(center - windowWidth / 2) <= 4,
+    `空状态说明应水平居中:中心 ${center},窗口中心 ${windowWidth / 2}`,
+  );
+});
+
 Then(/^我应以卡片网格看到候选人（(.+)）$/, async (world, namesText) => {
   const page = world.page;
   const data = await waitForData(page, (d) => (d.people || []).length > 0, '网格候选加载');

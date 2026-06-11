@@ -23,8 +23,8 @@
     </view>
 
     <view wx:elif="{{!people.length}}" class="fl-heart-empty">
-      <view class="fl-heart-empty__title">暂时还没人</view>
-      <view class="fl-heart-empty__text">还没有可以浏览的客人，过会儿再回来逛逛。</view>
+      <view class="fl-heart-empty__title">暂时没有新面孔</view>
+      <view class="fl-heart-empty__text">新客人 check in 后会出现在这里，过会儿再回来逛逛。</view>
     </view>
 
     <block wx:else>

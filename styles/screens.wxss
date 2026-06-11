@@ -1195,6 +1195,19 @@
 .fl-heart-subnav__tab--active .fl-icon { opacity: 1; }
 
 /* ── 10. Heart Discover grid ── */
+/* Empty / loading / error panel — mirrors .fl-heart-empty in the heart
+   component, which standalone heart pages can't reach. */
+.fl-heart-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 60px var(--fl-pad-x) 40px;
+}
+.fl-heart-empty__title { font-family: var(--fl-font-zh-body); font-size: 16px; font-weight: 700; color: var(--fl-screen-fg); }
+.fl-heart-empty__text { font-family: var(--fl-font-zh-body); font-size: 13px; color: var(--fl-screen-mute); line-height: 1.6; margin: 10px 0 22px; max-width: 240px; }
 .fl-hd-head { padding: 18px var(--fl-pad-x) 4px; }
 .fl-hd-head__sub {
   font-family: var(--fl-font-zh-body);
