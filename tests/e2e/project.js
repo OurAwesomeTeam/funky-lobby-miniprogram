@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -56,7 +57,9 @@ function pinDevtoolsLibVersion(projectPath) {
   // e2e 专属窗口标题:让 DevTools 窗口名区别于开发者自己打开的同名项目窗口,
   // tools/e2e-devtools-window.py 以 (app, 标题) 识别窗口 —— 同名会让"新窗口"
   // 判定失效(宁可不动),从而 move-out 不生效、截图可能被遮挡。
-  config.projectname = 'funky-lobby-e2e';
+  // 后缀按 checkout 区分:主仓与 worktree 各有一套 e2e,共用 IDE 单例,
+  // 标题完全相同时窗口管理脚本分不清两边的窗口。
+  config.projectname = 'funky-lobby-e2e-' + crypto.createHash('sha1').update(ROOT).digest('hex').slice(0, 6);
   if (config.packOptions && Array.isArray(config.packOptions.ignore)) {
     // The release package ships only the images the app itself references; all
     // fixture photos under images/ are pack-ignored. The e2e copy needs them

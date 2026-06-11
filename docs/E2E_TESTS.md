@@ -58,10 +58,15 @@ npx jest -c tests/e2e/jest.config.js specs/events/discover -t "按分类筛选 �
 ```
 
 执行模型：`globalSetup` 复制临时项目到 `.e2e-tmp/project`（写入固定测试环境 ID 与 `TEST_NOW=2026-06-01`，
-并把 `projectname` 设为 `funky-lobby-e2e` 以区分你自己打开的 DevTools 窗口）→ 启动 DevTools（自动化端口
-默认从 9420 起探测，可用 `WECHAT_DEVTOOLS_PORT` 固定）→ 等小程序就绪 + 字体预热 → 各 spec 文件按
-`ws://127.0.0.1:<port>` 复连同一实例（`maxWorkers:1` 串行）→ `globalTeardown` 关闭 DevTools。
-若小程序迟迟不就绪（如 IDE 残留真机调试会话），setup 会自动退出 IDE 重启一次。
+并把 `projectname` 设为 `funky-lobby-e2e-<checkout 哈希>` 以区分你自己打开的窗口与其他 checkout 的 e2e 窗口）
+→ 启动 DevTools（自动化端口默认从 9420 起探测，可用 `WECHAT_DEVTOOLS_PORT` 固定）→ 等小程序就绪 + 字体预热
+→ 各 spec 文件按 `ws://127.0.0.1:<port>` 复连同一实例（`maxWorkers:1` 串行）→ `globalTeardown` 关闭 DevTools。
+若小程序迟迟不就绪（如 IDE 残留真机调试会话），setup 会自动退出 IDE（确认进程真正退出后换端口）重启一次。
+
+**跨 checkout 互斥**：微信开发者工具是单实例应用——主仓与各 worktree 的 e2e 共用同一个 IDE 进程，
+并发跑会互相杀掉对方的 IDE/抢自动化端口。`globalSetup` 先拿机器级锁（`$TMPDIR/wechat-devtools-e2e.lock`，
+含 pid 存活检测与心跳，崩溃残留的锁会被自动夺取），另一套 e2e 在跑时本轮排队等待（上限 15 分钟）。
+注意：锁只对装了这套 harness 的 checkout 生效；旧分支的 checkout 不会排队。
 
 ## 写/改场景与步骤
 
