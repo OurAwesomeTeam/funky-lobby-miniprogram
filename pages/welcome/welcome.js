@@ -7,6 +7,8 @@ Page({
   data: {
     venue: null,
     error: '',
+    // 地址行展示文本。venue 返回前用不换行空格保住一行高度,加载完成后中部内容不发生位移
+    subLine: '\u00A0',
     bookSheet: false,
     bookQr: '',
     bookCaption: '',
@@ -31,10 +33,13 @@ Page({
   loadVenue() {
     api.getVenueSettings()
       .then((venue) => {
-        this.setData({ venue, error: '' });
+        this.setData({ venue, error: '', subLine: venue.addressShort || '\u00A0' });
         this.preloadBookQr();
       })
-      .catch((e) => this.setData({ error: (e && e.msg) || '加载失败' }));
+      .catch((e) => {
+        const msg = (e && e.msg) || '加载失败';
+        this.setData({ error: msg, subLine: msg });
+      });
   },
 
   // Download the booking QR poster ahead of the user tapping "订座/菜单" so the

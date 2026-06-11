@@ -8,7 +8,8 @@
 
 // Gateway domains (the registry keys inside index.js).
 const DOMAINS = {
-  LOGIN: 'login',
+  WHOAMI: 'whoami',
+  USERS: 'users',
   EVENT: 'event',
   HEART: 'heart',
   LIKE: 'like',
@@ -20,7 +21,8 @@ const DOMAINS = {
 // `api` function + a `domain` field. Names NOT in this table (e2eTestHelper,
 // seed, migrateImages) are still called directly by their own name.
 const DOMAIN_OF = {
-  login: DOMAINS.LOGIN,
+  whoami: DOMAINS.WHOAMI,
+  users: DOMAINS.USERS,
   event: DOMAINS.EVENT,
   heartProfile: DOMAINS.HEART,
   like: DOMAINS.LIKE,

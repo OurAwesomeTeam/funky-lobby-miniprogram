@@ -64,8 +64,9 @@ App({
     };
   },
 
-  // Resolve openid + role from the cloud `login` function. Stores a promise on
-  // globalData so pages can `await getApp().ready` before reading cloud data.
+  // Resolve openid + role from the cloud `whoami` action (identity resolution,
+  // not a login — see ADR 0001). Stores a promise on the app instance so pages
+  // can `await getApp().ready` before reading cloud data.
   bootstrap() {
     if (!cloud.available()) {
       session.clearIdentity();
@@ -73,7 +74,7 @@ App({
       return this.ready;
     }
     this.ready = cloud
-      .callFn('login', {})
+      .callFn('whoami', {})
       .then((res) => {
         session.applyServerUser(res);
         return res;

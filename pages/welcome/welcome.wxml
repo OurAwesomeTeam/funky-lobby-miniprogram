@@ -10,7 +10,7 @@
     </view>
     <image class="fl-welcome__logo" src="/images/funky_lobby_logo_card.jpg" mode="aspectFit"></image>
     <text class="fl-welcome__tag">Check in to the funky side.</text>
-    <text class="fl-welcome__sub">{{venue ? venue.addressShort : error}}</text>
+    <text class="fl-welcome__sub">{{subLine}}</text>
   </view>
 
   <view class="fl-welcome__cta">
@@ -22,6 +22,8 @@
       Book a Table · 订座/菜单 <fl-icon name="arrow-up-right" size="13" color="#F2C12E"></fl-icon>
     </view>
     <view wx:if="{{canAdmin}}" class="fl-welcome__alt" data-testid="welcome-staff-button" bindtap="goStaff">Staff Entrance · 工作台入口</view>
+    <!-- canAdmin 须等云端 whoami 返回。先放一个同尺寸的隐形占位,身份确认后入口原地出现,上方按钮不被顶起 -->
+    <view wx:else class="fl-welcome__alt fl-welcome__alt--ghost">Staff Entrance · 工作台入口</view>
   </view>
 
   <!-- Booking QR sheet: long-press the code to open the venue's Meituan page -->

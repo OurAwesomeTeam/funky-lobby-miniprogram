@@ -75,11 +75,13 @@ function listRegistrations(eventId) {
   return cloud.callFn('registration', { action: 'listByEvent', eventId });
 }
 
-// ── Heart profiles ──
-function logout() {
-  if (cloud.available()) return cloud.callFn('login', { action: 'logout' });
+// 「退出登录」= 把 users.onboarded 写回 false(旧产品登录概念,待按 ADR 0001 迁移)
+function offboard() {
+  if (cloud.available()) return cloud.callFn('users', { action: 'offboard' });
   return Promise.resolve({ onboarded: false });
 }
+
+// ── Heart profiles ──
 
 function myHeartProfile() {
   if (cloud.available()) return cloud.callFn('heartProfile', { action: 'mine' }).then((p) => (p ? normalizeHeartProfile(p) : null));
@@ -127,7 +129,7 @@ function adminHeartRecent() {
 
 module.exports = {
   statusOf,
-  logout,
+  offboard,
   listEvents, getEvent, createEvent, updateEvent, deleteEvent, setEventStatus,
   listFavorites, listFavoriteEvents, toggleFavorite, getVenueSettings, adminDashboard,
   registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,

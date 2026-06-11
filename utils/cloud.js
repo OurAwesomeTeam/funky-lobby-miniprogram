@@ -8,10 +8,10 @@
 // Cloud functions return { code: 0, data } on success or { code: <non-zero>, msg }
 // on failure. callFn unwraps that so callers get plain data or a thrown error.
 //
-// Business calls (event/heartProfile/like/registration/login) are routed to the
-// single `api` gateway function via DOMAIN_OF; e2eTestHelper/seed/migrateImages
-// keep being called by their own name. Emptying DOMAIN_OF is the rollback switch
-// back to the legacy per-function deploy.
+// Business calls (whoami/users/event/heartProfile/like/registration) are routed
+// to the single `api` gateway function via DOMAIN_OF; e2eTestHelper/seed/
+// migrateImages keep being called by their own name. Emptying DOMAIN_OF is the
+// rollback switch back to the legacy per-function deploy.
 const cfg = require('../config.js');
 const { DOMAIN_OF } = require('./contract.js');
 
