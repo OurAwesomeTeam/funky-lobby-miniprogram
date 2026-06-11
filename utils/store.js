@@ -19,7 +19,7 @@ function normalizeAppMode(v) {
 }
 
 // ── Session mirrors ──
-// Role and onboarded are not persisted. They are filled from the cloud login
+// Role and onboarded are not persisted. They are filled from the cloud whoami
 // response during app bootstrap and only live in globalData for this app run.
 function getAdmin() {
   try {

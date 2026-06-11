@@ -1,8 +1,8 @@
 // Bottom-sheet WeChat login. open() shows the sheet and returns a Promise that
 // resolves true once the user logs in, or false if they cancel.
 // Login = user supplies their WeChat avatar + nickName; we persist it via the
-// `login` cloud function and mark the session onboarded so gated actions are
-// unlocked.
+// `users.onboard` action and mark the session onboarded so gated actions are
+// unlocked. (Legacy product login — to be dissolved per ADR 0001.)
 const cloud = require('../../utils/cloud.js');
 const session = require('../../utils/session.js');
 
@@ -47,9 +47,9 @@ Component({
         return;
       }
 
-      // Upload avatar (if any) then upsert via login function.
+      // Upload avatar (if any) then upsert via users.onboard.
       this._uploadAvatar(localAvatar)
-        .then((avatar) => cloud.callFn('login', { profile: { nickName, avatar } }))
+        .then((avatar) => cloud.callFn('users', { action: 'onboard', profile: { nickName, avatar } }))
         .then((res) => {
           session.applyServerUser(res);
           wx.showToast({ title: '已登录', icon: 'success' });

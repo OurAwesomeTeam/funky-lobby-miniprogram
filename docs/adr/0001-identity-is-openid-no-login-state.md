@@ -37,6 +37,8 @@
 - 前端 `utils/heart-lobby-session.js` 去掉登录概念;心动各页(`home-views/heart`、`heart-mine`、`candidate`、`heart-discover`、`heart-edit`、`heart-wizard`)去掉 `ensureLogin` 与 `<login-sheet>`。
 - 测试:`tests/unit/heartLobbyAuth.test.js` 已改为断言无资料返回 `no_profile`;`tests/e2e/run.js` 的心动门禁用例与「无资料公开 deck」视觉基线需同步为「无资料 → 介绍页」。
 
-**暂未迁移:** 活动报名(`pages/register`)、我的活动、个人中心仍在用 `onboarded` / `<login-sheet>`。`users.onboarded` 字段与 `components/login-sheet` 暂保留供这些区域使用,后续按本 ADR 逐步收敛。
+**已落地补充(2026-06-11):** `login` domain 整体移除。app 启动时的身份解析改为 `whoami` domain(命名沿用 `kubectl auth whoami` / `npm whoami` 的业界惯例:返回当前已认证调用方的身份与属性)。行为=以 `ctx.OPENID` 解析身份与 role,首次接触幂等建档,无凭据交换、不建立会话,与本 ADR 的身份模型一致。旧产品登录仅存的两个写操作改挂 `users` domain:`onboard`(`<login-sheet>` 写昵称头像并置 `onboarded=true`)与 `offboard`(退出登录写回 `false`),供未迁移区域过渡使用,随迁移消亡。注意:移除 `login` domain 后,仍调用它的旧客户端构建(体验版等)启动时身份解析会失败,需以新构建覆盖。
+
+**暂未迁移:** 活动报名(`pages/register`)、我的活动、个人中心仍在用 `onboarded` / `<login-sheet>`。`users.onboarded` 字段与 `components/login-sheet` 暂保留供这些区域使用,后续按本 ADR 逐步迁移。
 
 **代价 / 注意:** 任何真正需要「用户主动提供微信资料」的展示场景(昵称、头像),要在该场景显式获取,不能再依赖一次性登录步骤写入的缓存值。

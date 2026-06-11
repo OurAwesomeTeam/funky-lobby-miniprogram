@@ -12,18 +12,23 @@ const { fail } = require('./lib-respond');
 const { DOMAINS } = require('./constants');
 
 const registry = {
-  [DOMAINS.LOGIN]: require('./domain-login'),
+  [DOMAINS.WHOAMI]: require('./domain-whoami'),
+  [DOMAINS.USERS]: require('./domain-users'),
   [DOMAINS.EVENT]: require('./domain-event'),
   [DOMAINS.HEART]: require('./domain-heart'),
   [DOMAINS.LIKE]: require('./domain-like'),
   [DOMAINS.REGISTRATION]: require('./domain-registration'),
 };
 
+// Single-action domains; allow callers to omit `action`.
+const DEFAULT_ACTION = {
+  [DOMAINS.WHOAMI]: 'whoami',
+};
+
 exports.main = async (event) => {
   const { OPENID } = cloud.getWXContext();
   const domain = event.domain;
-  // login is a single-action domain; allow callers to omit `action`.
-  const action = event.action || (domain === DOMAINS.LOGIN ? 'login' : undefined);
+  const action = event.action || DEFAULT_ACTION[domain];
 
   const mod = registry[domain];
   if (!mod) return fail(400, 'unknown_domain');

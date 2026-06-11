@@ -100,7 +100,7 @@ Component({
         // back to the welcome page, before anonymous browsing starts.
         wx.reLaunch({ url: '/pages/welcome/welcome' });
       };
-      api.logout().catch(() => null).then(finish);
+      api.offboard().catch(() => null).then(finish);
     },
 
     startRealtimeWatches() {

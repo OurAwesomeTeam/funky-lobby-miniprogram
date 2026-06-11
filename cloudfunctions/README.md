@@ -82,7 +82,7 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 
 ## 6. 验证
 
-- 重新编译小程序：`app.js` 的 `bootstrap()` 会调用 `login`，
+- 重新编译小程序：`app.js` 的 `bootstrap()` 会调用 `whoami`（身份解析，见 ADR 0001），
   控制台能看到 `users` 集合多了一条你的记录。
 - `getApp().globalData.cloudReady === true` 表示云端模式已生效。
 
@@ -93,7 +93,8 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 | 函数 | 说明 | 鉴权 |
 |---|---|---|
 | `api` | 业务网关，按 `{domain, action}` 分发；统一鉴权、try/catch 与返回信封 | 见各 domain |
-| ↳ `domain: login` | 取 openid，upsert `users`，返回 role/onboarded；`logout` 写回云端 `onboarded=false` | 任意微信调用者 |
+| ↳ `domain: whoami` | 身份解析（见 ADR 0001）：取 openid，首次接触幂等建档，返回 role/onboarded 等身份属性 | 任意微信调用者 |
+| ↳ `domain: users` | 旧产品登录的存留写操作（待按 ADR 0001 迁移）：`onboard` 写昵称头像并置 `onboarded=true`；`offboard` 写回 `false` | 任意微信调用者 |
 | ↳ `domain: event` | 活动 CRUD、收藏、门店 settings、后台 dashboard | 读公开 / 写管理员 |
 | ↳ `domain: registration` | 报名、取消、我的活动、名单 | 登录 / 管理员 |
 | ↳ `domain: heart` | 心动资料 CRUD、按双向性别偏好浏览、管理员复核 | `onboarded=true` / 管理员 |
@@ -102,13 +103,13 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 | `migrateImages` | 把 seed 图片路径迁到云存储 fileID | 管理员 |
 
 > `openid` 只说明云端识别出了微信用户；产品内登录态统一看 `users.onboarded === true`。
-> 用户退出登录时，`login.logout` 会把这个字段写回 `false`。
+> 用户退出登录时，`users.offboard` 会把这个字段写回 `false`。
 > 后台入口和管理权限只看 `users.role === 'admin'`，和普通用户登录态分开。
-> 前端不会把 `role` / `onboarded` 写入本地 storage；每次启动以 `login` 云函数返回为准。
+> 前端不会把 `role` / `onboarded` 写入本地 storage；每次启动以 `whoami` 返回为准。
 
 > 网关内部结构（**扁平单层**，因为本机版本的微信 CLI `--r` 部署不会递归子目录）：
 > `index.js`（路由）· `lib-*.js`（db / respond / auth / users / heart / shared 共享件）·
-> `domain-*.js`（login / event / heart / like / registration 业务逻辑）· `constants.js`（domain 契约）。
+> `domain-*.js`（whoami / users / event / heart / like / registration 业务逻辑）· `constants.js`（domain 契约）。
 
 ## 数据库索引
 

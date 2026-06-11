@@ -1,7 +1,8 @@
 // Unified user upsert. Merges the previously divergent copies:
 //   - event's ensureUser (create a plain 'user' record on first touch, with a
 //     race-retry if a concurrent call created it first)
-//   - login's upsert (write the supplied WeChat profile and derive `onboarded`)
+//   - users.onboard's upsert (write the supplied WeChat profile and derive
+//     `onboarded`); whoami calls with no profile = ensure-exists only
 //
 // options:
 //   role       'user' | 'admin'        initial role for a NEW record (default 'user')

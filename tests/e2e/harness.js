@@ -241,7 +241,7 @@ async function helper(miniProgram, envId, action, payload) {
 
 // 登出当前测试用户并重新 bootstrap(回到未进入状态)。
 async function signOutCurrentUser(miniProgram) {
-  const loggedOut = await callCloudRaw(miniProgram, 'login', { action: 'logout' });
+  const loggedOut = await callCloudRaw(miniProgram, 'users', { action: 'offboard' });
   assert.strictEqual(loggedOut && loggedOut.code, 0, '测试用户登出失败');
   await miniProgram.evaluate(() => new Promise((resolve) => {
     const app = getApp();
