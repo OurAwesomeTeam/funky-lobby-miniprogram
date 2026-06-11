@@ -74,10 +74,21 @@ function db() {
   return wx.cloud.database();
 }
 
+// cloud:// fileID → 本地临时文件路径(本次会话内有效)
+function downloadFile(fileID) {
+  if (!ensureInit()) return Promise.reject({ code: -1, msg: 'cloud_not_configured' });
+  return new Promise((resolve, reject) => {
+    wx.cloud.downloadFile({ fileID, success: resolve, fail: reject });
+  }).then((res) => {
+    if (!res || !res.tempFilePath) throw { code: -1, msg: 'download_failed' };
+    return res.tempFilePath;
+  });
+}
+
 // db.command helper (for _.eq / _.neq / _.inc etc. on the client side)
 function command() {
   ensureInit();
   return wx.cloud.database().command;
 }
 
-module.exports = { available, callFn, db, command };
+module.exports = { available, callFn, db, command, downloadFile };

@@ -1,5 +1,6 @@
 const store = require('../../utils/store.js');
 const api = require('../../utils/api.js');
+const cloud = require('../../utils/cloud.js');
 const session = require('../../utils/session.js');
 
 Page({
@@ -13,13 +14,48 @@ Page({
   },
 
   onLoad() {
-    api.getVenueSettings()
-      .then((venue) => this.setData({ venue, error: '' }))
-      .catch((e) => this.setData({ error: (e && e.msg) || '加载失败' }));
+    this.loadVenue();
     const app = getApp();
     Promise.resolve(app && app.ready).then(() => {
       this.setData({ canAdmin: session.isAdmin() });
     });
+    // 小程序每次回到前台都重新拉取设置并预下载订座海报,保证图是当次最新的
+    this._onAppShow = () => this.loadVenue();
+    if (wx.onAppShow) wx.onAppShow(this._onAppShow);
+  },
+
+  onUnload() {
+    if (wx.offAppShow && this._onAppShow) wx.offAppShow(this._onAppShow);
+  },
+
+  loadVenue() {
+    api.getVenueSettings()
+      .then((venue) => {
+        this.setData({ venue, error: '' });
+        this.preloadBookQr();
+      })
+      .catch((e) => this.setData({ error: (e && e.msg) || '加载失败' }));
+  },
+
+  // Download the booking QR poster ahead of the user tapping "订座/菜单" so the
+  // sheet opens with a local file instead of waiting on the network. Packaged
+  // paths (e2e fixtures) need no download; cloud fileIDs and https URLs do.
+  preloadBookQr() {
+    const src = (this.data.venue && this.data.venue.booking && this.data.venue.booking.qrImage) || '';
+    const seq = (this._bookQrSeq = (this._bookQrSeq || 0) + 1);
+    const apply = (path) => {
+      if (seq !== this._bookQrSeq) return; // superseded by a newer refresh
+      this._bookQrLocal = { src, path };
+      if (this.data.bookSheet && this.data.bookQr !== path) this.setData({ bookQr: path });
+    };
+    if (/^cloud:\/\//.test(src)) {
+      cloud.downloadFile(src).then(apply).catch(() => {});
+    } else if (/^https?:\/\//.test(src)) {
+      wx.downloadFile({
+        url: src,
+        success: (res) => { if (res.statusCode === 200 && res.tempFilePath) apply(res.tempFilePath); },
+      });
+    }
   },
 
   // Booking/menu entry. Preferred: show the venue's Meituan mini-program QR for
@@ -28,7 +64,9 @@ Page({
   bookTable() {
     const t = (this.data.venue && this.data.venue.booking) || {};
     if (t.qrImage) {
-      this.setData({ bookSheet: true, bookQr: t.qrImage, bookCaption: t.qrCaption || '长按识别打开' });
+      const local = this._bookQrLocal;
+      const qr = local && local.src === t.qrImage ? local.path : t.qrImage;
+      this.setData({ bookSheet: true, bookQr: qr, bookCaption: t.qrCaption || '长按识别打开' });
       return;
     }
     if (!t.appId) {
