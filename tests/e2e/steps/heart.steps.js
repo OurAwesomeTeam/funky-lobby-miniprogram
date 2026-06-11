@@ -1188,6 +1188,29 @@ Then(/^应返回来源页$/, async (world) => {
   assert.notStrictEqual(path, 'pages/candidate/candidate', '动作完成后应离开候选资料页');
 });
 
+Then(/^该资料页有多张照片$/, async (world) => {
+  const data = await waitForData(
+    world.page,
+    (d) => d.c && (d.c.photoItems || d.c.photos || []).length > 1,
+    '多图资料页',
+  );
+  world.vars.candidatePhotoStartIndex = data.photoIndex || 0;
+});
+
+When(/^我轻点资料照片(右|左)半区$/, async (world, side) => {
+  const selector = side === '右' ? '[data-testid="candidate-photo-next"]' : '[data-testid="candidate-photo-prev"]';
+  await detailTap(world.page, selector, `资料照片${side}半区`);
+});
+
+Then(/^资料页应显示(下|上)一张照片$/, async (world, dir) => {
+  const data = await waitForData(world.page, (d) => d.c && (d.c.photoItems || d.c.photos || []).length > 1, '资料页照片数据');
+  const total = (data.c.photoItems || data.c.photos || []).length;
+  const base = world.vars.candidatePhotoStartIndex || 0;
+  const expected = dir === '下' ? (base + 1) % total : (base - 1 + total) % total;
+  await waitForData(world.page, (d) => d.photoIndex === expected, `资料页照片应切到第 ${expected + 1} 张`);
+  world.vars.candidatePhotoStartIndex = expected;
+});
+
 Given(/^我打开一位与我互相心动对象的资料页$/, async (world) => {
   world.mergeSeed({ currentProfile: true, incomingLike: true });
   await world.ensureSeeded();

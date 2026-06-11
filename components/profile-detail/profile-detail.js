@@ -3,7 +3,7 @@
 // the danger zone with its confirm dialogs. Hosts (资料页 pages/candidate,
 // 划卡内详情 components/home-views/heart) own the chrome around it (header /
 // topbar, float actions) and perform the confirmed actions:
-//   bind:photochange — swiper moved; e.detail.index is the new photo index
+//   bind:photochange — swiper/tap moved; e.detail.index is the new photo index
 //   bind:unlike      — user confirmed 取消点赞
 //   bind:block       — user confirmed 屏蔽
 Component({
@@ -29,6 +29,23 @@ Component({
     onPhotoSwiperChange(e) {
       const index = Number(e && e.detail && e.detail.current);
       if (!Number.isFinite(index)) return;
+      this.triggerEvent('photochange', { index });
+    },
+
+    onPhotoZoneTap(e) {
+      const direction = e && e.currentTarget && e.currentTarget.dataset
+        ? e.currentTarget.dataset.direction
+        : '';
+      this.stepPhoto(direction === 'prev' ? -1 : 1);
+    },
+
+    stepPhoto(delta) {
+      const profile = this.data.profile || {};
+      const items = profile.photoItems || profile.photos || [];
+      const total = items.length;
+      if (!profile.hasMultiplePhotos || total <= 1) return;
+      const current = Number(this.data.photoIndex) || 0;
+      const index = (current + delta + total) % total;
       this.triggerEvent('photochange', { index });
     },
 
