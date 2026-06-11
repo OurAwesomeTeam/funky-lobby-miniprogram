@@ -16,6 +16,8 @@ Component({
     seekLabel: { type: String, value: '' },
     // Photo index is host-owned so the deck card and the detail stay in sync.
     photoIndex: { type: Number, value: 0 },
+    // 危险区(取消点赞/屏蔽)是用户对用户的态度操作;管理员审阅视角传 false 不渲染。
+    showDanger: { type: Boolean, value: true },
   },
   data: { confirmBlock: false, confirmUnlike: false },
   observers: {

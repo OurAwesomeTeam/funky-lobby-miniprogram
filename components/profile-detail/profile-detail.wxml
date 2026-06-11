@@ -140,7 +140,7 @@
   </view>
 
   <!-- Bottom danger zone -->
-  <view class="fl-profile-danger" data-testid="candidate-danger">
+  <view wx:if="{{showDanger}}" class="fl-profile-danger" data-testid="candidate-danger">
     <view
       wx:if="{{relation === 'matched' || relation === 'liked'}}"
       class="fl-profile-danger__btn"

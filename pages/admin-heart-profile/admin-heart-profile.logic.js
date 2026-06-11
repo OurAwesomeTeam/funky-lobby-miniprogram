@@ -3,8 +3,14 @@ const heartDetail = require('../../utils/heart-detail.js');
 const adminGuard = require('../../utils/admin-guard.js');
 const realtime = require('../../utils/realtime.js');
 
+function ageNumFromRange(ageRange) {
+  // ageRange is like "27 岁 · 水瓶座"; pull the leading number.
+  const m = (ageRange || '').match(/\d+/);
+  return m ? m[0] : '';
+}
+
 module.exports = {
-  data: { c: null, canAdmin: false },
+  data: { c: null, canAdmin: false, ageNum: '', seekLabel: '', photoIndex: 0 },
   onLoad(q) {
     q = q || {};
     this.id = q.id;
@@ -20,7 +26,12 @@ module.exports = {
     api.getHeartProfile(this.id).then((doc) => {
       if (!doc) return;
       const c = heartDetail.decorateProfile(doc);
-      this.setData({ c });
+      this.setData({
+        c,
+        ageNum: ageNumFromRange(c.ageRange),
+        seekLabel: c.seekingLabel || '',
+        photoIndex: c.photoIndex || 0,
+      });
       this.startHeartProfileWatch();
       // Moderation stats (收到心动 / 互相心动) are not part of the profile doc.
       api.adminHeartProfileStats(this.id)
@@ -30,6 +41,17 @@ module.exports = {
         })
         .catch(() => {});
     });
+  },
+
+  // profile-detail emits photochange; the page owns photoIndex (and mirrors it
+  // into c.photo/c.photoIndex) so tests and bindings keep one source of truth.
+  onDetailPhotoChange(e) {
+    const index = Number(e && e.detail && e.detail.index);
+    if (!Number.isFinite(index)) return;
+    const c = this.data.c;
+    if (!c || !c.hasMultiplePhotos) return;
+    const next = heartDetail.withPhotoIndex(c, index);
+    this.setData({ c: next, photoIndex: next.photoIndex || 0 });
   },
 
   toggle() {

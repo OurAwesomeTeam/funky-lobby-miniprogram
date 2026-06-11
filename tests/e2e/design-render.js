@@ -95,7 +95,11 @@ const SCREENS = [
   { name: 'admin-event-list', deps: ['screens/common.jsx', 'screens/admin-events.jsx'], setup: '', render: "React.createElement(window.FL_AdminEventListScreen, { filter: 'published' })" },
   { name: 'admin-edit-event', deps: ['screens/common.jsx', 'screens/admin-edit.jsx'], setup: '', render: 'React.createElement(window.FL_AdminEditScreen, { event: window.FL_EVENTS[3] })' },
   { name: 'admin-heart-lobby', deps: ['screens/common.jsx', 'screens/admin-heart.jsx', 'screens/heart-candidate.jsx'], setup: '', render: 'React.createElement(window.FL_AdminHeartScreen)' },
-  { name: 'admin-heart-profile', deps: ['screens/common.jsx', 'screens/admin-heart.jsx'], setup: '', render: "React.createElement(window.FL_AdminHeartProfileScreen, { profileId: 'h-kai' })" },
+  // 详情正文复用普通资料页的全屏形态(heart-lobby.jsx 的 HeartDetailPhotos/labelSeeking +
+  // heart-candidate.jsx 的 FL_CandidateInfoSections)。渲染 h-yuyu:与 heart-candidate-profile
+  // 同一首图(heart_portrait_1.jpg),对得上 e2e 种子 Daisy 的照片;h-kai 是另一张人像,整幅
+  // 照片版式下 ssim 过不了。
+  { name: 'admin-heart-profile', deps: ['screens/common.jsx', 'screens/heart-lobby.jsx', 'screens/heart-candidate.jsx', 'screens/admin-heart.jsx'], setup: '', render: "React.createElement(window.FL_AdminHeartProfileScreen, { profileId: 'h-yuyu' })" },
   // TODO(新 feature 设计基线):小程序后续会引入设计稿里已有、当前还缺的两个屏——
   //   「心动介绍屏」FL_HeartIntroScreen 与「心动资料创建向导」FL_HeartCreateWizard
   //   (设计稿见 .design-ref/project/screens/heart-profile-edit.jsx)。这两个 feature 落地后,

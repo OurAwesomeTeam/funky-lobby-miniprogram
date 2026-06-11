@@ -3,6 +3,6 @@
   "usingComponents": {
     "fl-icon": "/components/icon/icon",
     "fl-topbar": "/components/topbar/topbar",
-    "fl-tabbar": "/components/tabbar/tabbar"
+    "profile-detail": "/components/profile-detail/profile-detail"
   }
 }

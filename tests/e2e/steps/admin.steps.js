@@ -340,25 +340,24 @@ Given(/^我在一份当前“可见”的资料详情页$/, async (world) => {
   world.vars.currentScreen = '资料详情';
 });
 
-// 拆成两个零捕获组的精确句式:与通用「我点击 "X"」的参数化句式同时命中时,
-// 注册表按"零捕获组优先"决胜,避免二义报错。
-async function tapVisibilityToggle(world, expectLabel) {
-  const btn = await waitForSelector(world.page, '[data-testid="admin-heart-profile-toggle"]', '可见性开关');
-  const text = (await btn.text()).replace(/\s+/g, ' ');
-  assert(
-    text.indexOf(expectLabel.split(' · ')[0]) !== -1,
-    `开关当前文案应为「${expectLabel}」,实际「${text}」`,
+// 可见性控件是悬浮管理员面板里的无文案 switch:先按页面数据断言当前状态,再点击。
+async function tapVisibilityToggle(world, expectVisible) {
+  await waitForData(
+    world.page,
+    (d) => d.c && d.c.visible === expectVisible,
+    `开关当前状态应为${expectVisible ? '开(可见)' : '关(隐藏)'}`,
   );
+  const btn = await waitForSelector(world.page, '[data-testid="admin-heart-profile-toggle"]', '可见性开关');
   await btn.tap();
   await sleep(900);
 }
 
-When(/^我点击 "隐藏此资料 · Hide profile"$/, async (world) => {
-  await tapVisibilityToggle(world, '隐藏此资料 · Hide profile');
+When(/^我把可见性开关切到关$/, async (world) => {
+  await tapVisibilityToggle(world, true);
 });
 
-When(/^我再次点击 "重新公开 · Make visible"$/, async (world) => {
-  await tapVisibilityToggle(world, '重新公开 · Make visible');
+When(/^我把可见性开关切到开$/, async (world) => {
+  await tapVisibilityToggle(world, false);
 });
 
 Then(/^该资料应变为隐藏，并从划卡牌组中被跳过$/, async (world) => {
@@ -403,7 +402,7 @@ Given(/^一份资料因某原因被隐藏并带有隐藏原因$/, async (world) 
 });
 
 When(/^我把它重新公开$/, async (world) => {
-  await tapVisibilityToggle(world, '重新公开 · Make visible');
+  await tapVisibilityToggle(world, false);
 });
 
 Then(/^它的隐藏原因应被清除$/, async (world) => {
