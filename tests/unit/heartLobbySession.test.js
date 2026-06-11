@@ -184,6 +184,18 @@ async function testSkipLastCardWraps() {
   assert.strictEqual(session.getDebugState().idx, 0);
 }
 
+async function testSkipOnlyRemainingCardShowsToast() {
+  const { session, view, calls } = createHarness();
+  setDeck(session, view, [card('only-target')], 0);
+
+  assert.strictEqual(session.skipCurrent(), false);
+  assert.strictEqual(view.current.id, 'only-target');
+  assert.strictEqual(session.getDebugState().idx, 0);
+  assert.deepStrictEqual(calls.filter((entry) => entry[0] === 'toast'), [
+    ['toast', { title: '当前已是最后一个候选人', icon: 'none', duration: 1600 }],
+  ]);
+}
+
 async function testDetailSkipOnlyCurrent() {
   const { session, view } = createHarness();
   setDeck(session, view, [card('detail-target'), card('next-target')], 0);
@@ -518,6 +530,7 @@ async function testWatchRetriesWhenStartReturnsEmpty() {
   await test('未登录点喜欢，登录后无资料会提示创建资料', testLikePromptsProfileWhenMissing);
   await test('点跳过会切到下一张且不写入 like', testSkipAdvancesWithoutWritingLike);
   await test('点跳过最后一张会回到 deck 开头', testSkipLastCardWraps);
+  await test('只剩一个候选人时点跳过会提示已是最后一个', testSkipOnlyRemainingCardShowsToast);
   await test('详情页跳过只会推进匹配的当前卡', testDetailSkipOnlyCurrent);
   await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeck);
   await test('互相心动时保留当前卡并进入庆祝态', testMatchedKeepsCurrentCard);

@@ -228,6 +228,32 @@ async function testSkipLastCardWrapsToDeckStart() {
   assert.strictEqual(view.data.current.id, 'first-target');
 }
 
+async function testSkipOnlyRemainingCardShowsToast() {
+  resetGlobals();
+  const toasts = [];
+  const view = loadHeartView({
+    api: {
+      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
+    },
+    auth: {
+      isLoggedIn: () => true,
+      ensureLogin: () => Promise.resolve(true),
+    },
+    toasts,
+  });
+  setDeck(view, [card('only-target')], 0);
+  view.setData({ matchCelebrating: false, matchActionPending: false });
+
+  view.onSkip();
+  await flushAll();
+  assert.deepStrictEqual(sessionState(view).deck.map((item) => item.id), ['only-target']);
+  assert.strictEqual(sessionState(view).idx, 0);
+  assert.strictEqual(view.data.current.id, 'only-target');
+  assert.deepStrictEqual(toasts, [
+    { title: '当前已是最后一个候选人', icon: 'none', duration: 1600 },
+  ]);
+}
+
 async function testDetailSkipAdvancesMatchingCurrentCardOnly() {
   resetGlobals();
   const view = loadHeartView({
@@ -658,6 +684,7 @@ async function testBrowseSwapsCloudPhotosForTempUrls() {
   await test('未登录点喜欢，登录后已有资料会继续喜欢', testLikeContinuesAfterLoginWhenProfileExists);
   await test('点跳过会切到下一张但不写入屏蔽', testSkipAdvancesWithoutWritingBlock);
   await test('点跳过最后一张会回到 deck 开头', testSkipLastCardWrapsToDeckStart);
+  await test('只剩一个候选人时点跳过会提示已是最后一个', testSkipOnlyRemainingCardShowsToast);
   await test('详情页跳过只会推进匹配的当前卡', testDetailSkipAdvancesMatchingCurrentCardOnly);
   await test('详情页屏蔽只会移除匹配的当前卡', testDetailBlockRemovesMatchingCurrentCardOnly);
   await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeckAfterRemovingCurrent);
