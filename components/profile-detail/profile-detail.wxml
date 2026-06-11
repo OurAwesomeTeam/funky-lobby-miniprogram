@@ -15,6 +15,29 @@
       </swiper-item>
     </swiper>
 
+    <view
+      wx:if="{{profile.hasMultiplePhotos}}"
+      class="fl-heart-dvphoto__zone fl-heart-dvphoto__zone--l"
+      data-direction="prev"
+      data-testid="candidate-photo-prev"
+      catchtap="onPhotoZoneTap"
+    >
+      <view class="fl-heart-dvphoto__chev">
+        <fl-icon name="back" size="20" color="#FFFFFF" stroke-width="2"></fl-icon>
+      </view>
+    </view>
+    <view
+      wx:if="{{profile.hasMultiplePhotos}}"
+      class="fl-heart-dvphoto__zone fl-heart-dvphoto__zone--r"
+      data-direction="next"
+      data-testid="candidate-photo-next"
+      catchtap="onPhotoZoneTap"
+    >
+      <view class="fl-heart-dvphoto__chev">
+        <fl-icon name="chev" size="20" color="#FFFFFF" stroke-width="2"></fl-icon>
+      </view>
+    </view>
+
     <!-- Segment bars (one per photo, active = yellow) -->
     <view wx:if="{{profile.hasMultiplePhotos}}" class="fl-heart-dvphoto__bars">
       <view
