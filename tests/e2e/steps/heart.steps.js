@@ -54,6 +54,44 @@ async function readHeartDeckIds(miniProgram) {
   });
 }
 
+async function collapseDeckToCurrent(miniProgram) {
+  const collapsed = await miniProgram.evaluate(() => {
+    const pages = getCurrentPages();
+    const page = pages[pages.length - 1];
+    const heart = page && page.selectComponent && page.selectComponent('#view-heart');
+    const state = heart && heart._session && heart._session.getDebugState
+      ? heart._session.getDebugState()
+      : null;
+    if (!heart || !state) return null;
+    const deck = state.deck || [];
+    const currentId = heart.data && heart.data.current && (heart.data.current.id || heart.data.current._id);
+    const idx = deck.findIndex((item) => String(item.id || item._id) === String(currentId));
+    const current = idx >= 0 ? deck[idx] : deck[state.idx || 0];
+    if (!current) return null;
+    state.deck = [current];
+    state.idx = 0;
+    heart.setData({ next: null, empty: false, needsProfile: false });
+    if (!wx.__e2eToastWrapped) {
+      wx.__e2eToastWrapped = true;
+      wx.__e2eOriginalShowToast = wx.showToast;
+      wx.showToast = function (opts) {
+        wx.__e2eToastLog = wx.__e2eToastLog || [];
+        wx.__e2eToastLog.push(opts || {});
+        if (wx.__e2eOriginalShowToast) return wx.__e2eOriginalShowToast.call(wx, opts);
+        return undefined;
+      };
+    }
+    wx.__e2eToastLog = [];
+    return {
+      currentId: current.id || current._id,
+      deckIds: state.deck.map((item) => item.id || item._id),
+    };
+  });
+  assert(collapsed && collapsed.currentId, '没有把牌组收窄到当前候选人');
+  assert.strictEqual(collapsed.deckIds.length, 1, '牌组应只剩一个候选人');
+  return collapsed;
+}
+
 // 把牌组定位到指定候选(经组件的 _session 调试缝,与旧 run.js 同一手法)。
 async function positionDeckTo(miniProgram, targetId) {
   const positioned = await miniProgram.evaluate((id) => {
@@ -519,6 +557,13 @@ Then(/^应显示(下|上)一张照片$/, async (world, dir) => {
   await waitForData(view, (d) => d.detailPhotoIdx === expected, `照片应切到第 ${expected + 1} 张`);
 });
 
+Given(/^当前牌组只剩当前候选人$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.current && (d.current.id || d.current._id), '当前候选');
+  const collapsed = await collapseDeckToCurrent(world.miniProgram);
+  world.vars.onlyCandidateId = collapsed.currentId;
+});
+
 When(/^我点击点赞按钮\(♥\)$/, async (world) => {
   const view = await heartViewEl(world);
   const before = await readHeartDeckIds(world.miniProgram);
@@ -543,6 +588,23 @@ Then(/^应切换到下一位候选人$/, async (world) => {
     '应切换到下一位候选人',
     8000,
   );
+});
+
+Then(/^我应看到提示 "([^"]+)"$/, async (world, text) => {
+  const deadline = Date.now() + 3000;
+  let last = [];
+  while (Date.now() < deadline) {
+    last = await world.miniProgram.evaluate(() => wx.__e2eToastLog || []);
+    if (last.some((item) => item && item.title === text)) return;
+    await sleep(100);
+  }
+  throw new Error(`没有看到提示「${text}」,实际 ${JSON.stringify(last)}`);
+});
+
+Then(/^当前候选人不应切换$/, async (world) => {
+  const after = await readHeartDeckIds(world.miniProgram);
+  const expected = world.vars.onlyCandidateId || world.vars.actFromId;
+  assert.strictEqual(after.currentId, expected, '当前候选人不应切换');
 });
 
 When(/^我点击中间的展开按钮$/, async (world) => {
