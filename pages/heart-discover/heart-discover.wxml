@@ -1,5 +1,5 @@
 <view class="screen">
-  <fl-topbar back="{{true}}" logo="{{true}}" caption="Funky Lobby" title="发现"></fl-topbar>
+  <fl-topbar logo="{{true}}" caption="Funky Lobby" title="发现"></fl-topbar>
 
   <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <view class="fl-hd-head">
