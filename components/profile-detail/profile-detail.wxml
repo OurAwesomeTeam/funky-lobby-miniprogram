@@ -119,6 +119,29 @@
     </view>
   </view>
 
+  <!-- 其余资料分组(decorateProfile 的 profileSections),空字段不渲染 -->
+  <view
+    wx:for="{{profile.profileSections}}"
+    wx:for-item="sec"
+    wx:key="key"
+    class="fl-section"
+    data-testid="candidate-section-{{sec.key}}"
+  >
+    <view class="fl-section__rule"></view>
+    <view class="fl-section__head">
+      <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+      <view class="fl-section__head-col">
+        <text class="fl-section__label">{{sec.title}}</text>
+      </view>
+    </view>
+    <view class="fl-fact-list">
+      <view wx:for="{{sec.rows}}" wx:for-item="fact" wx:key="key" class="fl-fact-row">
+        <text class="fl-fact-row__value">{{fact.value}}</text>
+        <text class="fl-fact-row__label">{{fact.label}}</text>
+      </view>
+    </view>
+  </view>
+
   <!-- Bottom danger zone -->
   <view class="fl-profile-danger" data-testid="candidate-danger">
     <view
