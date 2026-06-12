@@ -63,7 +63,7 @@ function createOverlayComponent(pageDef) {
         this.__overlayQueryKey = key;
         this.__overlayReady = false;
         // 重置与 onLoad 的 setData 必须落在同一帧:若把 onLoad 放进 setData
-        // 回调,默认数据会先渲染一帧(如 my-heart 先闪「个人资料」再切「点赞」)。
+        // 回调,默认数据会先渲染一帧(历史上点赞页曾先闪「个人资料」再切「点赞」)。
         this.setData(cloneData(pageDef.data));
         if (pageDef.onLoad) pageDef.onLoad.call(this, query || {});
         wx.nextTick(() => {

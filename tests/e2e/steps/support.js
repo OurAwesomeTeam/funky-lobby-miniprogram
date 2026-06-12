@@ -102,7 +102,7 @@ async function detailTap(scope, selector, label) {
   await sleep(300);
 }
 
-// 我的心动面板组件(heart-mine)定位与读取。
+// heart-mine 共享面板(点赞页/我的资料页内容)定位与读取。
 async function mineEl(page) {
   const el = (await page.$('[data-testid="heart-mine"]')) || (await page.$('heart-mine'));
   assert(el, '找不到 heart-mine 组件');
@@ -121,7 +121,7 @@ async function waitForMine(page, predicate, label, timeout) {
     if (predicate(last)) return last;
     await sleep(300);
   }
-  throw new Error(`${label || '我的心动面板'} 等待超时：${JSON.stringify(last)}`);
+  throw new Error(`${label || 'heart-mine 面板'} 等待超时：${JSON.stringify(last)}`);
 }
 
 async function mineTap(page, selector) {

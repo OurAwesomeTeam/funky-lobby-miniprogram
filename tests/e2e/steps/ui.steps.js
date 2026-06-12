@@ -66,15 +66,15 @@ Then(/^三个分类按钮应等宽等高、顶部对齐、互不重叠且内容�
   });
 });
 
-Then(/^心动子导航四个选项应等宽不重叠$/, async (world) => {
+Then(/^心动子导航三个选项应等宽不重叠$/, async (world) => {
   const page = await world.miniProgram.currentPage();
-  const subnavIds = ['heart-subnav-swipe', 'heart-subnav-discover', 'heart-subnav-match', 'heart-subnav-profile'];
+  const subnavIds = ['heart-subnav-swipe', 'heart-subnav-match', 'heart-subnav-profile'];
   const els = await Promise.all(subnavIds.map((id) => page.$(`[data-testid="${id}"]`)));
   assert(
     els.every(Boolean),
     `心动子导航 tab 缺失：${subnavIds.filter((id, i) => !els[i]).join(', ') || '(none)'}`,
   );
-  await assertRowLayout(els, { count: 4, label: '心动子导航' });
+  await assertRowLayout(els, { count: 3, label: '心动子导航' });
 });
 
 // 核心页面清单与就绪条件(移植自旧 run.js testSystemChromeSafeDisplay)。
@@ -85,7 +85,7 @@ const CHROME_PAGES = [
   { name: '报名页', route: `/pages/register/register?id=${EVENT_ID}`, ready: (p) => waitForData(p, (d) => d.ev && d.venue, '报名页加载') },
   { name: '报名成功页', route: `/pages/success/success?id=${EVENT_ID}`, ready: (p) => waitForData(p, (d) => d.ev && d.venue, '报名成功页加载') },
   { name: '心动页', route: '/pages/heart/heart', ready: (p) => waitForData(p, (d) => d.loading === false, '心动页加载') },
-  { name: '我的心动页', route: '/pages/my-heart/my-heart', ready: (p) => waitForMine(p, (d) => d.loading === false, '我的心动页加载') },
+  { name: '我的资料页', route: '/pages/heart-my-profile/heart-my-profile', ready: (p) => waitForMine(p, (d) => d.loading === false, '我的资料页加载') },
   { name: '管理页', route: '/pages/admin/admin', ready: (p) => waitForData(p, (d) => d.venue || (d.events || []).length > 0, '管理页加载') },
 ];
 

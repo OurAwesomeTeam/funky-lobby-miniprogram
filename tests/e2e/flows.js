@@ -64,8 +64,8 @@ async function viewElement(host, view, timeout) {
   throw new Error(`找不到视图组件 #view-${view}`);
 }
 
-// <heart-mine> can live inside the my-heart overlay (on the host) or inside a
-// standalone /pages/my-heart/my-heart page — try the current page then the host.
+// <heart-mine> can live inside the heart-likes / heart-my-profile overlay (on
+// the host) or inside the standalone pages — try the current page then the host.
 async function mineElement(miniProgram) {
   const page = await miniProgram.currentPage();
   let el = (await page.$('[data-testid="heart-mine"]')) || (await page.$('heart-mine'));
@@ -239,11 +239,11 @@ const SETUPS = {
     const dialog = await inOverlayProfileDetail(miniProgram, '[data-testid="candidate-unlike-dialog"]');
     assert(dialog, '取消点赞确认弹窗未打开');
   },
-  // after: switch the 我的心动·查看点赞 panel to the 赞过谁 category.
+  // after: switch the 点赞页 panel to the 赞过谁 category.
   async selectLikedCategory(miniProgram) {
     const mine = await mineElement(miniProgram);
     const btn = await queryWithRetry(mine, '[data-testid="heart-cat-liked"]');
-    assert(btn, '我的心动结果页缺少「赞过谁」分类按钮');
+    assert(btn, '点赞页缺少「赞过谁」分类按钮');
     await btn.tap();
     await sleep(500);
     await waitForData(mine, (d) => (d.liked || []).length > 0, '赞过谁列表加载', 9000);
@@ -523,7 +523,7 @@ const SPECS = [
   // OpenID lands straight on the create-profile intro (needsProfile), with no
   // login step and no anonymous public deck, and its 创建资料 button opens the
   // heart-wizard overlay. The "no profile → 创建资料 → editor" intent is covered
-  // deterministically below by the my-heart 个人资料(无资料)→创建 flow.
+  // deterministically below by the 个人资料(无资料)→创建 flow.
   {
     name: '划卡→Match：在心动划卡页点赞已心动我的人，应到达 It\'s a Match 弹层',
     fromScreen: 'heart 划卡', toScreen: 'match takeover (It\'s a Match 弹层)',
@@ -543,13 +543,13 @@ const SPECS = [
     dest: { kind: 'overlay', value: 'pages/candidate/candidate', ready: 'd.relation === "matched" && d.fullscreen === true && d.c', scope: 'overlay' },
   },
   {
-    name: '资料页(已Match)→查看点赞：在资料页(已Match)点「返回」，应到达我的心动·查看点赞页',
-    fromScreen: 'candidate 资料页(已Match全屏)', toScreen: 'my-heart 查看点赞 (results)',
+    name: '资料页(已Match)→点赞页：在资料页(已Match)点「返回」，应到达点赞页',
+    fromScreen: 'candidate 资料页(已Match全屏)', toScreen: 'heart-likes 点赞页',
     // Per design screen 07: the matched profile's bottom 返回 lands on 点赞 →
     // 我的 Match (replaceAll), and dismisses the deck's takeover on the way out.
     start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, incomingLike: true }, login: 'admin', ready: 'd.loading === false && d.current', readyScope: 'view', setup: 'openMatchedCandidate' },
-    op: { selector: '[data-testid="candidate-back-pill"]', scope: 'overlay:pages/candidate/candidate', note: 'backFromDetail → continueAfterMatch + replaceAll my-heart?tab=results' },
-    dest: { kind: 'overlay', value: 'pages/my-heart/my-heart', ready: 'd.tab === "results"', scope: 'mine' },
+    op: { selector: '[data-testid="candidate-back-pill"]', scope: 'overlay:pages/candidate/candidate', note: 'backFromDetail → continueAfterMatch + replaceAll heart-likes' },
+    dest: { kind: 'overlay', value: 'pages/heart-likes/heart-likes', ready: 'd.tab === "results"', scope: 'mine' },
   },
   {
     name: '资料页(已Match)→取消点赞：在资料页(已Match)确认「取消点赞」，应解除match并回到划卡',
@@ -576,60 +576,55 @@ const SPECS = [
     dest: { kind: 'route', value: 'pages/candidate/candidate' },
   },
 
-  // ───── C · 我的心动 + 子导航 (My-Heart & sub-nav) ─────
+  // ───── C · 点赞页 / 我的资料页 + 子导航 ─────
+  // 「划卡→发现平铺」子导航流转随"发现"入口暂时下线(heart-subnav.js SHOW_DISCOVER),
+  // 入口恢复时一并恢复该条目并重跑 gen:features:flows。
   {
-    name: '划卡→发现平铺：在心动划卡页点子导航「发现」，应到达心动发现平铺页',
-    fromScreen: 'heart 划卡', toScreen: 'heart-discover 发现平铺',
+    name: '划卡→点赞页：在心动划卡页点子导航「点赞」，应到达点赞页',
+    fromScreen: 'heart 划卡', toScreen: 'heart-likes 点赞页',
     start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.loading === false && d.needsProfile === false', readyScope: 'view' },
-    op: { selector: '[data-testid="heart-subnav-discover"]', scope: 'view', note: 'subnav discover → replaceAll heart-discover (home top → overlay)' },
-    dest: { kind: 'overlay', value: 'pages/heart-discover/heart-discover' },
+    op: { selector: '[data-testid="heart-subnav-match"]', scope: 'view', note: 'subnav match → replaceAll heart-likes (home top → overlay)' },
+    dest: { kind: 'overlay', value: 'pages/heart-likes/heart-likes', ready: 'd.tab === "results"', scope: 'mine' },
   },
   {
-    name: '划卡→查看点赞：在心动划卡页点子导航「点赞」，应到达我的心动·查看点赞页',
-    fromScreen: 'heart 划卡', toScreen: 'my-heart 查看点赞 (results)',
+    name: '划卡→个人资料：在心动划卡页点子导航「个人资料」，应到达我的资料页',
+    fromScreen: 'heart 划卡', toScreen: 'heart-my-profile 我的资料页',
     start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.loading === false && d.needsProfile === false', readyScope: 'view' },
-    op: { selector: '[data-testid="heart-subnav-match"]', scope: 'view', note: 'subnav match → replaceAll my-heart?tab=results (home top → overlay)' },
-    dest: { kind: 'overlay', value: 'pages/my-heart/my-heart', ready: 'd.tab === "results"', scope: 'mine' },
+    op: { selector: '[data-testid="heart-subnav-profile"]', scope: 'view', note: 'subnav profile → replaceAll heart-my-profile (home top → overlay)' },
+    dest: { kind: 'overlay', value: 'pages/heart-my-profile/heart-my-profile', ready: 'd.tab === "profile"', scope: 'mine' },
   },
   {
-    name: '划卡→个人资料：在心动划卡页点子导航「个人资料」，应到达我的心动·个人资料页',
-    fromScreen: 'heart 划卡', toScreen: 'my-heart 个人资料 (profile)',
-    start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.loading === false && d.needsProfile === false', readyScope: 'view' },
-    op: { selector: '[data-testid="heart-subnav-profile"]', scope: 'view', note: 'subnav profile → replaceAll my-heart?tab=profile (home top → overlay)' },
-    dest: { kind: 'overlay', value: 'pages/my-heart/my-heart', ready: 'd.tab === "profile"', scope: 'mine' },
-  },
-  {
-    name: '我的心动→划卡：在我的心动页点子导航「滑卡」，应回到心动划卡页',
-    fromScreen: 'my-heart 我的心动', toScreen: 'heart 划卡',
-    start: { relaunch: '/pages/my-heart/my-heart', kind: 'page', view: '', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.tab === "profile"', readyScope: 'page' },
+    name: '我的资料页→划卡：在我的资料页点子导航「滑卡」，应回到心动划卡页',
+    fromScreen: 'heart-my-profile 我的资料页', toScreen: 'heart 划卡',
+    start: { relaunch: '/pages/heart-my-profile/heart-my-profile', kind: 'page', view: '', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.tab === "profile"', readyScope: 'mine' },
     op: { selector: '[data-testid="heart-subnav-swipe"]', scope: 'page', note: 'subnav swipe → toHomeView heart (standalone → reLaunch home?view=heart)' },
     dest: { kind: 'view', value: 'heart' },
   },
   {
-    name: '个人资料→编辑：在我的心动·个人资料点「编辑资料」，应到达心动资料编辑页',
-    fromScreen: 'my-heart 个人资料', toScreen: 'heart-edit 心动资料编辑',
-    start: { relaunch: '/pages/my-heart/my-heart', kind: 'page', view: '', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.loading === false && d.hasProfile === true', readyScope: 'mine' },
+    name: '个人资料→编辑：在我的资料页点「编辑资料」，应到达心动资料编辑页',
+    fromScreen: 'heart-my-profile 我的资料页', toScreen: 'heart-edit 心动资料编辑',
+    start: { relaunch: '/pages/heart-my-profile/heart-my-profile', kind: 'page', view: '', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.loading === false && d.hasProfile === true', readyScope: 'mine' },
     op: { selector: '[data-testid="heart-profile-edit"]', scope: 'mine', note: 'goEdit → open heart-edit (standalone → navigateTo route)' },
     dest: { kind: 'route', value: 'pages/heart-edit/heart-edit' },
   },
   {
-    name: '个人资料(无资料)→创建：在我的心动·个人资料(无资料)点「创建资料」，应到达心动资料编辑页',
-    fromScreen: 'my-heart 个人资料 (无资料)', toScreen: 'heart-edit 心动资料编辑(创建)',
-    start: { relaunch: '/pages/my-heart/my-heart', kind: 'page', view: '', seeds: { userRole: 'user' }, login: 'user', ready: 'd.loading === false && d.hasProfile === false', readyScope: 'mine' },
+    name: '个人资料(无资料)→创建：在我的资料页(无资料)点「创建资料」，应到达心动资料编辑页',
+    fromScreen: 'heart-my-profile 我的资料页 (无资料)', toScreen: 'heart-edit 心动资料编辑(创建)',
+    start: { relaunch: '/pages/heart-my-profile/heart-my-profile', kind: 'page', view: '', seeds: { userRole: 'user' }, login: 'user', ready: 'd.loading === false && d.hasProfile === false', readyScope: 'mine' },
     op: { selector: '[data-testid="heart-profile-create"]', scope: 'mine', note: 'goEdit → open heart-edit (standalone → navigateTo route)' },
     dest: { kind: 'route', value: 'pages/heart-edit/heart-edit' },
   },
   {
-    name: '查看点赞→候选(Match)：在查看点赞页点 Match 卡片，应到达候选资料页(已Match)',
-    fromScreen: 'my-heart 查看点赞 (Match)', toScreen: 'candidate 候选资料(已Match)',
-    start: { relaunch: '/pages/my-heart/my-heart?tab=results', kind: 'page', view: '', seeds: { currentProfile: true, incomingLike: true, userRole: 'user' }, login: 'user', ready: 'd.tab === "results"', readyScope: 'page', setupBefore: 'createMatch' },
+    name: '点赞页→候选(Match)：在点赞页点 Match 卡片，应到达候选资料页(已Match)',
+    fromScreen: 'heart-likes 点赞页 (Match)', toScreen: 'candidate 候选资料(已Match)',
+    start: { relaunch: '/pages/heart-likes/heart-likes', kind: 'page', view: '', seeds: { currentProfile: true, incomingLike: true, userRole: 'user' }, login: 'user', ready: 'd.tab === "results"', readyScope: 'mine', setupBefore: 'createMatch' },
     op: { selector: '[data-testid="heart-match-card"]', scope: 'mine', note: 'openMatch → open candidate?matched=1 (standalone → navigateTo route)' },
     dest: { kind: 'route', value: 'pages/candidate/candidate', ready: 'd.relation === "matched" && d.c && d.c.displayName', scope: 'page' },
   },
   {
-    name: '查看点赞→候选(已赞)：在查看点赞页点「赞过谁」卡片，应到达候选资料页(已点赞)',
-    fromScreen: 'my-heart 查看点赞 (赞过谁)', toScreen: 'candidate 候选资料(已点赞)',
-    start: { relaunch: '/pages/my-heart/my-heart?tab=results', kind: 'page', view: '', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.tab === "results"', readyScope: 'page', setupBefore: 'createMyLike', setup: 'selectLikedCategory' },
+    name: '点赞页→候选(已赞)：在点赞页点「赞过谁」卡片，应到达候选资料页(已点赞)',
+    fromScreen: 'heart-likes 点赞页 (赞过谁)', toScreen: 'candidate 候选资料(已点赞)',
+    start: { relaunch: '/pages/heart-likes/heart-likes', kind: 'page', view: '', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.tab === "results"', readyScope: 'mine', setupBefore: 'createMyLike', setup: 'selectLikedCategory' },
     op: { selector: '[data-testid="heart-liked-card"]', scope: 'mine', note: 'openLiked → open candidate?relation=liked (standalone → navigateTo route)' },
     dest: { kind: 'route', value: 'pages/candidate/candidate', ready: 'd.relation === "liked" && d.c && d.c.displayName', scope: 'page' },
   },

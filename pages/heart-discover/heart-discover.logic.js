@@ -1,9 +1,14 @@
 const api = require('../../utils/api.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
-const realtime = require('../../utils/realtime.js');
+const liveQuery = require('../../utils/live-query.js');
+const browseCache = require('../../utils/heart-browse-cache.js');
 
 const DECK_LIMIT = 30;
+
+function currentOpenid() {
+  return ((getApp().globalData || {}).openid) || null;
+}
 
 module.exports = {
   data: { people: [], loading: true, error: false },
@@ -14,9 +19,22 @@ module.exports = {
   onUnload() { this.stopHeartProfileWatch(); },
 
   load() {
-    this.setData({ loading: true, error: false });
+    const openid = currentOpenid();
+    // 与划卡 deck 共享同一份候选缓存(stale-while-revalidate):overlay 随子导航
+    // 销毁重建,切回"发现"时先渲染缓存、后台静默刷新,不再每次都等 browse 往返。
+    const cached = browseCache.read(openid);
+    if (cached) {
+      this.setData({
+        people: cached.map((doc) => heartDetail.decorateProfile(doc)),
+        loading: false,
+        error: false,
+      });
+    } else {
+      this.setData({ loading: true, error: false });
+    }
     return api.browseHeartProfiles(DECK_LIMIT)
       .then((list) => {
+        browseCache.write(openid, list || []);
         const people = (list || []).map((doc) => heartDetail.decorateProfile(doc));
         this.setData({ people, loading: false, error: false });
       })
@@ -24,7 +42,17 @@ module.exports = {
         // OpenID-only: browse needs the caller's own profile. no_profile here is
         // not an error — just an empty deck (the create gate lives on the heart tab).
         const noProfile = e && e.msg === 'no_profile';
-        this.setData({ people: [], loading: false, error: !noProfile });
+        if (noProfile) {
+          browseCache.clear();
+          this.setData({ people: [], loading: false, error: false });
+          return;
+        }
+        // 已经渲染了缓存时,后台刷新失败保持旧列表,不闪错误态。
+        if (cached) {
+          this.setData({ loading: false });
+          return;
+        }
+        this.setData({ people: [], loading: false, error: true });
       });
   },
 
@@ -36,17 +64,15 @@ module.exports = {
 
   startHeartProfileWatch() {
     if (this._heartProfileWatcher) return;
-    this._heartProfileWatcher = realtime.startCollectionWatch({
+    this._heartProfileWatcher = liveQuery.subscribe({
       collection: 'heartProfiles',
       where: { visible: true, status: 'published' },
-      debounceMs: 350,
-      onRefresh: () => this.load(),
-      onError: () => this.stopHeartProfileWatch(),
+      onData: () => this.load(),
     });
   },
 
   stopHeartProfileWatch() {
-    if (this._heartProfileWatcher && this._heartProfileWatcher.close) this._heartProfileWatcher.close();
+    if (this._heartProfileWatcher) this._heartProfileWatcher();
     this._heartProfileWatcher = null;
   },
 };

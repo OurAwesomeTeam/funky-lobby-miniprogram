@@ -249,7 +249,7 @@ module.exports = {
   },
 
   cancel() {
-    overlayRouter.back({ fallbackUrl: '/pages/my-heart/my-heart' });
+    overlayRouter.back({ fallbackUrl: '/pages/heart-my-profile/heart-my-profile' });
   },
 
   save() {
@@ -268,7 +268,7 @@ module.exports = {
         heartProfileEvents.markChanged();
         wx.hideLoading();
         this.setData({ saving: false });
-        overlayRouter.replaceAll('/pages/my-heart/my-heart');
+        overlayRouter.replaceAll('/pages/heart-my-profile/heart-my-profile');
       })
       .catch((e) => {
         wx.hideLoading();

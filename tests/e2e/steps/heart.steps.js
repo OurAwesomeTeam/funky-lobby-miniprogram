@@ -923,12 +923,12 @@ Then(/^我应到达“心动 · 点赞”页的 "我的 Match" 分类$/, async (
   while (Date.now() < deadline && !scope) {
     const current = await world.miniProgram.currentPage();
     const path = String((current && current.path) || '').replace(/^\//, '').split('?')[0];
-    if (path === 'pages/my-heart/my-heart') {
+    if (path === 'pages/heart-likes/heart-likes') {
       scope = current;
     } else if (path === 'pages/home/home') {
       const data = await current.data();
-      if ((data.overlayStack || []).some((i) => i.route === 'pages/my-heart/my-heart')) {
-        scope = await current.$('overlay-my-heart');
+      if ((data.overlayStack || []).some((i) => i.route === 'pages/heart-likes/heart-likes')) {
+        scope = await current.$('overlay-heart-likes');
       }
     }
     if (!scope) await sleep(300);
@@ -1291,7 +1291,7 @@ When(/^我经子导航从“我的 Match”打开 TA 的资料页并确认取消
   await matchTab.tap();
   await sleep(900);
   const host = await waitForRoute(world.miniProgram, '/pages/home/home');
-  const mine = await waitForSelector(host, 'overlay-my-heart', '点赞页弹层(home 需保持存活)');
+  const mine = await waitForSelector(host, 'overlay-heart-likes', '点赞页弹层(home 需保持存活)');
   await waitForMine(mine, (d) => d.tab === 'results', '点赞页加载', 12000);
   await mineTap(mine, '[data-testid="heart-cat-match"]');
   await waitForMine(mine, (d) => (d.matches || []).length > 0, '我的 Match 列表加载', 9000);
@@ -1312,7 +1312,7 @@ When(/^我经子导航从“我的 Match”打开 TA 的资料页并确认取消
 When(/^我经子导航切回划卡页$/, async (world) => {
   const host = await waitForRoute(world.miniProgram, '/pages/home/home');
   // 取消点赞后退回点赞页弹层;从那里经子导航·滑卡原地切回(不 relaunch)。
-  const mine = await waitForSelector(host, 'overlay-my-heart', '点赞页弹层');
+  const mine = await waitForSelector(host, 'overlay-heart-likes', '点赞页弹层');
   const swipeTab = await waitForSelector(mine, '[data-testid="heart-subnav-swipe"]', '子导航·滑卡');
   await swipeTab.tap();
   await sleep(900);
@@ -1426,11 +1426,13 @@ Given(/^我在心动 Lobby 任意子页面$/, async (world) => {
   world.vars.subnavScope = await world.miniProgram.currentPage();
 });
 
-Then(/^心动模块底部子导航应包含四项：滑卡 · 发现 · 点赞 · 个人资料$/, async (world) => {
+Then(/^心动模块底部子导航应包含三项：滑卡 · 点赞 · 个人资料$/, async (world) => {
   const page = world.vars.subnavScope || (await world.miniProgram.currentPage());
-  for (const id of ['swipe', 'discover', 'match', 'profile']) {
+  for (const id of ['swipe', 'match', 'profile']) {
     assert(await page.$(`[data-testid="heart-subnav-${id}"]`), `子导航缺少 ${id}`);
   }
+  // "发现"入口暂时下线:不应再渲染
+  assert(!(await page.$('[data-testid="heart-subnav-discover"]')), '子导航不应包含已下线的 discover');
 });
 
 Then(/^当前所在子页面对应的选项应高亮$/, async (world) => {
@@ -1713,7 +1715,7 @@ When(/^我点击 "取消"$/, async (world) => {
   await sleep(900);
 });
 
-// 编辑页可能是独立路由(从独立 my-heart 进入)或宿主弹层(从 my-heart 弹层进入)。
+// 编辑页可能是独立路由(从独立我的资料页进入)或宿主弹层(从我的资料页弹层进入)。
 async function waitForPageOrOverlayEdit(world) {
   const deadline = Date.now() + 10000;
   while (Date.now() < deadline) {

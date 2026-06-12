@@ -1,16 +1,17 @@
 const api = require('../../../utils/api.js');
-const realtime = require('../../../utils/realtime.js');
+const liveQuery = require('../../../utils/live-query.js');
 const session = require('../../../utils/session.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const heartProfileEvents = require('../../../utils/heart-profile-events.js');
 const heartMatchEvents = require('../../../utils/heart-match-events.js');
+const heartBrowseCache = require('../../../utils/heart-browse-cache.js');
 const { createHeartLobbySession } = require('../../../utils/heart-lobby-session.js');
 const { decorateProfile } = require('../../../utils/heart-detail.js');
 
 const EMPTY_DECK_REFRESH_MS = 5000;
 const HEART_PROFILE_WATCH_REFRESH_MS = 350;
+// openid 未就绪时延后再订阅 attitudes watch 的重试间隔(传输层重试在 live-query 内部)
 const HEART_PROFILE_WATCH_RETRY_MS = 1000;
-const HEART_PROFILE_WATCH_READY_FALLBACK_MS = 1200;
 
 // Free-direction drag-to-decide. Threshold is the distance (px) the card must
 // travel from the press point before a release commits like (right) / skip (left).
@@ -56,7 +57,7 @@ function shortName(name) {
 }
 
 // Converted from a Page to a Component: one of the views hosted by
-// pages/home/home, toggled with `hidden`. The my-heart panel that used to live
+// pages/home/home, toggled with `hidden`. The heart-mine panel that used to live
 // here now opens via the heart sub-nav.
 Component({
   options: { styleIsolation: 'apply-shared' },
@@ -90,24 +91,24 @@ Component({
       if (this._session) return this._session;
       this._session = createHeartLobbySession({
         api,
-        realtime,
+        liveQuery,
         heartProfileEvents,
         heartMatchEvents,
+        browseCache: heartBrowseCache,
         getOpenid: () => session.openid(),
         deckLimit: 30,
         emptyDeckRefreshMs: EMPTY_DECK_REFRESH_MS,
         watchRefreshMs: HEART_PROFILE_WATCH_REFRESH_MS,
         watchRetryMs: HEART_PROFILE_WATCH_RETRY_MS,
-        watchReadyFallbackMs: HEART_PROFILE_WATCH_READY_FALLBACK_MS,
         getViewState: () => this.data,
         setViewState: (patch, options) => {
           this.applyViewState(patch, options);
         },
         resetCardDrag: () => this.resetCardDrag(),
-        // the my-heart panel now lives behind the sub-nav; route there instead.
-        openMineSheet: () => overlayRouter.replaceAll('/pages/my-heart/my-heart?tab=results'),
+        // the heart-mine panel now lives behind the sub-nav; route there instead.
+        openMineSheet: () => overlayRouter.replaceAll('/pages/heart-likes/heart-likes'),
         // First-time creation goes through the step-by-step wizard. Editing an
-        // existing profile (empty-deck CTA, my-heart) still routes to heart-edit.
+        // existing profile (empty-deck CTA, 我的资料页) still routes to heart-edit.
         openEditor: () => overlayRouter.open('/pages/heart-wizard/heart-wizard'),
         showToast: (opts) => wx.showToast(opts),
       });
@@ -372,8 +373,8 @@ Component({
       const url = origin === 'discover'
         ? '/pages/heart-discover/heart-discover'
         : origin === 'match'
-          ? '/pages/my-heart/my-heart?tab=results'
-          : '/pages/my-heart/my-heart?tab=profile';
+          ? '/pages/heart-likes/heart-likes'
+          : '/pages/heart-my-profile/heart-my-profile';
       overlayRouter.replaceAll(url);
     },
 

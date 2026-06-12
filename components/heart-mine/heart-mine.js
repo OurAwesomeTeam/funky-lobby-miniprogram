@@ -1,5 +1,5 @@
-// "我的心动" panel — shows EITHER the profile view (个人资料) OR the results
-// view (点赞) depending on `initTab`. Shared by the standalone my-heart page and
+// heart-mine panel — shows EITHER the profile view (个人资料) OR the results
+// view (点赞) depending on `initTab`. Shared by 点赞页/我的资料页 two thin hosts and
 // the swipe-up sheet on the heart Lobby, so the markup and data-loading logic
 // live in one place. The results view has three flat categories (收到点赞 /
 // 我的 Match / 赞过谁) switched locally via `cat`.
@@ -7,9 +7,27 @@ const api = require('../../utils/api.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
 const heartProfileEvents = require('../../utils/heart-profile-events.js');
-const realtime = require('../../utils/realtime.js');
+const liveQuery = require('../../utils/live-query.js');
 
 const LOCK_GRID_MAX = 12;
+
+// 模块级缓存(stale-while-revalidate):面板随 overlay 销毁重建,从划卡切到
+// "点赞"时先渲染上次结果、后台静默刷新,避免每次都从 loading 骨架等四个
+// 云函数往返。按 openid 隔离,身份变化即失效;load() 拿到新数据后回写。
+let viewCache = null; // { openid, view }
+
+function readViewCache(openid) {
+  return (openid && viewCache && viewCache.openid === openid) ? viewCache.view : null;
+}
+
+function patchViewCache(openid, patch) {
+  if (!openid) return;
+  viewCache = { openid, view: Object.assign({}, readViewCache(openid) || {}, patch) };
+}
+
+function currentOpenid() {
+  return ((getApp().globalData || {}).openid) || null;
+}
 
 function normalizeTab(tab) { return tab === 'results' ? 'results' : 'profile'; }
 
@@ -44,7 +62,11 @@ Component({
 
   lifetimes: {
     attached() {
-      this.setData({ tab: normalizeTab(this.data.initTab) });
+      const cached = readViewCache(currentOpenid());
+      this.setData(Object.assign(
+        { tab: normalizeTab(this.data.initTab) },
+        cached ? Object.assign({}, cached, { loading: false }) : null
+      ));
     },
 
     detached() {
@@ -72,16 +94,25 @@ Component({
       const seq = (this._loadSeq || 0) + 1;
       this._loadSeq = seq;
       this.startMyHeartProfileWatch();
-      this.setData({ loading: true });
+      const openid = currentOpenid();
+      const cached = readViewCache(openid);
+      // 有缓存先渲染旧数据,不进 loading 骨架;后台刷新落地后覆盖。
+      if (cached) this.setData(Object.assign({}, cached, { loading: false }));
+      else this.setData({ loading: true });
       api.myHeartProfile().then((doc) => {
         if (this._loadSeq !== seq) return;
-        if (!doc) { this.setData({ hasProfile: false, me: null, loading: false }); return; }
+        if (!doc) {
+          patchViewCache(openid, { hasProfile: false, me: null });
+          this.setData({ hasProfile: false, me: null, loading: false });
+          return;
+        }
         const me = heartDetail.decorateProfile(doc);
-        this.setData({
+        const patch = {
           hasProfile: true, me,
           genderLabel: me.genderLabel || '—', genderMark: me.genderMark || '',
-          loading: false,
-        });
+        };
+        patchViewCache(openid, patch);
+        this.setData(Object.assign({}, patch, { loading: false }));
       }).catch(() => {
         if (this._loadSeq === seq) this.setData({ loading: false });
       });
@@ -94,12 +125,14 @@ Component({
         if (this._loadSeq !== seq) return;
         const matches = list || [];
         const stats = Object.assign({}, s || { receivedLikeCount: 0 }, { matchCount: matches.length });
-        this.setData({
+        const patch = {
           stats,
           matches,
           liked: liked || [],
           lockSlots: lockSlots(stats.receivedLikeCount),
-        });
+        };
+        patchViewCache(openid, patch);
+        this.setData(patch);
       });
     },
 
@@ -160,17 +193,15 @@ Component({
       if (this._heartProfileWatcher && this._heartProfileWatchOpenid === openid) return;
       this.stopMyHeartProfileWatch();
       this._heartProfileWatchOpenid = openid;
-      this._heartProfileWatcher = realtime.startCollectionWatch({
+      this._heartProfileWatcher = liveQuery.subscribe({
         collection: 'heartProfiles',
         where: { _openid: openid },
-        debounceMs: 350,
-        onRefresh: () => this.load(),
-        onError: () => this.stopMyHeartProfileWatch(),
+        onData: () => this.load(),
       });
     },
 
     stopMyHeartProfileWatch() {
-      if (this._heartProfileWatcher && this._heartProfileWatcher.close) this._heartProfileWatcher.close();
+      if (this._heartProfileWatcher) this._heartProfileWatcher();
       this._heartProfileWatcher = null;
       this._heartProfileWatchOpenid = null;
     },

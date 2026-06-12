@@ -88,7 +88,7 @@ const SCREENS = [
   // 全屏形态复用 heart-lobby.jsx 导出的 HeartDetailPhotos/labelSeeking。
   { name: 'heart-candidate-profile', deps: ['screens/common.jsx', 'screens/heart-lobby.jsx', 'screens/heart-candidate.jsx'], setup: '', render: 'React.createElement(window.FL_HeartCandidateScreen, { candidate: window.FL_HEART_CANDIDATES[0], matched: false })' },
   { name: 'heart-my-profile', deps: ['screens/common.jsx', 'screens/heart-candidate.jsx', 'screens/heart-profile.jsx'], setup: '', render: "React.createElement(window.FL_HeartProfileScreen, { tab: 'profile' })" },
-  { name: 'heart-my-results', deps: ['screens/common.jsx', 'screens/heart-profile.jsx'], setup: '', render: "React.createElement(window.FL_HeartProfileScreen, { tab: 'results' })" },
+  { name: 'heart-likes', deps: ['screens/common.jsx', 'screens/heart-profile.jsx'], setup: '', render: "React.createElement(window.FL_HeartProfileScreen, { tab: 'results' })" },
   { name: 'heart-edit-profile', deps: ['screens/common.jsx', 'screens/heart-profile-edit.jsx'], setup: '', render: 'React.createElement(window.FL_HeartProfileEditScreen)' },
   { name: 'user-profile', deps: ['screens/common.jsx', 'screens/profile.jsx'], setup: '', render: 'React.createElement(window.FL_ProfileScreen)' },
   { name: 'admin-workbench', deps: ['screens/common.jsx', 'screens/admin.jsx'], setup: '', render: 'React.createElement(window.FL_AdminScreen)' },
