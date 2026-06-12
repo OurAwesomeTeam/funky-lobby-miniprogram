@@ -1,6 +1,6 @@
 const api = require('../../../utils/api.js');
 const auth = require('../../../utils/auth.js');
-const realtime = require('../../../utils/realtime.js');
+const liveQuery = require('../../../utils/live-query.js');
 
 function errorText(e) {
   return (e && (e.msg || e.errMsg || e.message)) || '加载失败';
@@ -125,23 +125,17 @@ Component({
 
     startEventsWatch() {
       if (this._eventsWatcher) return;
-      this._eventsWatcher = realtime.startCollectionWatch({
+      this._eventsWatcher = liveQuery.subscribe({
         collection: 'events',
         where: { status: 'published' },
-        debounceMs: 350,
-        onRefresh: () => {
+        onData: () => {
           if (this._active) this.load();
-        },
-        onError: () => {
-          this.stopEventsWatch();
         },
       });
     },
 
     stopEventsWatch() {
-      if (this._eventsWatcher && this._eventsWatcher.close) {
-        this._eventsWatcher.close();
-      }
+      if (this._eventsWatcher) this._eventsWatcher();
       this._eventsWatcher = null;
     },
   },

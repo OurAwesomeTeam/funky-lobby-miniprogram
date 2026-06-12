@@ -4,7 +4,7 @@ const api = require('../../../utils/api.js');
 const myEvents = require('../../../utils/myEvents.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const session = require('../../../utils/session.js');
-const realtime = require('../../../utils/realtime.js');
+const liveQuery = require('../../../utils/live-query.js');
 
 // Converted from a Page to a Component: one of the views hosted by
 // pages/home/home, toggled with `hidden`. profile is shared by both the user
@@ -113,21 +113,17 @@ Component({
 
     startEventsWatch() {
       if (this._eventsWatcher) return;
-      this._eventsWatcher = realtime.startCollectionWatch({
+      this._eventsWatcher = liveQuery.subscribe({
         collection: 'events',
         where: { status: 'published' },
-        debounceMs: 350,
-        onRefresh: () => {
+        onData: () => {
           if (this._active) this.refreshEventStats(auth.isLoggedIn());
-        },
-        onError: () => {
-          this.stopEventsWatch();
         },
       });
     },
 
     stopEventsWatch() {
-      if (this._eventsWatcher && this._eventsWatcher.close) this._eventsWatcher.close();
+      if (this._eventsWatcher) this._eventsWatcher();
       this._eventsWatcher = null;
     },
 

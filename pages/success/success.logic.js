@@ -1,6 +1,6 @@
 const api = require('../../utils/api.js');
 const overlayRouter = require('../../utils/overlay-router.js');
-const realtime = require('../../utils/realtime.js');
+const liveQuery = require('../../utils/live-query.js');
 
 module.exports = {
   data: { ev: null, venue: null, error: '', cancelled: false },
@@ -22,12 +22,10 @@ module.exports = {
   goDiscover() { overlayRouter.toHomeView('discover'); },
   startEventWatch() {
     if (this._eventWatcher || !this.eventId) return;
-    this._eventWatcher = realtime.startCollectionWatch({
+    this._eventWatcher = liveQuery.subscribe({
       collection: 'events',
       where: { _id: this.eventId, status: 'published' },
-      debounceMs: 350,
-      onRefresh: () => this.loadEvent(),
-      onError: () => this.stopEventWatch(),
+      onData: () => this.loadEvent(),
     });
   },
   scheduleEventWatch() {
@@ -42,7 +40,7 @@ module.exports = {
       clearTimeout(this._eventWatchStartTimer);
       this._eventWatchStartTimer = null;
     }
-    if (this._eventWatcher && this._eventWatcher.close) this._eventWatcher.close();
+    if (this._eventWatcher) this._eventWatcher();
     this._eventWatcher = null;
   },
 };

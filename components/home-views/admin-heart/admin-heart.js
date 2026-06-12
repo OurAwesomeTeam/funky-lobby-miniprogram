@@ -1,7 +1,7 @@
 const api = require('../../../utils/api.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const heartDetail = require('../../../utils/heart-detail.js');
-const realtime = require('../../../utils/realtime.js');
+const liveQuery = require('../../../utils/live-query.js');
 
 // Converted from a Page to a Component: one of the views hosted by
 // pages/home/home, toggled with `hidden`.
@@ -58,19 +58,17 @@ Component({
 
     startHeartProfilesWatch() {
       if (this._heartProfilesWatcher) return;
-      this._heartProfilesWatcher = realtime.startCollectionWatch({
+      this._heartProfilesWatcher = liveQuery.subscribe({
         collection: 'heartProfiles',
         where: { visible: true, status: 'published' },
-        debounceMs: 350,
-        onRefresh: () => {
+        onData: () => {
           if (this._active) this.load();
         },
-        onError: () => this.stopHeartProfilesWatch(),
       });
     },
 
     stopHeartProfilesWatch() {
-      if (this._heartProfilesWatcher && this._heartProfilesWatcher.close) this._heartProfilesWatcher.close();
+      if (this._heartProfilesWatcher) this._heartProfilesWatcher();
       this._heartProfilesWatcher = null;
     },
   },

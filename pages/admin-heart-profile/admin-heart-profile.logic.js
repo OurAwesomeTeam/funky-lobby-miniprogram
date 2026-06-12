@@ -1,7 +1,7 @@
 const api = require('../../utils/api.js');
 const heartDetail = require('../../utils/heart-detail.js');
 const adminGuard = require('../../utils/admin-guard.js');
-const realtime = require('../../utils/realtime.js');
+const liveQuery = require('../../utils/live-query.js');
 
 function ageNumFromRange(ageRange) {
   // ageRange is like "27 岁 · 水瓶座"; pull the leading number.
@@ -65,17 +65,15 @@ module.exports = {
 
   startHeartProfileWatch() {
     if (this._heartProfileWatcher || !this.id) return;
-    this._heartProfileWatcher = realtime.startCollectionWatch({
+    this._heartProfileWatcher = liveQuery.subscribe({
       collection: 'heartProfiles',
       where: { _id: this.id },
-      debounceMs: 350,
-      onRefresh: () => this.refresh(),
-      onError: () => this.stopHeartProfileWatch(),
+      onData: () => this.refresh(),
     });
   },
 
   stopHeartProfileWatch() {
-    if (this._heartProfileWatcher && this._heartProfileWatcher.close) this._heartProfileWatcher.close();
+    if (this._heartProfileWatcher) this._heartProfileWatcher();
     this._heartProfileWatcher = null;
   },
 };

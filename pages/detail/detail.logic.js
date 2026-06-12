@@ -1,7 +1,7 @@
 const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
-const realtime = require('../../utils/realtime.js');
+const liveQuery = require('../../utils/live-query.js');
 const myEvents = require('../../utils/myEvents.js');
 
 const FUNKY_LOBBY_LOCATION = {
@@ -123,12 +123,10 @@ module.exports = {
 
   startEventWatch() {
     if (this._eventWatcher || !this.eventId) return;
-    this._eventWatcher = realtime.startCollectionWatch({
+    this._eventWatcher = liveQuery.subscribe({
       collection: 'events',
       where: { _id: this.eventId, status: 'published' },
-      debounceMs: 350,
-      onRefresh: () => this.refresh(),
-      onError: () => this.stopEventWatch(),
+      onData: () => this.refresh(),
     });
   },
 
@@ -145,7 +143,7 @@ module.exports = {
       clearTimeout(this._eventWatchStartTimer);
       this._eventWatchStartTimer = null;
     }
-    if (this._eventWatcher && this._eventWatcher.close) this._eventWatcher.close();
+    if (this._eventWatcher) this._eventWatcher();
     this._eventWatcher = null;
   },
 };

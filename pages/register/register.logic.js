@@ -2,7 +2,7 @@ const api = require('../../utils/api.js');
 const data = require('../../utils/data.js');
 const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
-const realtime = require('../../utils/realtime.js');
+const liveQuery = require('../../utils/live-query.js');
 
 module.exports = {
   data: { ev: null, venue: null, user: data.USER, submitting: false, error: '' },
@@ -65,14 +65,12 @@ module.exports = {
 
   startEventWatch() {
     if (this._eventWatcher || !this.eventId) return;
-    this._eventWatcher = realtime.startCollectionWatch({
+    this._eventWatcher = liveQuery.subscribe({
       collection: 'events',
       where: { _id: this.eventId, status: 'published' },
-      debounceMs: 350,
-      onRefresh: () => {
+      onData: () => {
         if (!this.data.submitting) this.loadEvent();
       },
-      onError: () => this.stopEventWatch(),
     });
   },
 
@@ -89,7 +87,7 @@ module.exports = {
       clearTimeout(this._eventWatchStartTimer);
       this._eventWatchStartTimer = null;
     }
-    if (this._eventWatcher && this._eventWatcher.close) this._eventWatcher.close();
+    if (this._eventWatcher) this._eventWatcher();
     this._eventWatcher = null;
   },
 };

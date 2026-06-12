@@ -1,3 +1,5 @@
+// live-query.js 的每 channel 引擎:单条 watch 的建立、防抖、ready 超时与轮询退化。
+// 页面不要直接调这里 —— 订阅一律走 utils/live-query.js(见 CONTEXT.md「Live Query seam」)。
 const cloud = require('./cloud.js');
 
 const DEFAULT_POLL_MS = 1000;

@@ -1,7 +1,7 @@
 const api = require('../../utils/api.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const adminGuard = require('../../utils/admin-guard.js');
-const realtime = require('../../utils/realtime.js');
+const liveQuery = require('../../utils/live-query.js');
 
 const FILTER_META = {
   published: { en: 'Published', zh: '已发布', desc: '面向用户公开的活动' },
@@ -59,17 +59,15 @@ module.exports = {
       return;
     }
     if (this._eventsWatcher) return;
-    this._eventsWatcher = realtime.startCollectionWatch({
+    this._eventsWatcher = liveQuery.subscribe({
       collection: 'events',
       where: { status: 'published' },
-      debounceMs: 350,
-      onRefresh: () => this.load(),
-      onError: () => this.stopEventsWatch(),
+      onData: () => this.load(),
     });
   },
 
   stopEventsWatch() {
-    if (this._eventsWatcher && this._eventsWatcher.close) this._eventsWatcher.close();
+    if (this._eventsWatcher) this._eventsWatcher();
     this._eventsWatcher = null;
   },
 };

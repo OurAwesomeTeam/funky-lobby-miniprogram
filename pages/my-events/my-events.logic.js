@@ -2,7 +2,7 @@ const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const myEvents = require('../../utils/myEvents.js');
-const realtime = require('../../utils/realtime.js');
+const liveQuery = require('../../utils/live-query.js');
 
 const COPY = {
   upcoming: {
@@ -76,17 +76,15 @@ module.exports = {
 
   startEventsWatch() {
     if (this._eventsWatcher) return;
-    this._eventsWatcher = realtime.startCollectionWatch({
+    this._eventsWatcher = liveQuery.subscribe({
       collection: 'events',
       where: { status: 'published' },
-      debounceMs: 350,
-      onRefresh: () => this.load(),
-      onError: () => this.stopEventsWatch(),
+      onData: () => this.load(),
     });
   },
 
   stopEventsWatch() {
-    if (this._eventsWatcher && this._eventsWatcher.close) this._eventsWatcher.close();
+    if (this._eventsWatcher) this._eventsWatcher();
     this._eventsWatcher = null;
   },
 };
