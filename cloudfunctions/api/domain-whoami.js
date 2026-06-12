@@ -12,13 +12,11 @@ async function whoami(event, ctx) {
   const { OPENID } = ctx;
   if (!OPENID) return fail(401, 'no_openid');
   const user = await ensureUser(OPENID, {});
-  const onboarded = !!user.onboarded;
   return ok({
     openid: OPENID,
     role: user.role || 'user',
-    onboarded,
-    nickName: onboarded ? (user.nickName || '') : '',
-    avatar: onboarded ? (await displayFileUrl(user.avatar || null) || null) : null,
+    nickName: user.nickName || '',
+    avatar: (await displayFileUrl(user.avatar || null)) || null,
   });
 }
 

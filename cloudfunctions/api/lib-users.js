@@ -1,14 +1,10 @@
-// Unified user upsert. Merges the previously divergent copies:
-//   - event's ensureUser (create a plain 'user' record on first touch, with a
-//     race-retry if a concurrent call created it first)
-//   - users.onboard's upsert (write the supplied WeChat profile and derive
-//     `onboarded`); whoami calls with no profile = ensure-exists only
+// Unified user upsert. Identity is the OpenID (ADR 0001): the record exists to
+// carry role + display profile, there is no login / onboarded state.
 //
 // options:
-//   role       'user' | 'admin'        initial role for a NEW record (default 'user')
-//   onboarded  boolean                 initial onboarded for a NEW record when no profile
-//   profile    { nickName?, avatar? }  when present, written on create AND update;
-//                                       a nickName marks the user onboarded (product-level login)
+//   role     'user' | 'admin'        initial role for a NEW record (default 'user')
+//   profile  { nickName?, avatar? }  when present, written on create AND update
+//                                     (e.g. the profile supplied during 报名)
 const { db } = require('./lib-db');
 const { COLLECTIONS } = require('./lib-schema');
 
@@ -24,7 +20,6 @@ async function ensureUser(openid, options) {
     if (profile.nickName) {
       patch.nickName = profile.nickName;
       patch.initial = profile.nickName.slice(0, 1).toUpperCase();
-      patch.onboarded = true; // supplying a profile = product-level "logged in"
     }
     if (profile.avatar) patch.avatar = profile.avatar;
     await users.doc(openid).update({ data: patch });
@@ -35,7 +30,6 @@ async function ensureUser(openid, options) {
   const doc = {
     _id: openid,
     role: options.role || 'user',
-    onboarded: profile ? !!profile.nickName : !!options.onboarded,
     nickName,
     avatar: (profile && profile.avatar) || null,
     initial: (nickName || 'U').slice(0, 1).toUpperCase(),

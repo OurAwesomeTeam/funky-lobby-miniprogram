@@ -1,6 +1,5 @@
 const api = require('../../utils/api.js');
 const data = require('../../utils/data.js');
-const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const liveQuery = require('../../utils/live-query.js');
 
@@ -11,26 +10,41 @@ module.exports = {
     this.eventId = q.id;
     this.loadEvent();
     this.scheduleEventWatch();
-    if (auth.isLoggedIn()) this.fillUser();
+    // 资料卡预填:启动时 whoami 镜像到 globalData.user;等 app.ready 保证冷启动
+    // 直达本页时也能拿到。没有昵称就留空,由用户在卡片上填写(ADR 0001:需要
+    // 微信资料的场景就地获取,不设前置登录步骤)。
+    const app = getApp();
+    Promise.resolve(app && app.ready).then(() => this.fillUser());
   },
 
   onShow() { this.scheduleEventWatch(); },
   onHide() { this.stopEventWatch(); },
   onUnload() { this.stopEventWatch(); },
 
-  // Registering is identity-bound. Gate in onReady so the <login-sheet>
-  // component is rendered and selectable.
-  onReady() {
-    if (auth.isLoggedIn()) return;
-    auth.ensureLogin(this).then((ok) => {
-      if (!ok) { overlayRouter.back({ fallbackUrl: '/pages/home/home?view=discover' }); return; }
-      this.fillUser();
-    });
+  fillUser() {
+    if (this.data.user.nickName) return; // 用户已在本页填过,不覆盖
+    const g = getApp().globalData.user;
+    if (g && g.nickName) {
+      this.setData({
+        user: Object.assign({}, data.USER, {
+          nickName: g.nickName,
+          avatar: g.avatar,
+          initial: g.initial || g.nickName.slice(0, 1).toUpperCase(),
+        }),
+      });
+    }
   },
 
-  fillUser() {
-    const g = getApp().globalData.user;
-    if (g && g.nickName) this.setData({ user: Object.assign({}, data.USER, { nickName: g.nickName, avatar: g.avatar, initial: g.initial || g.nickName.slice(0, 1).toUpperCase() }) });
+  onChooseAvatar(e) {
+    this.setData({ 'user.avatar': e.detail.avatarUrl });
+  },
+
+  onNick(e) {
+    const nickName = (e.detail.value || '').trim();
+    this.setData({
+      'user.nickName': nickName,
+      'user.initial': (nickName || '·').slice(0, 1).toUpperCase(),
+    });
   },
 
   loadEvent() {
@@ -41,12 +55,13 @@ module.exports = {
 
   confirm() {
     if (this.data.submitting || !this.data.ev) return;
-    if (!auth.isLoggedIn()) { auth.ensureLogin(this).then((ok) => { if (ok) { this.fillUser(); this.confirm(); } }); return; }
+    const nickName = (this.data.user.nickName || '').trim();
+    if (!nickName) { wx.showToast({ title: '请填写昵称', icon: 'none' }); return; }
     this.setData({ submitting: true });
     this.stopEventWatch();
     wx.showLoading({ title: '报名中', mask: true });
-    const u = this.data.user || {};
-    api.registerEvent(this.data.ev.id, { nickName: u.nickName || '', avatar: u.avatar || null })
+    this._uploadAvatar(this.data.user.avatar)
+      .then((avatar) => api.registerEvent(this.data.ev.id, { nickName, avatar }))
       .then(() => {
         wx.hideLoading();
         overlayRouter.replace('/pages/success/success?id=' + this.data.ev.id);
@@ -61,6 +76,21 @@ module.exports = {
               : '报名失败，请重试';
         wx.showToast({ title: text, icon: 'none' });
       });
+  },
+
+  // chooseAvatar 给的是本地临时路径,上传成 cloud fileID 后服务端才会把头像
+  // 持久化到 users;已是 cloud fileID 或 https 临时 URL(来自 whoami)原样传递。
+  _uploadAvatar(path) {
+    if (!path || /^(cloud:|https?:)\/\//.test(path)) return Promise.resolve(path || null);
+    const ext = (path.match(/\.\w+$/) || ['.png'])[0];
+    return new Promise((resolve) => {
+      wx.cloud.uploadFile({
+        cloudPath: 'avatars/' + Date.now() + ext,
+        filePath: path,
+        success: (u) => resolve(u.fileID),
+        fail: () => resolve(null),
+      });
+    });
   },
 
   startEventWatch() {

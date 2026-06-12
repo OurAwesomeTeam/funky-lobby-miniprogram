@@ -1,4 +1,3 @@
-const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const myEvents = require('../../utils/myEvents.js');
 const eventsStore = require('../../utils/events-store.js').getSharedEventsStore();
@@ -26,6 +25,7 @@ const COPY = {
 
 // 数据一律来自活动域共享 store(utils/events-store.js):onShow 先用缓存同步渲染
 // (再次打开本页不再闪 loading),store 在后台静默重拉并经 subscribe 推回最新快照。
+// 身份恒由 OpenID 确定(ADR 0001),不存在「未登录」分支,恒按当前身份查询。
 module.exports = {
   data: {
     events: [],
@@ -45,11 +45,6 @@ module.exports = {
   },
 
   onShow() {
-    if (!auth.isLoggedIn()) {
-      this.deactivateStore();
-      this.setData({ events: [], loading: false });
-      return;
-    }
     if (!this._storeActive) {
       this._storeActive = true;
       eventsStore.activate();
@@ -74,7 +69,6 @@ module.exports = {
   },
 
   applySnapshot(snap) {
-    if (!auth.isLoggedIn()) return;
     if (!snap.loaded) {
       if (!this.data.loading) this.setData({ loading: true });
       return;

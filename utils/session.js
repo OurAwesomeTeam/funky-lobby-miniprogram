@@ -1,3 +1,8 @@
+// Client mirror of the cloud whoami result (identity resolution, ADR 0001).
+// Identity is the OpenID; there is no product login state. globalData carries
+// openid/role/user for this app run only — nothing is persisted locally except
+// the role hint (see store.getRoleHint), so role-gated UI can render before the
+// whoami round trip.
 const store = require('./store.js');
 
 function globalData() {
@@ -17,23 +22,20 @@ function bumpVersion(g) {
 
 function applyServerUser(res) {
   const g = globalData();
-  const loggedIn = !!(res && res.onboarded);
   const role = (res && res.role) || 'user';
-  const admin = role === 'admin';
 
   if (g) {
     g.cloudReady = !!res;
     g.openid = (res && res.openid) || null;
     g.role = role;
-    g.onboarded = loggedIn;
-    g.user = loggedIn ? res : null;
-    g.isAdmin = admin;
+    g.user = res || null;
+    g.isAdmin = role === 'admin';
     bumpVersion(g);
   }
   // Persist the authoritative role as next launch's optimistic hint (ADR 0001).
   store.setRoleHint(res ? role : '');
 
-  return loggedIn;
+  return !!res;
 }
 
 // Optimistically prefill role from the persisted hint of the last whoami
@@ -50,31 +52,17 @@ function hydrateRoleHint() {
   bumpVersion(g);
 }
 
-function clearLocalSession() {
-  const g = globalData();
-  if (g) {
-    g.onboarded = false;
-    g.user = null;
-    bumpVersion(g);
-  }
-  store.setAppMode(store.APP_MODE_USER);
-}
-
 function clearIdentity() {
-  clearLocalSession();
   const g = globalData();
   if (g) {
     g.cloudReady = false;
     g.openid = null;
     g.role = 'user';
+    g.user = null;
     g.isAdmin = false;
     bumpVersion(g);
   }
-}
-
-function isLoggedIn() {
-  const g = globalData();
-  return !!(g && g.onboarded);
+  store.setAppMode(store.APP_MODE_USER);
 }
 
 function openid() {
@@ -95,9 +83,7 @@ function version() {
 module.exports = {
   applyServerUser,
   hydrateRoleHint,
-  clearLocalSession,
   clearIdentity,
-  isLoggedIn,
   isAdmin,
   openid,
   version,

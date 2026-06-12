@@ -75,12 +75,6 @@ function listRegistrations(eventId) {
   return cloud.callFn('registration', { action: 'listByEvent', eventId });
 }
 
-// 「退出登录」= 把 users.onboarded 写回 false(旧产品登录概念,待按 ADR 0001 迁移)
-function offboard() {
-  if (cloud.available()) return cloud.callFn('users', { action: 'offboard' });
-  return Promise.resolve({ onboarded: false });
-}
-
 // ── Heart profiles ──
 
 function myHeartProfile() {
@@ -132,7 +126,6 @@ function adminHeartRecent() {
 
 module.exports = {
   statusOf,
-  offboard,
   listEvents, getEvent, createEvent, updateEvent, deleteEvent, setEventStatus,
   listFavorites, listFavoriteEvents, toggleFavorite, getVenueSettings, adminDashboard,
   registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,

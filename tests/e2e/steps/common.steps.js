@@ -1,4 +1,4 @@
-// 通用步骤:种子 Given / 屏幕导航与到达断言 / 点击 / 底部 Tab / 登录态标记。
+// 通用步骤:种子 Given / 屏幕导航与到达断言 / 点击 / 底部 Tab / 进入模式标记。
 const assert = require('assert');
 const { Given, When, Then, defineStep } = require('../gherkin/registry');
 const {
@@ -32,7 +32,7 @@ Given(/^活动列表加载自单一数据源$/, async (world) => {
   world.vars.snap = snap;
 });
 
-Given(/^我以(普通用户|管理员)身份登录$/, async (world, role) => {
+Given(/^我以(普通用户|管理员)身份进入$/, async (world, role) => {
   world.mergeSeed({ userRole: role === '管理员' ? 'admin' : 'user' });
 });
 
@@ -181,7 +181,6 @@ const LABEL_SELECTORS = {
   '查看我的活动 · My Events': '[data-testid="success-my-events-button"]',
   '回到发现 · Back to Discover': '[data-testid="success-discover-button"]',
   '取消报名': '[data-testid="detail-cancel-button"]',
-  'Sign Out · 退出登录': '.fl-signout',
   '即将到来': '[data-testid="profile-my-events"]',
   '过往活动': '[data-testid="profile-past-events"]',
 };
@@ -258,14 +257,14 @@ Then(/^当前所在页面对应的 Tab 应高亮$/, async (world) => {
   assert(cls.indexOf('fl-tabbar__item--active') !== -1, `当前视图 ${data.view} 的 Tab 未高亮:${cls}`);
 });
 
-// ───────────────────────── 登录态标记 ─────────────────────────
+// ───────────────────────── 进入模式标记 ─────────────────────────
 
-Then(/^我应被标记为已登录$/, async (world) => {
+Then(/^我应以用户模式进入$/, async (world) => {
   const mode = await world.miniProgram.evaluate(() => wx.getStorageSync('fl:app-mode'));
-  assert(mode === 'user' || mode === 'admin', `appMode 应已写入,实际 ${JSON.stringify(mode)}`);
+  assert.strictEqual(mode, 'user', `appMode 应为 user,实际 ${JSON.stringify(mode)}`);
 });
 
-Then(/^我应以管理员身份登录$/, async (world) => {
+Then(/^我应以管理员模式进入$/, async (world) => {
   const state = await world.miniProgram.evaluate(() => ({
     mode: wx.getStorageSync('fl:app-mode'),
     isAdmin: !!(getApp().globalData && getApp().globalData.isAdmin),

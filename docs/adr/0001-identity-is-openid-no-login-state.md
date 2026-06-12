@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-06-09
-- **Scope**: 心动 Lobby 模块已落地;活动报名 / 个人中心待迁移
+- **Scope**: 全部模块已落地(心动 Lobby / 活动报名 / 我的活动 / 个人中心)
 
 ## Context
 
@@ -39,7 +39,13 @@
 
 **已落地补充(2026-06-11):** `login` domain 整体移除。app 启动时的身份解析改为 `whoami` domain(命名沿用 `kubectl auth whoami` / `npm whoami` 的业界惯例:返回当前已认证调用方的身份与属性)。行为=以 `ctx.OPENID` 解析身份与 role,首次接触幂等建档,无凭据交换、不建立会话,与本 ADR 的身份模型一致。旧产品登录仅存的两个写操作改挂 `users` domain:`onboard`(`<login-sheet>` 写昵称头像并置 `onboarded=true`)与 `offboard`(退出登录写回 `false`),供未迁移区域过渡使用,随迁移消亡。注意:移除 `login` domain 后,仍调用它的旧客户端构建(体验版等)启动时身份解析会失败,需以新构建覆盖。
 
-**暂未迁移:** 活动报名(`pages/register`)、我的活动、个人中心仍在用 `onboarded` / `<login-sheet>`。`users.onboarded` 字段与 `components/login-sheet` 暂保留供这些区域使用,后续按本 ADR 逐步迁移。
+**已落地补充(2026-06-12,活动报名 / 我的活动 / 个人中心):** `onboarded` 概念与 `<login-sheet>` 全部移除。
+
+- 报名页改为在资料卡上就地填写昵称/头像(本 ADR 决议第 3 条);`registration.create` 顺带把该资料持久化到 `users`(头像仅在是 cloud fileID 时写入,临时 URL 不落库),供下次预填与个人中心展示。
+- `whoami` 返回 `users` 记录上的展示资料,不再按 `onboarded` 屏蔽;`users` domain(`onboard`/`offboard`)整体删除,「退出登录」UI 随之消亡。
+- 我的活动 / 活动详情 / 发现页的「已登录才查我的报名」分支删除,恒按 OpenID 查询。
+- 前端 `utils/auth.js`、`session.isLoggedIn`、`globalData.onboarded`、`store.getOnboarded` 全部删除;服务端 `requireOnboarded` 删除。
+- 存量 `users` 文档上的 `onboarded` 字段成为无引用的遗留数据,不再读写。
 
 **代价 / 注意:** 任何真正需要「用户主动提供微信资料」的展示场景(昵称、头像),要在该场景显式获取,不能再依赖一次性登录步骤写入的缓存值。
 

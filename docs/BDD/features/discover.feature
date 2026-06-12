@@ -2,7 +2,7 @@
 # 活动数据集与 FL_NOW 约定见 docs/BDD/features/event-time-model.feature 头部注释。
 
 功能: 发现 / Events
-  作为已登录用户
+  作为用户
   我希望浏览即将到来的活动并按分类筛选
   以便找到想参加的活动
 

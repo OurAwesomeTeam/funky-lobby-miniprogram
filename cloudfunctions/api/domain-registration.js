@@ -4,6 +4,7 @@
 const { db, _ } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
 const { requireAdmin } = require('./lib-auth');
+const { ensureUser } = require('./lib-users');
 const { COLLECTIONS } = require('./lib-schema');
 
 const regs = () => db.collection(COLLECTIONS.REGISTRATIONS);
@@ -13,6 +14,16 @@ async function create(event, ctx) {
   if (!eventId) return fail(400, 'missing_eventId');
   const dup = await regs().where({ _openid: ctx.OPENID, eventId, status: 'active' }).count();
   if (dup.total > 0) return fail(409, 'already_registered');
+
+  // Persist the supplied display profile onto the users record so the next
+  // 报名 prefills and the 个人中心 header shows it. Avatar only when it is a
+  // cloud fileID (fresh upload) — temp https URLs expire and must not stick.
+  const snap = event.userSnapshot || {};
+  if (snap.nickName) {
+    const profile = { nickName: snap.nickName };
+    if (/^cloud:\/\//.test(snap.avatar || '')) profile.avatar = snap.avatar;
+    await ensureUser(ctx.OPENID, { profile }).catch(() => null);
+  }
 
   try {
     const res = await db.runTransaction(async (t) => {
