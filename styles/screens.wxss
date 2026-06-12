@@ -1163,13 +1163,18 @@
 /* ── 9. Heart sub-nav ── */
 .fl-heart-subnav {
   flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
   padding: 8px var(--fl-pad-x);
   background: var(--fl-screen-bg);
   border-top: 1px solid var(--fl-screen-faint);
 }
+/* 内容定宽的等宽列:grid-auto-columns 的 1fr 在 max-content 约束下
+   全部列取最宽列的宽度(由「个人资料」决定),整体仍收窄到内容宽。 */
 .fl-heart-subnav__inner {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: 3px;
   padding: 4px;
   border: 1px solid var(--fl-screen-rule);
@@ -1182,7 +1187,7 @@
   justify-content: center;
   gap: 5px;
   height: 36px;
-  padding: 0 4px;
+  padding: 0 14px;
   border: 0;
   background: transparent;
   color: var(--fl-screen-mute);
