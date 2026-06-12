@@ -145,14 +145,22 @@ Component({
         const cur = next.current || this.data.current;
         const matchedPhoto = (matched && matched.photo) || (cur && cur.photo) || '';
         const matchedName = shortName((matched && matched.displayName) || (cur && cur.displayName) || '');
-        let mePhoto = '';
-        try {
-          const g = getApp().globalData || {};
-          mePhoto = (g.user && g.user.avatar) || '';
-        } catch (e) { mePhoto = ''; }
         next.matchedName = matchedName;
         next.matchedPhoto = matchedPhoto;
-        next.mePhoto = mePhoto || matchedPhoto;
+        // 自己的照片取自心动资料(身份只认 OpenID,没有产品登录层的头像可用)。
+        // 异步取回前先留空,绝不能用对方照片占位,否则两个相框是同一个人。
+        const profileVersion = heartProfileEvents.currentVersion();
+        if (this._mePhotoVersion !== profileVersion) this._mePhoto = '';
+        next.mePhoto = this._mePhoto || '';
+        if (!this._mePhoto) {
+          this._mePhotoVersion = profileVersion;
+          api.myHeartProfile().then((p) => {
+            const photo = (p && p.photo) || '';
+            if (!photo) return;
+            this._mePhoto = photo;
+            if (this.data.matchCelebrating) this.setData({ mePhoto: photo });
+          }).catch(() => {});
+        }
       }
 
       this.setData(next, () => {
