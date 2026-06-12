@@ -1331,6 +1331,25 @@ Then(/^划卡牌组应重新包含该对象$/, async (world) => {
   assert(false, `取消点赞后牌组应重新包含 ${HEART.mutualTargetId}，实际 ${JSON.stringify(ids)}`);
 });
 
+// 确认取消后候选弹层自动退场,点赞页回到栈顶 —— "我的 Match" 必须当场移除
+// 该对象。窗口给一次后台刷新的往返(短),刷新链路断了才会超时。
+Then(/^退回的点赞页 "我的 Match" 应立即不再包含该对象$/, async (world) => {
+  const host = await waitForRoute(world.miniProgram, '/pages/home/home');
+  const popDeadline = Date.now() + 6000;
+  while (Date.now() < popDeadline) {
+    const data = await host.data();
+    if (!(data.overlayStack || []).some((i) => i.route === 'pages/candidate/candidate')) break;
+    await sleep(200);
+  }
+  const mine = await waitForSelector(host, 'overlay-heart-likes', '点赞页弹层');
+  await waitForMine(
+    mine,
+    (d) => d.cat === 'match' && !(d.matches || []).some((m) => m.profileId === HEART.mutualTargetId),
+    '取消点赞后“我的 Match”应当场移除该对象',
+    5000,
+  );
+});
+
 Given(/^我在任意对象资料页底部$/, async (world) => {
   world.mergeSeed({ currentProfile: true, userRole: 'user' });
   await world.ensureSeeded();

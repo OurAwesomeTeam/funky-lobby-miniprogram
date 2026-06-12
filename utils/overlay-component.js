@@ -73,7 +73,10 @@ function createOverlayComponent(pageDef) {
         });
       },
       __overlayShow() {
-        if (!this.__overlayQueryKey) {
+        // 注意空 query 的 key 是空字符串:判断「load 过没有」必须用 undefined,
+        // 真值判断会把无 query 的 overlay 永远当成未加载,重新激活时 onShow 丢失
+        // (点赞页取消配对后返回不刷新就是这个原因)。
+        if (this.__overlayQueryKey === undefined) {
           this.__overlayLoad(this.data.query || {});
           return;
         }
