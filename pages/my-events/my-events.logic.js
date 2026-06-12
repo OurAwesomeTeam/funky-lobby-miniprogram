@@ -1,8 +1,7 @@
-const api = require('../../utils/api.js');
 const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const myEvents = require('../../utils/myEvents.js');
-const realtime = require('../../utils/realtime.js');
+const eventsStore = require('../../utils/events-store.js').getSharedEventsStore();
 
 const COPY = {
   upcoming: {
@@ -25,6 +24,8 @@ const COPY = {
   },
 };
 
+// 数据一律来自活动域共享 store(utils/events-store.js):onShow 先用缓存同步渲染
+// (再次打开本页不再闪 loading),store 在后台静默重拉并经 subscribe 推回最新快照。
 module.exports = {
   data: {
     events: [],
@@ -38,55 +39,60 @@ module.exports = {
   onLoad(options) {
     const view = options && options.view === 'past' ? 'past' : 'upcoming';
     this.setData({ view, isPastView: view === 'past', copy: COPY[view] });
+    // overlay 宿主在 query 变化时会对同一实例重跑 onLoad,先退掉旧订阅再订。
+    if (this._unsubscribe) this._unsubscribe();
+    this._unsubscribe = eventsStore.subscribe((snap) => this.applySnapshot(snap));
   },
 
   onShow() {
-    this.load();
-    this.startEventsWatch();
-  },
-  onHide() { this.stopEventsWatch(); },
-  onUnload() { this.stopEventsWatch(); },
-
-  load() {
-    this.setData({ loading: true });
     if (!auth.isLoggedIn()) {
-      this.stopEventsWatch();
+      this.deactivateStore();
       this.setData({ events: [], loading: false });
-      return Promise.resolve();
+      return;
     }
-    return Promise.all([myEvents.loadMine(), api.getVenueSettings().catch(() => null)])
-      .then(([all, venue]) => {
-        const split = myEvents.split(all);
-        const events = this.data.view === 'past' ? split.past : split.upcoming;
-        this.setData({ events, venue, loading: false });
-      })
-      .catch(() => this.setData({ loading: false }));
+    if (!this._storeActive) {
+      this._storeActive = true;
+      eventsStore.activate();
+    } else {
+      eventsStore.load();
+    }
+    this.applySnapshot(eventsStore.snapshot());
+  },
+  onHide() { this.deactivateStore(); },
+  onUnload() {
+    this.deactivateStore();
+    if (this._unsubscribe) {
+      this._unsubscribe();
+      this._unsubscribe = null;
+    }
+  },
+
+  deactivateStore() {
+    if (!this._storeActive) return;
+    this._storeActive = false;
+    eventsStore.deactivate();
+  },
+
+  applySnapshot(snap) {
+    if (!auth.isLoggedIn()) return;
+    if (!snap.loaded) {
+      if (!this.data.loading) this.setData({ loading: true });
+      return;
+    }
+    const split = myEvents.split(myEvents.merge(snap.mine, snap.favEvents));
+    this.setData({
+      events: this.data.view === 'past' ? split.past : split.upcoming,
+      venue: snap.venue,
+      loading: false,
+    });
   },
 
   goDiscover() { overlayRouter.toHomeView('discover'); },
 
-  // A row drops out of the list when it is un-favorited and not also registered.
+  // 取消收藏就地写进共享缓存:未同时报名的行立即从列表消失,其他消费方
+  // (发现页、个人主页统计)同步更新。
   onFavoriteChange(e) {
     const detail = e.detail || {};
-    if (detail.isFav) return;
-    this.setData({
-      events: this.data.events.filter((ev) => ev.id !== detail.id || ev.registered),
-    });
-  },
-
-  startEventsWatch() {
-    if (this._eventsWatcher) return;
-    this._eventsWatcher = realtime.startCollectionWatch({
-      collection: 'events',
-      where: { status: 'published' },
-      debounceMs: 350,
-      onRefresh: () => this.load(),
-      onError: () => this.stopEventsWatch(),
-    });
-  },
-
-  stopEventsWatch() {
-    if (this._eventsWatcher && this._eventsWatcher.close) this._eventsWatcher.close();
-    this._eventsWatcher = null;
+    eventsStore.markFavorite(detail.id, !!detail.isFav);
   },
 };

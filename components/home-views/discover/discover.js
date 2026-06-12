@@ -1,10 +1,4 @@
-const api = require('../../../utils/api.js');
-const auth = require('../../../utils/auth.js');
-const realtime = require('../../../utils/realtime.js');
-
-function errorText(e) {
-  return (e && (e.msg || e.errMsg || e.message)) || '加载失败';
-}
+const eventsStore = require('../../../utils/events-store.js').getSharedEventsStore();
 
 function preloadImage(src) {
   if (!src || !wx.getImageInfo) return Promise.resolve();
@@ -28,57 +22,63 @@ function preloadEventCovers(events) {
 // Converted from a Page to a Component: it is now one of the views hosted by
 // pages/home/home and toggled with `hidden`. styleIsolation:apply-shared keeps
 // the global .screen/.fl-* styles applying inside the component.
+//
+// 数据一律来自活动域共享 store(utils/events-store.js):activate 时先用缓存同步
+// 渲染(stale-while-revalidate,切回本视图不闪),store 在后台静默重拉并经
+// subscribe 推回最新快照;watch 出错的重试也由 store 统一处理。
 Component({
   options: { styleIsolation: 'apply-shared' },
   data: { filters: ['全部'], filter: '全部', visible: [], venue: null, error: '' },
 
-  methods: {
-    // Called by the host when this view becomes visible. Fetch only the first
-    // time this view opens; switching back later does NOT re-fetch — a tab
-    // return does no work, so it can't flash.
-    activate() {
-      this._active = true;
-      if (!this._loaded) {
-        this._loaded = true;
-        this.load();
+  lifetimes: {
+    attached() {
+      this._unsubscribe = eventsStore.subscribe((snap) => this.applySnapshot(snap));
+    },
+    detached() {
+      this.deactivate();
+      if (this._unsubscribe) {
+        this._unsubscribe();
+        this._unsubscribe = null;
       }
-      this.startEventsWatch();
+    },
+  },
+
+  methods: {
+    // Called by the host when this view becomes visible. 宿主在 overlay 关闭后会
+    // 不配对地再次 activate(无前置 deactivate),所以引用计数只在状态翻转时增减;
+    // 重复 activate 退化为一次静默重拉(刚在 overlay 里报名/收藏过,要尽快校准)。
+    activate() {
+      if (!this._active) {
+        this._active = true;
+        eventsStore.activate();
+      } else {
+        eventsStore.load();
+      }
+      this.applySnapshot(eventsStore.snapshot());
     },
 
     deactivate() {
+      if (!this._active) return;
       this._active = false;
-      this.stopEventsWatch();
+      eventsStore.deactivate();
     },
 
-    load() {
+    applySnapshot(snap) {
+      const error = snap.loadError ? (snap.loadErrorMsg || '加载失败') : '';
+      if (this.data.error !== error) this.setData({ error });
+      if (!snap.loaded) return;
+      const regIds = (snap.mine || []).map((e) => e.id);
+      this.events = (snap.published || []).map((e) => Object.assign({}, e, {
+        registered: regIds.indexOf(e.id) !== -1,
+        isFav: snap.favIds.indexOf(String(e.id)) !== -1,
+      }));
       // Stale-while-revalidate: keep the currently-rendered cards on screen while
-      // we refetch. Clearing `visible` here would unmount every card (and reload
-      // their cover images), which flashes when switching back to this tab.
-      this.setData({ error: '' });
-      const eventsReq = api.listEvents({ status: 'published' });
-      const regsReq = auth.isLoggedIn() ? api.listMyEvents().catch(() => []) : Promise.resolve([]);
-      const favsReq = api.listFavorites().catch((e) => {
-        console.warn('[discover] favoriteList failed', e);
-        return [];
+      // the new list lands. Clearing `visible` first would unmount every card
+      // (and reload their cover images), which flashes when switching back.
+      preloadEventCovers(this.events).then(() => {
+        this.setData({ venue: snap.venue, filters: this.buildFilters(this.events) });
+        this.refresh();
       });
-      const venueReq = api.getVenueSettings();
-      Promise.all([eventsReq, regsReq, favsReq, venueReq])
-        .then(([events, regs, favs, venue]) => {
-          const regIds = (regs || []).map((e) => e.id);
-          favs = favs || [];
-          this.events = (events || []).map((e) => Object.assign({}, e, {
-            registered: regIds.indexOf(e.id) !== -1,
-            isFav: favs.indexOf(e.id) !== -1,
-          }));
-          return preloadEventCovers(this.events).then(() => {
-            this.setData({ venue, filters: this.buildFilters(this.events) });
-            this.refresh();
-          });
-        })
-        .catch((e) => {
-          console.warn('[discover] load failed', e);
-          this.setData({ error: errorText(e) });
-        });
     },
 
     buildFilters(events) {
@@ -114,41 +114,10 @@ Component({
       this.setData({ filter: e.currentTarget.dataset.f }, () => this.refresh());
     },
 
+    // 收藏切换就地写进共享缓存:本视图与"我的活动"/个人主页统计同步更新,
+    // 不必等下一次网络重拉。
     onFavoriteChange(e) {
-      const id = e.detail.id;
-      const isFav = !!e.detail.isFav;
-      this.events = (this.events || []).map((ev) => (
-        ev.id === id ? Object.assign({}, ev, { isFav }) : ev
-      ));
-      this.refresh();
-    },
-
-    startEventsWatch() {
-      if (this._eventsWatcher) return;
-      this._eventsWatcher = realtime.startCollectionWatch({
-        collection: 'events',
-        where: { status: 'published' },
-        debounceMs: 350,
-        onRefresh: () => {
-          if (this._active) this.load();
-        },
-        onError: () => {
-          this.stopEventsWatch();
-        },
-      });
-    },
-
-    stopEventsWatch() {
-      if (this._eventsWatcher && this._eventsWatcher.close) {
-        this._eventsWatcher.close();
-      }
-      this._eventsWatcher = null;
-    },
-  },
-
-  lifetimes: {
-    detached() {
-      this.stopEventsWatch();
+      eventsStore.markFavorite(e.detail.id, !!e.detail.isFav);
     },
   },
 });

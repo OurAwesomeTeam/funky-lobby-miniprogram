@@ -3,6 +3,7 @@ const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const realtime = require('../../utils/realtime.js');
 const myEvents = require('../../utils/myEvents.js');
+const eventsStore = require('../../utils/events-store.js').getSharedEventsStore();
 
 const FUNKY_LOBBY_LOCATION = {
   latitude: 31.207995,
@@ -75,8 +76,14 @@ module.exports = {
   },
 
   toggleFavorite() {
-    api.toggleFavorite(this.data.ev.id)
-      .then((r) => this.setData({ isFav: !!(r && r.isFav) }))
+    const id = this.data.ev.id;
+    api.toggleFavorite(id)
+      .then((r) => {
+        const isFav = !!(r && r.isFav);
+        this.setData({ isFav });
+        // 写回活动域共享缓存,发现页/我的活动/个人主页统计立即同步。
+        eventsStore.markFavorite(id, isFav);
+      })
       .catch(() => wx.showToast({ title: '收藏失败', icon: 'none' }));
   },
   goRegister() {

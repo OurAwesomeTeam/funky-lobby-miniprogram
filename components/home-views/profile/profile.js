@@ -4,7 +4,7 @@ const api = require('../../../utils/api.js');
 const myEvents = require('../../../utils/myEvents.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const session = require('../../../utils/session.js');
-const realtime = require('../../../utils/realtime.js');
+const eventsStore = require('../../../utils/events-store.js').getSharedEventsStore();
 
 // Converted from a Page to a Component: one of the views hosted by
 // pages/home/home, toggled with `hidden`. profile is shared by both the user
@@ -18,22 +18,32 @@ Component({
   },
 
   methods: {
-    // Called by the host when this view becomes visible. Fetch only the first
-    // time; login() / signOut() refresh directly, so those still update; a plain
-    // tab return does no work.
+    // Called by the host when this view becomes visible. Identity refreshes only
+    // the first time (login() / signOut() refresh directly); event stats render
+    // from the shared store's cache and revalidate silently in the background.
+    // 宿主在 overlay 关闭后会不配对地再次 activate,所以引用计数只在状态翻转时增减。
     activate() {
       this._active = true;
+      if (!this._storeActive) {
+        this._storeActive = true;
+        eventsStore.activate();
+      } else {
+        eventsStore.load();
+      }
       if (!this._loaded) {
         this._loaded = true;
         this.refresh();
         return;
       }
-      this.startRealtimeWatches();
+      this.applyEventStats(eventsStore.snapshot());
     },
 
     deactivate() {
       this._active = false;
-      this.stopRealtimeWatches();
+      if (this._storeActive) {
+        this._storeActive = false;
+        eventsStore.deactivate();
+      }
     },
 
     refresh() {
@@ -65,24 +75,30 @@ Component({
         if (Object.keys(patch).length) this.setData(patch);
       }
 
-      this.refreshEventStats(loggedIn);
-      if (loggedIn) this.startRealtimeWatches();
-      else this.stopRealtimeWatches();
+      this.applyEventStats(eventsStore.snapshot());
+      // 登录态刚变化(刚登录)时缓存里还没有本人的报名/收藏,促发一次静默重拉。
+      if (loggedIn) eventsStore.load();
     },
 
-    refreshEventStats(loggedIn) {
-      if (!loggedIn) {
-        this.setData({ 'user.upcoming': 0, 'user.past': 0, statsLoading: false });
+    // 活动数(即将到来/过往)从共享 store 的快照派生;store 每次变更经 subscribe
+    // 推回,这里只做纯计算 + diff 后的 setData。
+    applyEventStats(snap) {
+      if (!auth.isLoggedIn()) {
+        if (this.data.user.upcoming || this.data.user.past || this.data.statsLoading) {
+          this.setData({ 'user.upcoming': 0, 'user.past': 0, statsLoading: false });
+        }
         return;
       }
-      myEvents.loadMine().then((all) => {
-        const split = myEvents.split(all);
-        this.setData({
-          'user.upcoming': split.upcoming.length,
-          'user.past': split.past.length,
-          statsLoading: false,
-        });
-      }).catch(() => this.setData({ statsLoading: false }));
+      if (!snap.loaded) {
+        if (!this.data.statsLoading) this.setData({ statsLoading: true });
+        return;
+      }
+      const split = myEvents.split(myEvents.merge(snap.mine, snap.favEvents));
+      const patch = {};
+      if (this.data.user.upcoming !== split.upcoming.length) patch['user.upcoming'] = split.upcoming.length;
+      if (this.data.user.past !== split.past.length) patch['user.past'] = split.past.length;
+      if (this.data.statsLoading) patch.statsLoading = false;
+      if (Object.keys(patch).length) this.setData(patch);
     },
 
     login() {
@@ -100,45 +116,24 @@ Component({
         // back to the welcome page, before anonymous browsing starts.
         wx.reLaunch({ url: '/pages/welcome/welcome' });
       };
-      api.offboard().catch(() => null).then(finish);
-    },
-
-    startRealtimeWatches() {
-      if (!auth.isLoggedIn()) {
-        this.stopRealtimeWatches();
-        return;
-      }
-      this.startEventsWatch();
-    },
-
-    startEventsWatch() {
-      if (this._eventsWatcher) return;
-      this._eventsWatcher = realtime.startCollectionWatch({
-        collection: 'events',
-        where: { status: 'published' },
-        debounceMs: 350,
-        onRefresh: () => {
-          if (this._active) this.refreshEventStats(auth.isLoggedIn());
-        },
-        onError: () => {
-          this.stopEventsWatch();
-        },
+      // 清掉共享缓存,下个身份不会看到上一个身份的报名/收藏。
+      api.offboard().catch(() => null).then((res) => {
+        eventsStore.reset();
+        finish(res);
       });
-    },
-
-    stopEventsWatch() {
-      if (this._eventsWatcher && this._eventsWatcher.close) this._eventsWatcher.close();
-      this._eventsWatcher = null;
-    },
-
-    stopRealtimeWatches() {
-      this.stopEventsWatch();
     },
   },
 
   lifetimes: {
+    attached() {
+      this._unsubscribe = eventsStore.subscribe((snap) => this.applyEventStats(snap));
+    },
     detached() {
-      this.stopRealtimeWatches();
+      this.deactivate();
+      if (this._unsubscribe) {
+        this._unsubscribe();
+        this._unsubscribe = null;
+      }
     },
   },
 });
