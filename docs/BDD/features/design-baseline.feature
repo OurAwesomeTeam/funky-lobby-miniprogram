@@ -32,7 +32,7 @@
       | past       | user-profile               | pixelmatch |
       | adminMatch | heart-lobby-swipe          | pixelmatch |
       | adminMatch | heart-candidate-profile    | ssim       |
-      | adminMatch | heart-my-results           | pixelmatch |
+      | adminMatch | heart-likes                | pixelmatch |
       | adminMatch | admin-heart-lobby          | pixelmatch |
       | adminMatch | admin-heart-profile        | ssim       |
       | admin      | admin-workbench            | pixelmatch |

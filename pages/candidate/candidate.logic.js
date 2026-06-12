@@ -3,7 +3,7 @@ const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
 const heartMatchEvents = require('../../utils/heart-match-events.js');
 const heartProfileEvents = require('../../utils/heart-profile-events.js');
-const realtime = require('../../utils/realtime.js');
+const liveQuery = require('../../utils/live-query.js');
 
 function ageNumFromRange(ageRange) {
   // ageRange is like "27 岁 · 水瓶座"; pull the leading number.
@@ -182,7 +182,7 @@ module.exports = {
       const heart = findHeartView();
       if (heart && heart.continueAfterMatch) heart.continueAfterMatch();
     }
-    overlayRouter.replaceAll('/pages/my-heart/my-heart?tab=results');
+    overlayRouter.replaceAll('/pages/heart-likes/heart-likes');
   },
 
   // 路由层左缘右滑返回的提交动作(见 pages/home/home.js onOverlayEdgeTouchEnd):
@@ -191,17 +191,15 @@ module.exports = {
 
   startHeartProfileWatch() {
     if (this._heartProfileWatcher || !this.id) return;
-    this._heartProfileWatcher = realtime.startCollectionWatch({
+    this._heartProfileWatcher = liveQuery.subscribe({
       collection: 'heartProfiles',
       where: { _id: this.id, visible: true, status: 'published' },
-      debounceMs: 350,
-      onRefresh: () => this.load(),
-      onError: () => this.stopHeartProfileWatch(),
+      onData: () => this.load(),
     });
   },
 
   stopHeartProfileWatch() {
-    if (this._heartProfileWatcher && this._heartProfileWatcher.close) this._heartProfileWatcher.close();
+    if (this._heartProfileWatcher) this._heartProfileWatcher();
     this._heartProfileWatcher = null;
   },
 };

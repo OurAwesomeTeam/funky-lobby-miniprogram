@@ -50,7 +50,8 @@ function createHarness(overrides) {
   const adapter = {
     api: overrides.api || {},
     auth: overrides.auth || { isLoggedIn: () => true, ensureLogin: () => Promise.resolve(true) },
-    realtime: overrides.realtime || {},
+    liveQuery: overrides.liveQuery || {},
+    browseCache: overrides.browseCache,
     heartProfileEvents: overrides.heartProfileEvents || { currentVersion: () => 1 },
     heartMatchEvents: overrides.heartMatchEvents || { consumePendingMatch: () => null },
     getOpenid: overrides.getOpenid || (() => 'openid-me'),
@@ -469,15 +470,15 @@ async function testWatchRefreshesDeckOnChange() {
         return Promise.resolve([card(browseCount === 1 ? 'initial-target' : 'fresh-target')]);
       },
     },
-    realtime: {
-      startCollectionWatch(options) {
+    liveQuery: {
+      subscribe(options) {
         if (options.collection === 'attitudes') {
-          // 被动 Match 推送的 watch:本用例不关心,给个空句柄
-          return { close() {} };
+          // 被动 Match 推送的订阅:本用例不关心,给个空退订
+          return () => {};
         }
         assert.deepStrictEqual(options.where, { visible: true, status: 'published' });
         handlers = options;
-        return { close() { closeCount += 1; } };
+        return () => { closeCount += 1; };
       },
     },
   });
@@ -487,7 +488,7 @@ async function testWatchRefreshesDeckOnChange() {
   assert(handlers, 'watch should start');
   assert.strictEqual(view.current.id, 'initial-target');
 
-  handlers.onRefresh();
+  handlers.onData();
   await flushAll();
   assert.strictEqual(view.current.id, 'fresh-target');
   session.deactivate();
@@ -504,15 +505,15 @@ async function testIncomingMatchCelebratesForFirstLiker() {
       browseHeartProfiles() { return Promise.resolve([card('someone-else')]); },
       myMatches() { return Promise.resolve(matchesByCall[Math.min(matchCalls++, matchesByCall.length - 1)]); },
     },
-    realtime: {
-      startCollectionWatch(options) {
+    liveQuery: {
+      subscribe(options) {
         if (options.collection === 'attitudes') {
           // 自定义安全规则要求查询条件可被读规则覆盖:必须自限定到"指向我的来赞"
           assert.deepStrictEqual(options.where, { toOpenid: 'openid-me', attitude: 'like' });
           attitudesHandlers = options;
-          return { close() {} };
+          return () => {};
         }
-        return { close() {} };
+        return () => {};
       },
     },
   });
@@ -522,7 +523,7 @@ async function testIncomingMatchCelebratesForFirstLiker() {
   assert(attitudesHandlers, 'attitudes watch should start');
   assert.strictEqual(view.matchCelebrating, false);
 
-  attitudesHandlers.onRefresh(); // 对方回赞 → 互相列表出现 Daisy
+  attitudesHandlers.onData(); // 对方回赞 → 互相列表出现 Daisy
   await flushAll();
   assert.strictEqual(view.matchCelebrating, true, '先点赞方应被动收到庆祝层');
   assert.strictEqual(view.matchOrigin, '', '被动弹层属于划卡语境(次按钮=继续划动)');
@@ -539,13 +540,13 @@ async function testIncomingMatchClearsLoadError() {
       browseHeartProfiles() { return Promise.reject({ code: 500, msg: 'internal_error' }); },
       myMatches() { return Promise.resolve(matchesByCall[Math.min(matchCalls++, matchesByCall.length - 1)]); },
     },
-    realtime: {
-      startCollectionWatch(options) {
+    liveQuery: {
+      subscribe(options) {
         if (options.collection === 'attitudes') {
           attitudesHandlers = options;
-          return { close() {} };
+          return () => {};
         }
-        return { close() {} };
+        return () => {};
       },
     },
   });
@@ -555,7 +556,7 @@ async function testIncomingMatchClearsLoadError() {
   assert.strictEqual(view.loadError, true, '浏览失败应先进入加载失败态');
   assert.strictEqual(view.matchCelebrating, false);
 
-  attitudesHandlers.onRefresh(); // 对方回赞 → 互相列表出现 Daisy
+  attitudesHandlers.onData(); // 对方回赞 → 互相列表出现 Daisy
   await flushAll();
   assert.strictEqual(view.matchCelebrating, true, '失败态不应挡住被动庆祝层');
   assert.strictEqual(view.loadError, false, 'match 推送应清除加载失败态');
@@ -576,20 +577,20 @@ async function testLoadFailureUnderCelebrationKeepsScrim() {
       },
       myMatches() { return Promise.resolve(matchesByCall[Math.min(matchCalls++, matchesByCall.length - 1)]); },
     },
-    realtime: {
-      startCollectionWatch(options) {
+    liveQuery: {
+      subscribe(options) {
         if (options.collection === 'attitudes') {
           attitudesHandlers = options;
-          return { close() {} };
+          return () => {};
         }
-        return { close() {} };
+        return () => {};
       },
     },
   });
 
   session.activate();
   await flushAll();
-  attitudesHandlers.onRefresh(); // 对方回赞 → 庆祝层
+  attitudesHandlers.onData(); // 对方回赞 → 庆祝层
   await flushAll();
   assert.strictEqual(view.matchCelebrating, true);
 
@@ -599,25 +600,56 @@ async function testLoadFailureUnderCelebrationKeepsScrim() {
   assert.strictEqual(view.matchCelebrating, true, '庆祝层应保持显示');
 }
 
-async function testWatchRetriesWhenStartReturnsEmpty() {
+// 与"发现"页共享候选缓存:冷启动先用缓存渲染(不进 loading 骨架),
+// 后台刷新落地后覆盖并把新 deck 写回缓存。
+async function testDeckPrefillsFromSharedBrowseCache() {
+  let resolveBrowse;
+  const writes = [];
+  const { session, view } = createHarness({
+    api: {
+      browseHeartProfiles: () => new Promise((resolve) => { resolveBrowse = resolve; }),
+    },
+    browseCache: {
+      read: (openid) => (openid === 'openid-me' ? [card('cached-target')] : null),
+      write: (openid, list) => writes.push([openid, list]),
+      clear: () => {},
+    },
+  });
+
+  const pending = session.load();
+  assert.strictEqual(view.current.id, 'cached-target', '缓存应在 browse 返回前先渲染');
+  assert.strictEqual(view.loading, false, '有缓存时不进 loading 骨架');
+
+  resolveBrowse([card('fresh-target')]);
+  await pending;
+  assert.strictEqual(view.current.id, 'fresh-target', '后台刷新落地后覆盖缓存数据');
+  assert.strictEqual(writes.length, 1);
+  assert.strictEqual(writes[0][0], 'openid-me');
+  assert.strictEqual(writes[0][1][0].id, 'fresh-target');
+}
+
+// 传输层重试已收进 live-query;session 只需保证订阅不重复、退订彻底。
+async function testWatchSubscribesOnceAndUnsubscribes() {
   let starts = 0;
-  const { session, timers } = createHarness({
-    realtime: {
-      startCollectionWatch() {
+  let closes = 0;
+  const { session } = createHarness({
+    liveQuery: {
+      subscribe(options) {
+        if (options.collection !== 'heartProfiles') return () => {};
         starts += 1;
-        if (starts === 1) return null;
-        return { close() {} };
+        return () => { closes += 1; };
       },
     },
   });
   session.getDebugState().active = true;
 
   session.startHeartProfileWatch();
-  assert.strictEqual(starts, 1);
-  assert(timers[0], 'failed watch should schedule retry');
-  timers[0]();
-  assert.strictEqual(starts, 2);
-  assert(session.getDebugState().heartProfileWatcher, 'retry should create watcher');
+  session.startHeartProfileWatch();
+  assert.strictEqual(starts, 1, '重复 start 不应重复订阅');
+  assert(session.getDebugState().heartProfileWatcher, '订阅期间 watcher 字段保持真值');
+  session.stopHeartProfileWatch();
+  assert.strictEqual(closes, 1);
+  assert.strictEqual(session.getDebugState().heartProfileWatcher, null);
 }
 
 (async () => {
@@ -643,7 +675,8 @@ async function testWatchRetriesWhenStartReturnsEmpty() {
   await test('先点赞的一方在对方回赞后会被动收到庆祝层', testIncomingMatchCelebratesForFirstLiker);
   await test('加载失败态下收到 match 推送会清除失败态并庆祝', testIncomingMatchClearsLoadError);
   await test('庆祝层活跃期间后台加载失败不会顶掉弹层', testLoadFailureUnderCelebrationKeepsScrim);
-  await test('心动资料 watch 首次未启动时会重试', testWatchRetriesWhenStartReturnsEmpty);
+  await test('冷启动 deck 先用与发现页共享的候选缓存渲染', testDeckPrefillsFromSharedBrowseCache);
+  await test('心动资料 watch 订阅不重复、退订彻底', testWatchSubscribesOnceAndUnsubscribes);
   console.log('\nheartLobbySession: ' + passed + ' passed');
 })().catch((err) => {
   console.error(err);

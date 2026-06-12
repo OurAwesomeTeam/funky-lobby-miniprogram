@@ -23,8 +23,8 @@
       | register-success    |
       | profile             |
       | heart-deck          |
-      | my-heart-profile    |
-      | my-heart-results    |
+      | heart-my-profile    |
+      | heart-likes         |
       | admin-heart         |
       | heart-discover      |
       | candidate-matched   |

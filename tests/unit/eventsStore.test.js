@@ -1,6 +1,7 @@
 // Unit tests for utils/events-store.js — the activity-domain client data seam.
-// Runs under plain node; api/auth/realtime and timers are injected fakes, the
-// shared singleton (getSharedEventsStore) is not touched here.
+// Runs under plain node; api/auth/liveQuery are injected fakes, the shared
+// singleton (getSharedEventsStore) is not touched here. 订阅的重试/退避属于
+// live-query 层,由 liveQuery.test.js 覆盖。
 const assert = require('assert');
 const { createEventsStore } = require('../../utils/events-store.js');
 
@@ -30,7 +31,6 @@ function ev(id, extra) {
 function createHarness(overrides) {
   overrides = overrides || {};
   const calls = [];
-  const timers = [];
   const watches = [];
   const api = Object.assign({
     listEvents(opts) {
@@ -50,24 +50,19 @@ function createHarness(overrides) {
       return Promise.resolve({ name: 'Funky Lobby' });
     },
   }, overrides.api || {});
-  const realtime = overrides.realtime || {
-    startCollectionWatch(opts) {
-      const watch = { opts, closed: false, close() { this.closed = true; } };
+  const liveQuery = overrides.liveQuery || {
+    subscribe(opts) {
+      const watch = { opts, closed: false };
       watches.push(watch);
-      return watch;
+      return () => { watch.closed = true; };
     },
   };
   const store = createEventsStore({
     api,
     auth: overrides.auth || { isLoggedIn: () => true },
-    realtime,
-    setTimeout(cb, ms) {
-      timers.push({ cb, ms });
-      return { index: timers.length - 1 };
-    },
-    clearTimeout() {},
+    liveQuery,
   });
-  return { store, calls, timers, watches };
+  return { store, calls, watches };
 }
 
 async function testLoadFillsSnapshotAndDerivesFavIds() {
@@ -163,6 +158,11 @@ async function testActivateStartsWatchAndDeactivateStops() {
   assert.strictEqual(watches[0].closed, false, 'watch survives while one consumer remains');
   store.deactivate();
   assert.strictEqual(watches[0].closed, true, 'last deactivate closes the watch');
+
+  store.activate(); // 重新有消费方,重新订阅
+  await flushAll();
+  assert.strictEqual(watches.length, 2);
+  store.deactivate();
 }
 
 async function testWatchRefreshTriggersReload() {
@@ -178,29 +178,27 @@ async function testWatchRefreshTriggersReload() {
   store.activate();
   await flushAll();
   assert.strictEqual(listCalls, 1);
-  watches[0].opts.onRefresh();
+  watches[0].opts.onData();
   await flushAll();
   assert.strictEqual(listCalls, 2, 'watch push reloads the cache');
 }
 
-async function testWatchErrorSchedulesRetry() {
-  const { store, watches, timers } = createHarness();
-  store.activate();
-  await flushAll();
-  watches[0].opts.onError(new Error('watch down'));
-  assert.strictEqual(watches[0].closed, true);
-  assert.strictEqual(timers.length, 1, 'retry timer scheduled');
-  timers[0].cb();
-  assert.strictEqual(watches.length, 2, 'retry restarts the watch');
-}
-
-async function testWatchErrorAfterDeactivateDoesNotRetry() {
-  const { store, watches, timers } = createHarness();
+async function testWatchPushAfterDeactivateDoesNotReload() {
+  let listCalls = 0;
+  const { store, watches } = createHarness({
+    api: {
+      listEvents() {
+        listCalls += 1;
+        return Promise.resolve([ev('a')]);
+      },
+    },
+  });
   store.activate();
   await flushAll();
   store.deactivate();
-  watches[0].opts.onError(new Error('watch down'));
-  assert.strictEqual(timers.length, 0, 'no retry without active consumers');
+  watches[0].opts.onData();
+  await flushAll();
+  assert.strictEqual(listCalls, 1, 'no reload without active consumers');
 }
 
 async function testMarkFavoriteUpdatesCacheAndNotifies() {
@@ -252,8 +250,7 @@ async function testResetClearsCacheAndDiscardsInFlightLoad() {
   await test('subscribers are notified on load, unsubscribe works', testSubscribersNotifiedOnLoad);
   await test('activate starts the events watch, refcounted deactivate stops it', testActivateStartsWatchAndDeactivateStops);
   await test('watch push triggers a silent reload', testWatchRefreshTriggersReload);
-  await test('watch error schedules a retry that restarts the watch', testWatchErrorSchedulesRetry);
-  await test('watch error after deactivate does not retry', testWatchErrorAfterDeactivateDoesNotRetry);
+  await test('watch push after deactivate does not reload', testWatchPushAfterDeactivateDoesNotReload);
   await test('markFavorite patches the cache in place and notifies', testMarkFavoriteUpdatesCacheAndNotifies);
   await test('reset clears the cache and discards in-flight loads', testResetClearsCacheAndDiscardsInFlightLoad);
   console.log('\neventsStore: ' + passed + ' passed');

@@ -1,0 +1,8 @@
+<view class="screen">
+  <fl-topbar logo="{{true}}" caption="Funky Lobby" title="点赞"></fl-topbar>
+
+  <heart-mine class="fl-mine-host" id="heartMine" data-testid="heart-mine" init-tab="results" auto="{{true}}"></heart-mine>
+
+  <heart-subnav class="fl-mine-bottom" active="match"></heart-subnav>
+  <fl-tabbar class="fl-mine-bottom" active="heart"></fl-tabbar>
+</view>

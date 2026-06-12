@@ -42,12 +42,14 @@ function loadHeartView(stubs) {
   const authPath = path.join(ROOT, 'utils/auth.js');
   const cloudPath = path.join(ROOT, 'utils/cloud.js');
   const realtimePath = path.join(ROOT, 'utils/realtime.js');
+  const liveQueryPath = path.join(ROOT, 'utils/live-query.js');
+  const browseCachePath = path.join(ROOT, 'utils/heart-browse-cache.js');
   const overlayPath = path.join(ROOT, 'utils/overlay-router.js');
   const profileEventsPath = path.join(ROOT, 'utils/heart-profile-events.js');
   const matchEventsPath = path.join(ROOT, 'utils/heart-match-events.js');
   const sessionPath = path.join(ROOT, 'utils/heart-lobby-session.js');
 
-  [HEART_VIEW, apiPath, authPath, cloudPath, realtimePath, overlayPath, profileEventsPath, matchEventsPath, sessionPath].forEach(clearModule);
+  [HEART_VIEW, apiPath, authPath, cloudPath, realtimePath, liveQueryPath, browseCachePath, overlayPath, profileEventsPath, matchEventsPath, sessionPath].forEach(clearModule);
   stubModule(apiPath, stubs.api);
   stubModule(authPath, stubs.auth);
   stubModule(cloudPath, stubs.cloud || { available: () => false });
@@ -336,10 +338,10 @@ async function testLikeLastCardRefillsDeckAfterRemovingCurrent() {
   assert.strictEqual(view.data.current.id, 'fresh-target');
 }
 
-// NOTE: the in-deck "我的心动" bottom sheet was removed in the redesign — the
-// Mine panel (matches / profile) now opens via the Heart sub-nav as the
-// my-heart overlay, which owns its own login/profile gating. The former
-// openSheet() gating tests were retired with that flow.
+// NOTE: the in-deck bottom sheet was removed in the redesign — the heart-mine
+// panel now opens via the Heart sub-nav as the 点赞页/我的资料页 overlays,
+// which own their own profile gating. The former openSheet() gating tests
+// were retired with that flow.
 
 async function testCreateProfileButtonStillOpensEditorWhenMissing() {
   resetGlobals();
@@ -528,6 +530,7 @@ async function testProfileWatchRetriesWhenStartReturnsEmpty() {
         isLoggedIn: () => true,
         ensureLogin: () => Promise.resolve(true),
       },
+      cloud: { available: () => true },
       realtime: {
         startCollectionWatch() {
           starts += 1;
@@ -542,12 +545,12 @@ async function testProfileWatchRetriesWhenStartReturnsEmpty() {
 
     view.startHeartProfileWatch();
     assert.strictEqual(starts, 1);
-    assert.strictEqual(sessionState(view).heartProfileWatcher, null);
-    assert(retry, 'failed watch start should schedule a retry');
+    // live-query 语义:subscribe 立即返回退订句柄,引擎首启失败由 channel 内部退避重试
+    assert(sessionState(view).heartProfileWatcher, 'subscribe should hand back an unsubscribe handle');
+    assert(retry, 'failed engine start should schedule a retry inside live-query');
 
     retry();
     assert.strictEqual(starts, 2);
-    assert(sessionState(view).heartProfileWatcher, 'retry should create the watcher');
 
     view.stopHeartProfileWatch();
     assert.strictEqual(closeCount, 1);

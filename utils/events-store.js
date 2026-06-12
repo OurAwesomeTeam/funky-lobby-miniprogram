@@ -1,20 +1,17 @@
 // 活动域客户端数据 seam,与心动域 heart-lobby-session 同一模式:工厂接收可注入的
-// adapter(api / auth / realtime / 定时器),生产代码经 getSharedEventsStore() 取共享
-// 单例,单测注入假实现。与划卡 session 的差异:活动数据有多个消费方(发现页、我的
-// 活动页、个人主页统计),所以缓存放在这个共享 store 里,消费方经 subscribe 收变更
-// 通知,各自从 snapshot 派生自己的视图。
+// adapter(api / auth / liveQuery),生产代码经 getSharedEventsStore() 取共享单例,
+// 单测注入假实现。与划卡 session 的差异:活动数据有多个消费方(发现页、我的活动页、
+// 个人主页统计),所以缓存放在这个共享 store 里,消费方经 subscribe 收变更通知,
+// 各自从 snapshot 派生自己的视图。
 //
 // 行为约定:
 // - 缓存 + stale-while-revalidate:消费方 activate 时先用 snapshot 里的缓存同步渲染,
 //   store 同时在后台重拉;只有从未加载成功过(loaded=false)才需要显示 loading。
-// - events 集合 watch(status=published)推送变化即重拉;watch 出错按固定间隔重试,
-//   不像旧实现那样一次出错后永久停止。watch 只在有活跃消费方(引用计数>0)时运行。
+// - events 集合订阅(status=published)推送变化即重拉,订阅经 live-query seam,
+//   重试/退避/失败隔离都收在那里;订阅只在有活跃消费方(引用计数>0)时保持。
 // - favIds 由 favoriteEvents 文档派生:收藏列表里指向已删除活动的 id 本来就打不上
 //   标记,省掉一次 favoriteList 调用。
 // - 收藏切换走 markFavorite 就地改缓存并通知所有消费方,不等下一次网络往返。
-const DEFAULT_WATCH_REFRESH_MS = 350;
-const DEFAULT_WATCH_RETRY_MS = 1000;
-
 function errorText(e) {
   return (e && (e.msg || e.errMsg || e.message)) || '加载失败';
 }
@@ -27,11 +24,7 @@ function createEventsStore(adapter) {
   adapter = adapter || {};
   const api = adapter.api || {};
   const auth = adapter.auth || { isLoggedIn: () => false };
-  const realtime = adapter.realtime || {};
-  const watchRefreshMs = adapter.watchRefreshMs || DEFAULT_WATCH_REFRESH_MS;
-  const watchRetryMs = adapter.watchRetryMs || DEFAULT_WATCH_RETRY_MS;
-  const setTimeoutFn = adapter.setTimeout || setTimeout;
-  const clearTimeoutFn = adapter.clearTimeout || clearTimeout;
+  const liveQuery = adapter.liveQuery || {};
 
   const state = {
     loaded: false,
@@ -48,8 +41,7 @@ function createEventsStore(adapter) {
     // 代已变就丢弃,避免上一个身份的数据写回缓存。
     generation: 0,
     activeCount: 0,
-    watcher: null,
-    watchRetryTimer: null,
+    unsubscribeWatch: null,
     subscribers: [],
   };
 
@@ -145,43 +137,23 @@ function createEventsStore(adapter) {
     notify();
   }
 
-  function scheduleWatchRetry() {
-    if (!state.activeCount || state.watchRetryTimer) return;
-    state.watchRetryTimer = setTimeoutFn(() => {
-      state.watchRetryTimer = null;
-      if (state.activeCount > 0) startWatch();
-    }, watchRetryMs);
-  }
-
+  // 订阅经 live-query seam:channel 共享、重试/退避、失败隔离都在那一层,
+  // 这里只负责"推送即重拉"。
   function startWatch() {
-    if (state.watcher || state.watchRetryTimer) return;
-    const startCollectionWatch = realtime.startCollectionWatch || (() => null);
-    state.watcher = startCollectionWatch({
+    if (state.unsubscribeWatch) return;
+    const subscribeLive = liveQuery.subscribe || (() => null);
+    state.unsubscribeWatch = subscribeLive({
       collection: 'events',
       where: { status: 'published' },
-      debounceMs: watchRefreshMs,
-      onRefresh: () => {
+      onData: () => {
         if (state.activeCount > 0) load();
       },
-      onError: () => {
-        stopWatch();
-        scheduleWatchRetry();
-      },
     });
-    if (!state.watcher) scheduleWatchRetry();
   }
 
   function stopWatch() {
-    if (state.watcher && state.watcher.close) {
-      try {
-        state.watcher.close();
-      } catch (e) {}
-    }
-    state.watcher = null;
-    if (state.watchRetryTimer) {
-      clearTimeoutFn(state.watchRetryTimer);
-      state.watchRetryTimer = null;
-    }
+    if (typeof state.unsubscribeWatch === 'function') state.unsubscribeWatch();
+    state.unsubscribeWatch = null;
   }
 
   // 消费方可见时 activate、隐藏时 deactivate,引用计数维持 watch 的生命周期。
@@ -227,7 +199,7 @@ function getSharedEventsStore() {
     sharedStore = createEventsStore({
       api: require('./api.js'),
       auth: require('./auth.js'),
-      realtime: require('./realtime.js'),
+      liveQuery: require('./live-query.js'),
     });
   }
   return sharedStore;

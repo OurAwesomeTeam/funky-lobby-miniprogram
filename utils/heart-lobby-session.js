@@ -4,7 +4,6 @@ const DEFAULT_DECK_LIMIT = 30;
 const DEFAULT_EMPTY_DECK_REFRESH_MS = 5000;
 const DEFAULT_WATCH_REFRESH_MS = 350;
 const DEFAULT_WATCH_RETRY_MS = 1000;
-const DEFAULT_WATCH_READY_FALLBACK_MS = 1200;
 
 function noop() {}
 
@@ -49,15 +48,18 @@ function matchProfileFromCard(card) {
 function createHeartLobbySession(adapter) {
   adapter = adapter || {};
   const api = adapter.api || {};
-  const realtime = adapter.realtime || {};
+  const liveQuery = adapter.liveQuery || {};
+  // 与"发现"平铺页共享的候选缓存(utils/heart-browse-cache.js):deck 数组按
+  // 引用写入,splice 划卡即同步;无资料时清空。测试不注入时为惰性空实现。
+  const browseCache = adapter.browseCache || { read: () => null, write: noop, clear: noop };
   const heartProfileEvents = adapter.heartProfileEvents || { currentVersion: () => 0 };
   const heartMatchEvents = adapter.heartMatchEvents || { consumePendingMatch: () => null };
   const getOpenid = adapter.getOpenid || (() => null);
   const deckLimit = adapter.deckLimit || DEFAULT_DECK_LIMIT;
   const emptyDeckRefreshMs = adapter.emptyDeckRefreshMs || DEFAULT_EMPTY_DECK_REFRESH_MS;
   const watchRefreshMs = adapter.watchRefreshMs || DEFAULT_WATCH_REFRESH_MS;
+  // 仅用于「openid 未就绪时延后再订阅」的 domain 级重试;传输层重试在 live-query 内部。
   const watchRetryMs = adapter.watchRetryMs || DEFAULT_WATCH_RETRY_MS;
-  const watchReadyFallbackMs = adapter.watchReadyFallbackMs || DEFAULT_WATCH_READY_FALLBACK_MS;
   const setTimeoutFn = adapter.setTimeout || setTimeout;
   const clearTimeoutFn = adapter.clearTimeout || clearTimeout;
   const setIntervalFn = adapter.setInterval || setInterval;
@@ -75,9 +77,6 @@ function createHeartLobbySession(adapter) {
     profileActionPending: false,
     heartProfileWatcher: null,
     heartProfileWatchReady: false,
-    heartProfileWatchStarting: false,
-    heartProfileWatchRetryTimer: null,
-    heartProfileWatchReadyTimer: null,
     heartProfileWatchChangeCount: 0,
     heartProfileWatchRefreshCount: 0,
     emptyDeckRefreshTimer: null,
@@ -170,6 +169,17 @@ function createHeartLobbySession(adapter) {
       return Promise.resolve(false);
     }
     state.loadingDeck = true;
+    // 首次加载且"发现"页已拉过同一份候选:先用缓存渲染(不进 loading 骨架),
+    // 后台照常刷新覆盖。
+    if (!state.deck && !refresh) {
+      const cachedDeck = browseCache.read(getOpenid());
+      if (cachedDeck && cachedDeck.length) {
+        state.deck = cachedDeck.slice();
+        state.idx = 0;
+        render();
+        setViewState({ loading: false, needsProfile: false, loadError: false });
+      }
+    }
     if (!state.deck || refresh) {
       if (refresh) {
         state.deck = [];
@@ -187,12 +197,14 @@ function createHeartLobbySession(adapter) {
     return Promise.resolve(browse(deckLimit)).then((deck) => {
       state.deck = deck || [];
       state.idx = 0;
+      browseCache.write(getOpenid(), state.deck);
       state.profileVersionSeen = heartProfileEvents.currentVersion();
       render();
       setViewState({ loading: false, needsProfile: false, loadError: false });
       return true;
     }).catch((error) => {
       if (error && (error.msg === 'no_profile' || error.msg === 'logged_out')) {
+        browseCache.clear();
         showProfileRequired();
         return false;
       }
@@ -362,74 +374,37 @@ function createHeartLobbySession(adapter) {
     return Promise.resolve(true);
   }
 
-  function scheduleHeartProfileWatchRetry() {
-    if (state.heartProfileWatchRetryTimer) return;
-    state.heartProfileWatchRetryTimer = setTimeoutFn(() => {
-      state.heartProfileWatchRetryTimer = null;
-      if (state.active) startHeartProfileWatch();
-    }, watchRetryMs);
-  }
-
-  function markHeartProfileWatchReady() {
-    state.heartProfileWatchReady = true;
-    if (state.heartProfileWatchReadyTimer) {
-      clearTimeoutFn(state.heartProfileWatchReadyTimer);
-      state.heartProfileWatchReadyTimer = null;
-    }
-  }
-
-  function scheduleHeartProfileWatchReadyFallback() {
-    if (state.heartProfileWatchReadyTimer || state.heartProfileWatchReady) return;
-    state.heartProfileWatchReadyTimer = setTimeoutFn(() => {
-      state.heartProfileWatchReadyTimer = null;
-      if (state.heartProfileWatcher) markHeartProfileWatchReady();
-    }, watchReadyFallbackMs);
-  }
-
   function stopHeartProfileWatch() {
-    if (state.heartProfileWatcher && state.heartProfileWatcher.close) {
+    if (state.heartProfileWatcher) {
       try {
-        state.heartProfileWatcher.close();
+        state.heartProfileWatcher();
       } catch (e) {}
     }
     state.heartProfileWatcher = null;
     state.heartProfileWatchReady = false;
-    state.heartProfileWatchStarting = false;
-    if (state.heartProfileWatchRetryTimer) {
-      clearTimeoutFn(state.heartProfileWatchRetryTimer);
-      state.heartProfileWatchRetryTimer = null;
-    }
-    if (state.heartProfileWatchReadyTimer) {
-      clearTimeoutFn(state.heartProfileWatchReadyTimer);
-      state.heartProfileWatchReadyTimer = null;
-    }
   }
 
+  // 订阅 live-query channel;启停/重试/退避/ready 超时都在 live-query 内部,
+  // 这里只保留 e2e 可见的调试字段(watcher 真值、ready、change/refresh 计数)。
   function startHeartProfileWatch() {
-    if (state.heartProfileWatcher || state.heartProfileWatchStarting || state.heartProfileWatchRetryTimer) return;
-    state.heartProfileWatchStarting = true;
+    if (state.heartProfileWatcher) return;
     state.heartProfileWatchReady = false;
-    const startWatch = realtime.startCollectionWatch || (() => null);
-    state.heartProfileWatcher = startWatch({
+    const subscribe = liveQuery.subscribe || (() => null);
+    state.heartProfileWatcher = subscribe({
       collection: 'heartProfiles',
       where: { visible: true, status: 'published' },
       debounceMs: watchRefreshMs,
       onChange: () => {
         state.heartProfileWatchChangeCount += 1;
       },
-      onReady: markHeartProfileWatchReady,
-      onRefresh: () => {
+      onReady: () => {
+        state.heartProfileWatchReady = true;
+      },
+      onData: () => {
         state.heartProfileWatchRefreshCount += 1;
         refreshDeckFromProfileWatch();
       },
-      onError: () => {
-        stopHeartProfileWatch();
-        if (state.active) scheduleHeartProfileWatchRetry();
-      },
-    });
-    state.heartProfileWatchStarting = false;
-    if (state.heartProfileWatcher) scheduleHeartProfileWatchReadyFallback();
-    else if (state.active) scheduleHeartProfileWatchRetry();
+    }) || null;
   }
 
   function startEmptyDeckRefresh() {
@@ -451,7 +426,7 @@ function createHeartLobbySession(adapter) {
   // ── 被动 Match 推送(先点赞的一方):监听 attitudes 集合,对方回赞时互相关系
   // 在云端成立,这里感知后在划卡视图实时弹出庆祝层。需要 attitudes 配置自定义
   // 读规则(read: doc._openid == auth.openid || doc.toOpenid == auth.openid;
-  // 写权限保持服务端专属);未配置时 watch 静默失败重试,不影响任何主流程。──
+  // 写权限保持服务端专属);未配置时由 live-query 内部退避重试,不影响任何主流程。──
   function scheduleIncomingMatchWatchRetry() {
     if (!state.active || state.incomingMatchWatchRetryTimer) return;
     state.incomingMatchWatchRetryTimer = setTimeoutFn(() => {
@@ -464,28 +439,25 @@ function createHeartLobbySession(adapter) {
     if (state.incomingMatchWatcher || state.incomingMatchWatchRetryTimer) return;
     // 自定义安全规则要求客户端查询条件可被规则证明覆盖,裸查询会被拒:
     // 只监听"指向我的来赞"(toOpenid == 我)。本人发出的点赞不需要监听 ——
-    // matched 响应会主动促发 checkIncomingMatch。openid 未就绪时延后重试。
+    // matched 响应会主动促发 checkIncomingMatch。openid 未就绪时延后重试
+    // (这是 domain 级判断,传输层失败的重试在 live-query 内部)。
     const openid = getOpenid();
     if (!openid) {
       scheduleIncomingMatchWatchRetry();
       return;
     }
-    const startWatch = realtime.startCollectionWatch || (() => null);
-    state.incomingMatchWatcher = startWatch({
+    const subscribe = liveQuery.subscribe || (() => null);
+    state.incomingMatchWatcher = subscribe({
       collection: 'attitudes',
       where: { toOpenid: openid, attitude: 'like' },
       debounceMs: watchRefreshMs,
-      onRefresh: () => { checkIncomingMatch(); },
-      onError: () => {
-        stopIncomingMatchWatch();
-        scheduleIncomingMatchWatchRetry();
-      },
-    });
+      onData: () => { checkIncomingMatch(); },
+    }) || null;
     if (!state.incomingMatchWatcher) scheduleIncomingMatchWatchRetry();
   }
 
   function stopIncomingMatchWatch() {
-    if (state.incomingMatchWatcher && state.incomingMatchWatcher.close) state.incomingMatchWatcher.close();
+    if (state.incomingMatchWatcher) state.incomingMatchWatcher();
     state.incomingMatchWatcher = null;
     if (state.incomingMatchWatchRetryTimer) {
       clearTimeoutFn(state.incomingMatchWatchRetryTimer);

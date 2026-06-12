@@ -5,7 +5,7 @@
 // ready 谓词作用于该屏的"作用域"数据:
 //   kind:'view' → pages/home/home 内的视图组件元素(#view-x)的 data
 //   kind:'page' → 独立页面对象的 data
-//   scope:'mine' → heart-mine 组件元素的 data(my-heart 页内)
+//   scope:'mine' → heart-mine 组件元素的 data(点赞页/我的资料页内)
 const { EVENT_ID, HEART } = require('./fixtures');
 
 const SCREENS = {
@@ -64,12 +64,12 @@ const SCREENS = {
     ready: (d) => d.loading === false && !d.error && (d.people || []).length > 0,
   },
   '点赞页': {
-    route: '/pages/my-heart/my-heart?tab=results', kind: 'page', scope: 'mine',
+    route: '/pages/heart-likes/heart-likes', kind: 'page', scope: 'mine',
     seedDefaults: { currentProfile: true },
     ready: (d) => d.tab === 'results' && d.loading === false,
   },
   '我的资料页': {
-    route: '/pages/my-heart/my-heart?tab=profile', kind: 'page', scope: 'mine',
+    route: '/pages/heart-my-profile/heart-my-profile', kind: 'page', scope: 'mine',
     seedDefaults: { currentProfile: true },
     ready: (d) => d.tab === 'profile' && d.loading === false,
   },
@@ -97,8 +97,8 @@ const VISUAL_SCREENS = {
   'register-success': { route: `/pages/success/success?id=${EV}`, ready: (p, h) => h.waitForData(p, (d) => d.ev && d.venue, '报名成功视觉加载') },
   profile: { route: '/pages/profile/profile', ready: (p, h) => h.waitForData(p, (d) => d.loggedIn === true && d.statsLoading === false, '个人中心视觉加载') },
   'heart-deck': { route: '/pages/heart/heart', ready: (p, h) => h.waitForData(p, (d) => d.loading === false && d.needsProfile === false && d.current && d.current.displayName, '心动 Lobby 视觉加载').then(() => h.sleep(800)) },
-  'my-heart-profile': { route: '/pages/my-heart/my-heart', mine: true, ready: (p, h) => h.waitForMine(p, (d) => d.loading === false && d.tab === 'profile' && d.hasProfile === true, '我的心动资料视觉加载') },
-  'my-heart-results': { route: '/pages/my-heart/my-heart?tab=results', mine: true, ready: (p, h) => h.waitForMine(p, (d) => d.loading === false && d.tab === 'results' && d.stats && d.stats.matchCount === 1, '我的心动结果视觉加载') },
+  'heart-my-profile': { route: '/pages/heart-my-profile/heart-my-profile', mine: true, ready: (p, h) => h.waitForMine(p, (d) => d.loading === false && d.tab === 'profile' && d.hasProfile === true, '我的资料页视觉加载') },
+  'heart-likes': { route: '/pages/heart-likes/heart-likes', mine: true, ready: (p, h) => h.waitForMine(p, (d) => d.loading === false && d.tab === 'results' && d.stats && d.stats.matchCount === 1, '点赞页视觉加载') },
   'admin-heart': { route: '/pages/admin-heart/admin-heart', ready: (p, h) => h.waitForData(p, (d) => d.totalMatches === 1 && (d.matchPairs || []).length === 1, '管理员心动视觉加载') },
   'heart-discover': { route: '/pages/heart-discover/heart-discover', ready: (p, h) => h.waitForData(p, (d) => d.loading === false, '心动发现网格视觉加载') },
   'candidate-matched': { route: `/pages/candidate/candidate?id=${H.mutualTargetId}&matched=1`, ready: (p, h) => h.waitForData(p, (d) => d.c && d.c.displayName, '已 Match 资料视觉加载') },
@@ -125,13 +125,13 @@ const DESIGN_SCREENS = {
   'register-success': { route: '/pages/success/success?id=dj-night-1999', ready: (p, h) => h.waitForData(p, (d) => d.ev && d.venue, 'register-success') },
   'my-events-incoming': { route: '/pages/my-events/my-events?view=upcoming', ready: (p, h) => h.waitForData(p, (d) => d.loading === false, 'my-events-incoming') },
   'heart-discover-grid': { route: '/pages/heart-discover/heart-discover', ready: (p, h) => h.waitForData(p, (d) => d.loading === false, 'heart-discover-grid') },
-  'heart-my-profile': { route: '/pages/my-heart/my-heart', mine: true, ready: (p, h) => h.waitForMine(p, (d) => d.loading === false && d.tab === 'profile' && d.hasProfile === true, 'heart-my-profile') },
+  'heart-my-profile': { route: '/pages/heart-my-profile/heart-my-profile', mine: true, ready: (p, h) => h.waitForMine(p, (d) => d.loading === false && d.tab === 'profile' && d.hasProfile === true, 'heart-my-profile') },
   'heart-edit-profile': { route: '/pages/heart-edit/heart-edit', ready: (p, h) => h.waitForData(p, (d) => d.form && d.form.displayName, 'heart-edit-profile') },
   'my-events-past': { route: '/pages/my-events/my-events?view=past', ready: (p, h) => h.waitForData(p, (d) => d.view === 'past' && d.loading === false, 'my-events-past') },
   'user-profile': { route: '/pages/profile/profile', ready: (p, h) => h.waitForData(p, (d) => d.loggedIn === true && d.statsLoading === false, 'user-profile') },
   'heart-lobby-swipe': { route: '/pages/heart/heart', ready: (p, h) => h.waitForData(p, (d) => d.loading === false && d.needsProfile === false && d.current && d.current.displayName, 'heart-lobby-swipe').then(() => h.sleep(800)) },
   'heart-candidate-profile': { route: `/pages/candidate/candidate?id=${H.mutualTargetId}`, ready: (p, h) => h.waitForData(p, (d) => d.c && d.c.displayName, 'heart-candidate-profile') },
-  'heart-my-results': { route: '/pages/my-heart/my-heart?tab=results', mine: true, ready: (p, h) => h.waitForMine(p, (d) => d.loading === false && d.tab === 'results' && d.stats && d.stats.matchCount === 1, 'heart-my-results') },
+  'heart-likes': { route: '/pages/heart-likes/heart-likes', mine: true, ready: (p, h) => h.waitForMine(p, (d) => d.loading === false && d.tab === 'results' && d.stats && d.stats.matchCount === 1, 'heart-likes') },
   'admin-heart-lobby': { route: '/pages/admin-heart/admin-heart', ready: (p, h) => h.waitForData(p, (d) => d.totalMatches === 1 && (d.matchPairs || []).length === 1, 'admin-heart-lobby') },
   'admin-heart-profile': { route: `/pages/admin-heart-profile/admin-heart-profile?id=${H.mutualTargetId}`, ready: (p, h) => h.waitForData(p, (d) => d.c && d.c.displayName, 'admin-heart-profile') },
   'admin-workbench': { route: '/pages/admin/admin', ready: (p, h) => h.waitForData(p, (d) => d.venue || (d.events || []).length > 0, 'admin-workbench') },

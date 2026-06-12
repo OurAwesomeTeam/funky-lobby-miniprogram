@@ -29,7 +29,8 @@
       <overlay-success wx:if="{{item.route === 'pages/success/success'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-success>
       <overlay-my-events wx:if="{{item.route === 'pages/my-events/my-events'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-my-events>
       <overlay-candidate wx:if="{{item.route === 'pages/candidate/candidate'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-candidate>
-      <overlay-my-heart wx:if="{{item.route === 'pages/my-heart/my-heart'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-my-heart>
+      <overlay-heart-likes wx:if="{{item.route === 'pages/heart-likes/heart-likes'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-likes>
+      <overlay-heart-my-profile wx:if="{{item.route === 'pages/heart-my-profile/heart-my-profile'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-my-profile>
       <overlay-heart-discover wx:if="{{item.route === 'pages/heart-discover/heart-discover'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-discover>
       <overlay-heart-edit wx:if="{{item.route === 'pages/heart-edit/heart-edit'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-edit>
       <overlay-heart-wizard wx:if="{{item.route === 'pages/heart-wizard/heart-wizard'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-wizard>
