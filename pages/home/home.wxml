@@ -53,4 +53,8 @@
       ></view>
     </view>
   </block>
+
+  <!-- App 级 It's a Match! 庆祝层:DOM 顶层(z-900),盖过 overlay 栈与 tabbar,
+       任何界面收到配对都能弹。状态来自共享 heart-match-store。 -->
+  <match-takeover></match-takeover>
 </view>

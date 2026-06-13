@@ -1,0 +1,33 @@
+<!-- App 级 It's a Match! 全屏接管(z-900,盖过 overlay 栈/tabbar/全屏详情)。
+     fl-match-* 样式来自全局 styles/screens.wxss(app.wxss 已 @import)。 -->
+<view wx:if="{{celebrating}}" class="fl-match-scrim" data-testid="match-takeover-banner">
+  <view class="fl-match-hearts" aria-hidden="true">
+    <view
+      wx:for="{{matchHearts}}"
+      wx:key="k"
+      class="fl-match-heart"
+      style="left: {{item.l}}%; top: {{item.t}}%; width: {{item.s}}px; height: {{item.s}}px; transform: rotate({{item.r}}deg); opacity: {{item.o}};"></view>
+  </view>
+  <view class="fl-match-full">
+    <view class="fl-match-full__head">
+      <view class="fl-match-full__title">It's a Match!</view>
+      <view class="fl-match-full__sub">{{matchedName}} 与你点赞了彼此</view>
+    </view>
+    <view class="fl-match-full__photos">
+      <view class="fl-match-ava">
+        <!-- 续弹换人时按 URL 键控重建,避免新图加载完成前闪现上一个人的旧位图。 -->
+        <block wx:for="{{matchedPhoto ? [matchedPhoto] : []}}" wx:key="*this">
+          <image class="fl-fill-img" src="{{item}}" mode="aspectFill"></image>
+        </block>
+      </view>
+      <view class="fl-match-ava">
+        <image wx:if="{{mePhoto}}" class="fl-fill-img" src="{{mePhoto}}" mode="aspectFill"></image>
+      </view>
+    </view>
+    <view class="fl-match-full__actions">
+      <view class="fl-match-full__btn fl-match-full__btn--primary" data-testid="match-takeover-detail-button" catchtap="openMatched">查看 TA 的资料</view>
+      <view class="fl-match-full__btn fl-match-full__btn--ghost" data-testid="match-takeover-continue-button" catchtap="onContinue">继续</view>
+    </view>
+    <view class="fl-match-full__foot">在 Funky Lobby，你们找到了彼此 ✻</view>
+  </view>
+</view>

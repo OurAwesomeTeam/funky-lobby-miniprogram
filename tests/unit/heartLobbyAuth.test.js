@@ -46,17 +46,25 @@ function loadHeartView(stubs) {
   const browseCachePath = path.join(ROOT, 'utils/heart-browse-cache.js');
   const overlayPath = path.join(ROOT, 'utils/overlay-router.js');
   const profileEventsPath = path.join(ROOT, 'utils/heart-profile-events.js');
-  const matchEventsPath = path.join(ROOT, 'utils/heart-match-events.js');
+  const matchStorePath = path.join(ROOT, 'utils/heart-match-store.js');
   const sessionPath = path.join(ROOT, 'utils/heart-lobby-session.js');
 
-  [HEART_VIEW, apiPath, authPath, cloudPath, realtimePath, liveQueryPath, browseCachePath, overlayPath, profileEventsPath, matchEventsPath, sessionPath].forEach(clearModule);
+  [HEART_VIEW, apiPath, authPath, cloudPath, realtimePath, liveQueryPath, browseCachePath, overlayPath, profileEventsPath, matchStorePath, sessionPath].forEach(clearModule);
   stubModule(apiPath, stubs.api);
   stubModule(authPath, stubs.auth);
   stubModule(cloudPath, stubs.cloud || { available: () => false });
   if (stubs.realtime) stubModule(realtimePath, stubs.realtime);
   stubModule(overlayPath, stubs.overlayRouter || { open() {} });
   stubModule(profileEventsPath, stubs.heartProfileEvents || { currentVersion: () => 1 });
-  stubModule(matchEventsPath, stubs.heartMatchEvents || { consumePendingMatch: () => null });
+  // 庆祝层已 app 级:heart 视图与会话经 heart-match-store 喂 Match。注入惰性假 store。
+  const fakeMatchStore = stubs.matchStore || {
+    hasLikedMe: () => false,
+    enqueueOrShowMatch: () => true,
+    checkIncomingMatch: () => Promise.resolve(false),
+    retract: () => {},
+    dismiss: () => {},
+  };
+  stubModule(matchStorePath, { getSharedHeartMatchStore: () => fakeMatchStore });
 
   const toasts = stubs.toasts || [];
   global.wx = {
@@ -293,7 +301,7 @@ async function testDetailBlockRemovesMatchingCurrentCardOnly() {
     },
   });
   setDeck(view, [card('block-target'), card('next-target')], 0);
-  view.setData({ hasMatch: true, matchCelebrating: true, matchActionPending: false });
+  view.setData({ matchActionPending: false });
 
   assert.strictEqual(view.blockProfileFromDetail('other-target'), false);
   assert.deepStrictEqual(sessionState(view).deck.map((item) => item.id), ['block-target', 'next-target']);
@@ -303,8 +311,6 @@ async function testDetailBlockRemovesMatchingCurrentCardOnly() {
   assert.deepStrictEqual(sessionState(view).deck.map((item) => item.id), ['next-target']);
   assert.strictEqual(sessionState(view).idx, 0);
   assert.strictEqual(view.data.current.id, 'next-target');
-  assert.strictEqual(view.data.hasMatch, false);
-  assert.strictEqual(view.data.matchCelebrating, false);
 }
 
 async function testLikeLastCardRefillsDeckAfterRemovingCurrent() {

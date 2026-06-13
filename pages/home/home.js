@@ -14,6 +14,8 @@ const ALL_VIEWS = ['discover', 'heart', 'profile', 'admin', 'admin-heart'];
 const store = require('../../utils/store.js');
 const session = require('../../utils/session.js');
 const overlayRouter = require('../../utils/overlay-router.js');
+// App 级庆祝层 store:home 全程挂载,激活它让"对方回赞"的检测在任何界面都常驻。
+const matchStore = require('../../utils/heart-match-store.js').getSharedHeartMatchStore();
 const OVERLAY_DURATION = 260;
 // 左缘右滑返回:松手时向右拖动达到该距离(px)才提交返回,否则回弹。
 const OVERLAY_EDGE_COMMIT_PX = 70;
@@ -58,6 +60,8 @@ Page({
     Promise.resolve(app && app.ready).then(() => {
       this.syncAccessView();
       this.activateCurrent();
+      // openid 就绪后激活 app 级庆祝层检测(attitudes watch 全程常驻)。
+      this.activateMatchStore();
     });
   },
 
@@ -67,11 +71,30 @@ Page({
     if (this._ready) {
       this.syncAccessView();
       this.activateCurrent();
+      this.activateMatchStore();
     }
   },
 
   onHide() {
     this.deactivateCurrent();
+    this.deactivateMatchStore();
+  },
+
+  onUnload() {
+    this.deactivateMatchStore();
+  },
+
+  // 庆祝层 store 引用计数:与 view 激活去重一样,onShow 可能多次触发,自记一位
+  // 防重复增计数。
+  activateMatchStore() {
+    if (this._matchActive) return;
+    this._matchActive = true;
+    matchStore.activate();
+  },
+  deactivateMatchStore() {
+    if (!this._matchActive) return;
+    this._matchActive = false;
+    matchStore.deactivate();
   },
 
   // The core fix: target view is already mounted + composited (just `hidden`),

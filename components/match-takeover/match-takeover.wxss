@@ -1,0 +1,2 @@
+/* 庆祝层样式全部来自全局 styles/screens.wxss(fl-match-*),app.wxss 已 @import,
+   apply-shared 隔离下可直接命中。此处留空以便将来放组件私有微调。 */

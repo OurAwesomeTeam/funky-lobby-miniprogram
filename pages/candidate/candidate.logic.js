@@ -1,9 +1,9 @@
 const api = require('../../utils/api.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
-const heartMatchEvents = require('../../utils/heart-match-events.js');
 const heartProfileEvents = require('../../utils/heart-profile-events.js');
 const heartRelationsStore = require('../../utils/heart-relations-store.js').getSharedHeartRelationsStore();
+const matchStore = require('../../utils/heart-match-store.js').getSharedHeartMatchStore();
 const liveQuery = require('../../utils/live-query.js');
 
 function ageNumFromRange(ageRange) {
@@ -105,15 +105,15 @@ module.exports = {
         // 新点的赞进"赞过谁"(或直接成 Match):后台重拉共享关系缓存。
         heartRelationsStore.load();
         if (r && r.matched) {
-          // 只携带导航上下文;弹层本身由心动会话的统一 Match 通知机制触发。
-          heartMatchEvents.setPendingMatch({ profileId: this.id, origin: this.origin });
-          // 非划卡来源:立即切到心动 Lobby 展示庆祝弹层(弹层集中渲染在心动视图,
-          // 次按钮"返回上一页"会带用户回来源页 —— 对齐设计原型)。
-          if (this.origin) {
-            const overlayRouter = require('../../utils/overlay-router.js');
-            overlayRouter.toHomeView('heart');
-            return;
-          }
+          // 庆祝层 app 级:直接喂共享 store,就地弹在 candidate 之上(z-900),
+          // 无需再把上下文带去心动视图(pendingMatch/toHomeView 已退役)。
+          const c = this.data && this.data.c;
+          const matched = r.profile || {
+            profileId: this.id,
+            displayName: (c && c.displayName) || '',
+            photo: (c && c.photo) || '',
+          };
+          matchStore.enqueueOrShowMatch(matched);
         }
         this.back();
       })
@@ -153,12 +153,9 @@ module.exports = {
         // 共享关系缓存就地剔除:回到点赞页时列表已是取消后的样子,不等重拉。
         if (this.relation === 'matched') heartRelationsStore.removeMatch(this.id);
         else heartRelationsStore.removeLiked(this.id);
-        // Unliking from the match flow unmakes the match — dismiss the deck's
-        // celebration so 滑卡 doesn't replay it.
-        if (this.fromHeart && this.relation === 'matched') {
-          const heart = findHeartView();
-          if (heart && heart.continueAfterMatch) heart.continueAfterMatch();
-        }
+        // 取消配对解除互赞:关闭 app 级庆祝层(若还在显示),牌堆刷新由 markChanged
+        // 在下次心动视图 activate 时整组完成。
+        if (this.relation === 'matched') matchStore.dismiss();
         this.back();
       })
       .catch((e) => {
@@ -183,14 +180,10 @@ module.exports = {
 
   // Bottom 返回 pill. Per design screen 07 (已 Match 对象的资料页), a mutual
   // match's detail page returns to 点赞 → 我的 Match rather than the screen it
-  // came from. Arriving from the It's-a-Match takeover also dismisses the
-  // deck's celebration so switching back to 滑卡 doesn't replay it.
+  // came from. 庆祝层 app 级,顺手关闭(若还在显示)。
   backFromDetail() {
     if (this.relation !== 'matched') { this.back(); return; }
-    if (this.fromHeart) {
-      const heart = findHeartView();
-      if (heart && heart.continueAfterMatch) heart.continueAfterMatch();
-    }
+    matchStore.dismiss();
     overlayRouter.replaceAll('/pages/heart-likes/heart-likes');
   },
 

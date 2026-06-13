@@ -41,19 +41,29 @@ function createHarness(overrides) {
     empty: false,
     needsProfile: false,
     loadError: false,
-    matchCelebrating: false,
     matchActionPending: false,
   }, overrides.view || {});
   const calls = [];
   const timers = [];
   const intervals = [];
+  // 庆祝层已移到 app 级 heart-match-store;会话只把 Match 喂给它。注入假 store
+  // 记录调用,likedMe 控制乐观判定。
+  const matchCalls = [];
+  const liked = new Set(overrides.likedMe || []);
+  const matchStore = overrides.matchStore || {
+    hasLikedMe(openid) { return liked.has(openid); },
+    enqueueOrShowMatch(p) { matchCalls.push(['enqueueOrShowMatch', p]); return true; },
+    checkIncomingMatch() { matchCalls.push(['checkIncomingMatch']); return Promise.resolve(false); },
+    retract(id, openid) { matchCalls.push(['retract', id, openid]); },
+    dismiss() { matchCalls.push(['dismiss']); },
+  };
   const adapter = {
     api: overrides.api || {},
     auth: overrides.auth || { isLoggedIn: () => true, ensureLogin: () => Promise.resolve(true) },
     liveQuery: overrides.liveQuery || {},
     browseCache: overrides.browseCache,
     heartProfileEvents: overrides.heartProfileEvents || { currentVersion: () => 1 },
-    heartMatchEvents: overrides.heartMatchEvents || { consumePendingMatch: () => null },
+    matchStore,
     getOpenid: overrides.getOpenid || (() => 'openid-me'),
     getViewState: () => view,
     setViewState(patch) {
@@ -75,7 +85,7 @@ function createHarness(overrides) {
     clearInterval() {},
   };
   const session = createHeartLobbySession(adapter);
-  return { session, view, calls, timers, intervals };
+  return { session, view, calls, timers, intervals, matchCalls, liked };
 }
 
 function setDeck(session, view, deck, idx) {
@@ -231,35 +241,32 @@ async function testLikeLastCardRefillsDeck() {
 
 // 统一机制:点赞响应 matched 不再直弹,而是促发 checkIncomingMatch(与先点赞方
 // 同一条通知路径),互相列表出现新成员 → 弹层接管(保留当前卡语义不变)。
+// 庆祝层已 app 级:会话只把 Match 喂给 store(enqueueOrShowMatch)+ 背景核对,
+// 并推进牌堆(matched 也推进,庆祝层不再依赖保留当前卡)。
 async function testMatchedKeepsCurrentCard() {
-  let liked = false;
-  const { session, view } = createHarness({
+  const { session, view, matchCalls } = createHarness({
     api: {
       myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
       browseHeartProfiles: () => Promise.resolve([card('like-target'), card('next-target')]),
       likeHeartUser() {
-        liked = true;
         return Promise.resolve({
           matched: true,
           profile: { profileId: 'like-target', displayName: 'Match', gender: 'female', photo: '/m.jpg' },
         });
       },
-      myMatches() {
-        return Promise.resolve(liked
-          ? [{ profileId: 'like-target', displayName: 'Match', gender: 'female', photo: '/m.jpg' }]
-          : []);
-      },
     },
   });
-  session.activate(); // 基线:点赞前互相列表为空
-  await flushAll();
   setDeck(session, view, [card('like-target'), card('next-target')], 0);
 
-  session.likeCurrent();
-  await flushAll();
-  assert.strictEqual(view.matchCelebrating, true);
-  assert.strictEqual(view.current.id, 'like-target');
-  assert.deepStrictEqual(session.getDebugState().deck.map((item) => item.id), ['like-target', 'next-target']);
+  await session.likeCurrent();
+  assert.deepStrictEqual(
+    matchCalls.filter((c) => c[0] === 'enqueueOrShowMatch').map((c) => c[1].profileId),
+    ['like-target'],
+    '命中互赞应把对方资料喂给 store',
+  );
+  assert(matchCalls.some((c) => c[0] === 'checkIncomingMatch'), '背景再核对一次并发 Match');
+  assert.strictEqual(view.current.id, 'next-target', 'matched 也推进牌堆');
+  assert.deepStrictEqual(session.getDebugState().deck.map((item) => item.id), ['next-target']);
 }
 
 // 点赞结果贯通返回:成功 resolve true(详情页滑出动画据此前进),
@@ -296,32 +303,6 @@ async function testLikeFailureResolvesFalseWithToast() {
     true,
     '点赞失败必须有可见提示',
   );
-}
-
-async function testLikeMatchedResolvesTrueAfterCelebration() {
-  let liked = false;
-  const { session, view } = createHarness({
-    api: {
-      myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-      browseHeartProfiles: () => Promise.resolve([card('like-target'), card('next-target')]),
-      likeHeartUser() {
-        liked = true;
-        return Promise.resolve({ matched: true });
-      },
-      myMatches() {
-        return Promise.resolve(liked
-          ? [{ profileId: 'like-target', displayName: 'Match', gender: 'female', photo: '/m.jpg' }]
-          : []);
-      },
-    },
-  });
-  session.activate();
-  await flushAll();
-  setDeck(session, view, [card('like-target'), card('next-target')], 0);
-
-  const result = await session.likeCurrent();
-  assert.strictEqual(result, true, '互相心动也属点赞成行');
-  assert.strictEqual(view.matchCelebrating, true, '结果落定时庆祝态应已就绪');
 }
 
 // 取消点赞/点赞/屏蔽/资料保存都会 markChanged():存活中的会话(非重建)必须在
@@ -494,111 +475,6 @@ async function testWatchRefreshesDeckOnChange() {
   assert.strictEqual(closeCount, 1);
 }
 
-// 先点赞的一方:对方回赞后,attitudes watch 感知互相列表出现新成员 → 被动弹出庆祝层。
-async function testIncomingMatchCelebratesForFirstLiker() {
-  let attitudesHandlers = null;
-  const matchesByCall = [[], [{ profileId: 'p-daisy', displayName: 'Daisy 戴茜', photo: 'x.jpg' }]];
-  let matchCalls = 0;
-  const { session, view } = createHarness({
-    api: {
-      browseHeartProfiles() { return Promise.resolve([card('someone-else')]); },
-      myMatches() { return Promise.resolve(matchesByCall[Math.min(matchCalls++, matchesByCall.length - 1)]); },
-    },
-    liveQuery: {
-      subscribe(options) {
-        if (options.collection === 'attitudes') {
-          // 自定义安全规则要求查询条件可被读规则覆盖:必须自限定到"指向我的来赞"
-          assert.deepStrictEqual(options.where, { toOpenid: 'openid-me', attitude: 'like' });
-          attitudesHandlers = options;
-          return () => {};
-        }
-        return () => {};
-      },
-    },
-  });
-
-  session.activate(); // 基线:互相列表为空
-  await flushAll();
-  assert(attitudesHandlers, 'attitudes watch should start');
-  assert.strictEqual(view.matchCelebrating, false);
-
-  attitudesHandlers.onData(); // 对方回赞 → 互相列表出现 Daisy
-  await flushAll();
-  assert.strictEqual(view.matchCelebrating, true, '先点赞方应被动收到庆祝层');
-  assert.strictEqual(view.matchOrigin, '', '被动弹层属于划卡语境(次按钮=继续划动)');
-  assert.strictEqual((view.current && view.current.id), 'p-daisy');
-}
-
-// 组合回归(merge):加载失败态下收到 match 推送 → 庆祝层取代加载失败态。
-async function testIncomingMatchClearsLoadError() {
-  let attitudesHandlers = null;
-  const matchesByCall = [[], [{ profileId: 'p-daisy', displayName: 'Daisy 戴茜', photo: 'x.jpg' }]];
-  let matchCalls = 0;
-  const { session, view } = createHarness({
-    api: {
-      browseHeartProfiles() { return Promise.reject({ code: 500, msg: 'internal_error' }); },
-      myMatches() { return Promise.resolve(matchesByCall[Math.min(matchCalls++, matchesByCall.length - 1)]); },
-    },
-    liveQuery: {
-      subscribe(options) {
-        if (options.collection === 'attitudes') {
-          attitudesHandlers = options;
-          return () => {};
-        }
-        return () => {};
-      },
-    },
-  });
-
-  session.activate();
-  await flushAll();
-  assert.strictEqual(view.loadError, true, '浏览失败应先进入加载失败态');
-  assert.strictEqual(view.matchCelebrating, false);
-
-  attitudesHandlers.onData(); // 对方回赞 → 互相列表出现 Daisy
-  await flushAll();
-  assert.strictEqual(view.matchCelebrating, true, '失败态不应挡住被动庆祝层');
-  assert.strictEqual(view.loadError, false, 'match 推送应清除加载失败态');
-  assert.strictEqual((view.current && view.current.id), 'p-daisy');
-}
-
-// 组合回归(merge):庆祝层活跃期间后台加载失败不得把弹层顶掉(同 render 的约定)。
-async function testLoadFailureUnderCelebrationKeepsScrim() {
-  let fail = false;
-  let attitudesHandlers = null;
-  const matchesByCall = [[], [{ profileId: 'p-daisy', displayName: 'Daisy 戴茜', photo: 'x.jpg' }]];
-  let matchCalls = 0;
-  const { session, view } = createHarness({
-    api: {
-      browseHeartProfiles() {
-        if (fail) return Promise.reject({ code: 500, msg: 'internal_error' });
-        return Promise.resolve([card('someone-else')]);
-      },
-      myMatches() { return Promise.resolve(matchesByCall[Math.min(matchCalls++, matchesByCall.length - 1)]); },
-    },
-    liveQuery: {
-      subscribe(options) {
-        if (options.collection === 'attitudes') {
-          attitudesHandlers = options;
-          return () => {};
-        }
-        return () => {};
-      },
-    },
-  });
-
-  session.activate();
-  await flushAll();
-  attitudesHandlers.onData(); // 对方回赞 → 庆祝层
-  await flushAll();
-  assert.strictEqual(view.matchCelebrating, true);
-
-  fail = true;
-  await session.load({ refresh: true, silent: true }); // 弹层下的后台刷新失败
-  assert.strictEqual(view.loadError, false, '庆祝层活跃期间失败不得切到失败态');
-  assert.strictEqual(view.matchCelebrating, true, '庆祝层应保持显示');
-}
-
 // 与"发现"页共享候选缓存:冷启动先用缓存渲染(不进 loading 骨架),
 // 后台刷新落地后覆盖并把新 deck 写回缓存。
 async function testDeckPrefillsFromSharedBrowseCache() {
@@ -651,187 +527,8 @@ async function testWatchSubscribesOnceAndUnsubscribes() {
   assert.strictEqual(session.getDebugState().heartProfileWatcher, null);
 }
 
-// 候选卡带对方 _openid(服务端 publicProfile 保留),本地抢先判定的基石。
-function deckCard(id, openid) {
-  return Object.assign(card(id), { _openid: openid });
-}
-
-// 捕获 attitudes watch 回调的 harness:用 onChange 喂 likedMeOpenids、onData 促发核对。
-function matchHarness(api) {
-  const handlers = {};
-  const h = createHarness({
-    api,
-    liveQuery: {
-      subscribe(options) {
-        if (options.collection === 'attitudes') { Object.assign(handlers, options); return () => {}; }
-        return () => {};
-      },
-    },
-  });
-  return Object.assign(h, { attitudes: handlers });
-}
-
-// 问题一:本地命中"谁喜欢了我"名单 → 点击那一刻就弹,不等任何网络回复。
-async function testOptimisticMatchShowsBeforeNetwork() {
-  const { session, view, attitudes } = matchHarness({
-    myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-    browseHeartProfiles: () => Promise.resolve([]),
-    myMatches: () => Promise.resolve([]),
-    likeHeartUser: () => new Promise(() => {}), // 永不 resolve:证明弹层不靠网络回复
-  });
-  session.activate();
-  await flushAll();
-  attitudes.onChange({ data: [{ _openid: 'oa' }] }); // 本地名单:A 喜欢了我
-  setDeck(session, view, [deckCard('a', 'oa'), card('b')], 0);
-
-  session.likeCurrent(); // 不 await:乐观弹层是同步的,先于资料门禁与 like 写入
-  assert.strictEqual(view.matchCelebrating, true, '命中本地名单应在点击那一刻弹层');
-  assert.strictEqual(view.current.id, 'a');
-}
-
-// 名单没命中但服务端确认 Match → 退化为用 like 响应弹(不靠二次 myMatches 查询)。
-async function testServerConfirmedMatchShowsFromResponse() {
-  const { session, view } = matchHarness({
-    myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-    browseHeartProfiles: () => Promise.resolve([]),
-    myMatches: () => Promise.resolve([]), // 故意为空:证明不靠 myMatches
-    likeHeartUser: () => Promise.resolve({ matched: true, profile: { profileId: 'a', displayName: 'A', photo: 'x' } }),
-  });
-  session.activate();
-  await flushAll();
-  setDeck(session, view, [deckCard('a', 'oa'), card('b')], 0); // likedMeOpenids 为空 → 非乐观
-
-  await session.likeCurrent();
-  assert.strictEqual(view.matchCelebrating, true);
-  assert.strictEqual(view.current.id, 'a');
-}
-
-// 乐观误判(对方在点击前一瞬撤回喜欢):先弹后撤,牌堆照常推进,名单剔除该 openid。
-async function testOptimisticMatchRetractsOnServerMismatch() {
-  const { session, view, attitudes } = matchHarness({
-    myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-    browseHeartProfiles: () => Promise.resolve([]),
-    myMatches: () => Promise.resolve([]),
-    likeHeartUser: () => Promise.resolve({ matched: false }), // 对方已撤回 → 不是 Match
-  });
-  session.activate();
-  await flushAll();
-  attitudes.onChange({ data: [{ _openid: 'oa' }] });
-  setDeck(session, view, [deckCard('a', 'oa'), card('b')], 0);
-
-  await session.likeCurrent();
-  assert.strictEqual(view.matchCelebrating, false, '误判应撤回乐观弹层');
-  assert.strictEqual(view.current.id, 'b', '撤回后牌堆照常推进一张');
-  assert.strictEqual(session.getDebugState().likedMeOpenids.has('oa'), false, '误判的 openid 应从名单剔除');
-}
-
-// 问题二:并发两个 Match 依次弹 —— 第一弹后第二入队,继续划动逐个弹出,队空才回牌堆。
-async function testConcurrentMatchesQueueAndDrain() {
-  const matchesByCall = [[], [{ profileId: 'pa', displayName: 'A', photo: 'x' }],
-    [{ profileId: 'pa', displayName: 'A', photo: 'x' }, { profileId: 'pb', displayName: 'B', photo: 'x' }]];
-  let calls = 0;
-  const { session, view, attitudes } = matchHarness({
-    browseHeartProfiles: () => Promise.resolve([card('d1'), card('d2')]),
-    myMatches: () => Promise.resolve(matchesByCall[Math.min(calls++, matchesByCall.length - 1)]),
-  });
-  session.activate();
-  await flushAll();
-
-  attitudes.onData(); // 第一个 Match A
-  await flushAll();
-  assert.strictEqual(view.matchCelebrating, true);
-  assert.strictEqual(view.current.id, 'pa');
-
-  attitudes.onData(); // 第二个 Match B —— 已有层在显示,入队
-  await flushAll();
-  assert.strictEqual(view.current.id, 'pa', 'B 到达时仍显示 A');
-  assert.deepStrictEqual(session.getDebugState().matchQueue.map((p) => p.profileId), ['pb']);
-
-  session.continueOrShowNextMatch(); // 出队 → 弹 B
-  assert.strictEqual(view.current.id, 'pb');
-  assert.strictEqual(session.getDebugState().matchQueue.length, 0);
-
-  session.continueOrShowNextMatch(); // 队空 → 回牌堆
-  assert.strictEqual(view.matchCelebrating, false);
-}
-
-// 单次核对返回多个新 Match:显示第一个,其余入队。
-async function testMultipleFreshInOneCheckQueueRest() {
-  const matchesByCall = [[], [{ profileId: 'pa', displayName: 'A', photo: 'x' }, { profileId: 'pb', displayName: 'B', photo: 'x' }]];
-  let calls = 0;
-  const { session, view, attitudes } = matchHarness({
-    browseHeartProfiles: () => Promise.resolve([card('d1')]),
-    myMatches: () => Promise.resolve(matchesByCall[Math.min(calls++, matchesByCall.length - 1)]),
-  });
-  session.activate();
-  await flushAll();
-
-  attitudes.onData(); // 一次返回 A、B 两个新 Match
-  await flushAll();
-  assert.strictEqual(view.matchCelebrating, true);
-  assert.strictEqual(view.current.id, 'pa');
-  assert.deepStrictEqual(session.getDebugState().matchQueue.map((p) => p.profileId), ['pb']);
-}
-
-// continueAfterMatch(撤销/离开语义,candidate 页与"返回上一页"共用)不消费队列。
-async function testContinueAfterMatchDoesNotDrainQueue() {
-  const matchesByCall = [[], [{ profileId: 'pa', displayName: 'A', photo: 'x' }, { profileId: 'pb', displayName: 'B', photo: 'x' }]];
-  let calls = 0;
-  const { session, view, attitudes } = matchHarness({
-    browseHeartProfiles: () => Promise.resolve([card('d1'), card('d2')]),
-    myMatches: () => Promise.resolve(matchesByCall[Math.min(calls++, matchesByCall.length - 1)]),
-  });
-  session.activate();
-  await flushAll();
-  attitudes.onData();
-  await flushAll();
-  assert.deepStrictEqual(session.getDebugState().matchQueue.map((p) => p.profileId), ['pb']);
-
-  session.continueAfterMatch(); // 撤销/离开:关闭当前层但不消费队列
-  assert.strictEqual(view.matchCelebrating, false);
-  assert.deepStrictEqual(session.getDebugState().matchQueue.map((p) => p.profileId), ['pb'], '队列应原样保留');
-}
-
-// 单层锁:被动 Match 在本人点赞往返期间抢先弹出,本人这次 Match 入队而非顶掉对方。
-async function testLockQueuesOwnMatchWhenPassivePreempts() {
-  let resolveLike;
-  let matchesNow = [];
-  const { session, view, attitudes } = matchHarness({
-    myHeartProfile: () => Promise.resolve({ _id: 'mine' }),
-    browseHeartProfiles: () => Promise.resolve([]),
-    myMatches: () => Promise.resolve(matchesNow.slice()),
-    likeHeartUser: () => new Promise((r) => { resolveLike = r; }),
-  });
-  session.activate();
-  await flushAll();
-  setDeck(session, view, [deckCard('a', 'oa'), card('next')], 0); // 非乐观:名单里没有 oa
-
-  session.likeCurrent(); // 进入往返等待(matchCelebrating 此刻为 false)
-  await flushAll();
-  matchesNow = [{ profileId: 'pc', displayName: 'C', photo: 'x' }];
-  attitudes.onData(); // 往返期间对方 C 回赞抢先弹出
-  await flushAll();
-  assert.strictEqual(view.matchCelebrating, true);
-  assert.strictEqual(view.current.id, 'pc', '被动 Match C 抢先占台');
-
-  matchesNow = [{ profileId: 'pc', displayName: 'C', photo: 'x' }, { profileId: 'a', displayName: 'A', photo: 'x' }];
-  resolveLike({ matched: true }); // 本人 like 现在才返回 matched
-  await flushAll();
-  assert.strictEqual(view.current.id, 'pc', '本人 Match 不得顶掉正在显示的 C');
-  assert.deepStrictEqual(session.getDebugState().matchQueue.map((p) => p.profileId), ['a'], '本人 Match 入队');
-
-  session.continueOrShowNextMatch();
-  assert.strictEqual(view.current.id, 'a');
-}
 
 (async () => {
-  await test('本地命中名单时本人点赞在点击那一刻弹层(零网络等待)', testOptimisticMatchShowsBeforeNetwork);
-  await test('名单没命中但服务端确认 Match 时用 like 响应弹(不靠 myMatches)', testServerConfirmedMatchShowsFromResponse);
-  await test('乐观误判(对方已撤回)时撤回弹层并照常推进牌堆', testOptimisticMatchRetractsOnServerMismatch);
-  await test('并发两个 Match 依次弹:第二入队,继续划动逐个弹,队空回牌堆', testConcurrentMatchesQueueAndDrain);
-  await test('单次核对返回多个新 Match 时显示第一个其余入队', testMultipleFreshInOneCheckQueueRest);
-  await test('continueAfterMatch 不消费队列(撤销/离开语义)', testContinueAfterMatchDoesNotDrainQueue);
-  await test('单层锁:被动层抢先时本人点赞入队而非顶层', testLockQueuesOwnMatchWhenPassivePreempts);
   await test('未登录进入 Heart Lobby 也会加载划卡资料', testAnonymousLoadShowsDeck);
   await test('未登录点喜欢，登录后已有资料会继续喜欢', testLikeContinuesAfterLoginWhenProfileExists);
   await test('未登录点喜欢，登录后无资料会提示创建资料', testLikePromptsProfileWhenMissing);
@@ -840,10 +537,9 @@ async function testLockQueuesOwnMatchWhenPassivePreempts() {
   await test('只剩一个候选人时点跳过会提示已是最后一个', testSkipOnlyRemainingCardShowsToast);
   await test('详情页跳过只会推进匹配的当前卡', testDetailSkipOnlyCurrent);
   await test('最后一张喜欢后会移除当前卡并补拉候选', testLikeLastCardRefillsDeck);
-  await test('互相心动时保留当前卡并进入庆祝态', testMatchedKeepsCurrentCard);
+  await test('本人点赞命中互赞时把 Match 喂给 store 并推进牌堆', testMatchedKeepsCurrentCard);
   await test('点赞成功时 likeCurrent resolve true', testLikeResolvesTrueOnSuccess);
   await test('点赞失败时 resolve false 且弹出可见提示', testLikeFailureResolvesFalseWithToast);
-  await test('互相心动时 likeCurrent 在庆祝态就绪后 resolve true', testLikeMatchedResolvesTrueAfterCelebration);
   await test('资料版本变化后 activate 会整组刷新牌组', testActivateRefreshesOnVersionBump);
   await test('划完候选后重新进入 Heart Lobby 会刷新候选', testActivateRefreshesExhaustedDeck);
   await test('browse 服务端失败会进入加载失败态，重试成功后恢复', testBrowseServerErrorShowsLoadError);
@@ -851,9 +547,6 @@ async function testLockQueuesOwnMatchWhenPassivePreempts() {
   await test('静默刷新失败保持加载失败态，成功后清除', testSilentRefreshKeepsLoadErrorUntilSuccess);
   await test('屏幕上还有卡时加载失败不会切到失败态', testLoadFailureWithVisibleCardSkipsLoadError);
   await test('公开心动资料变化会通过 watch 刷新当前 deck', testWatchRefreshesDeckOnChange);
-  await test('先点赞的一方在对方回赞后会被动收到庆祝层', testIncomingMatchCelebratesForFirstLiker);
-  await test('加载失败态下收到 match 推送会清除失败态并庆祝', testIncomingMatchClearsLoadError);
-  await test('庆祝层活跃期间后台加载失败不会顶掉弹层', testLoadFailureUnderCelebrationKeepsScrim);
   await test('冷启动 deck 先用与发现页共享的候选缓存渲染', testDeckPrefillsFromSharedBrowseCache);
   await test('心动资料 watch 订阅不重复、退订彻底', testWatchSubscribesOnceAndUnsubscribes);
   console.log('\nheartLobbySession: ' + passed + ' passed');

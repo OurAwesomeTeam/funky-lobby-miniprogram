@@ -3,7 +3,7 @@ const liveQuery = require('../../../utils/live-query.js');
 const session = require('../../../utils/session.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const heartProfileEvents = require('../../../utils/heart-profile-events.js');
-const heartMatchEvents = require('../../../utils/heart-match-events.js');
+const matchStore = require('../../../utils/heart-match-store.js').getSharedHeartMatchStore();
 const heartBrowseCache = require('../../../utils/heart-browse-cache.js');
 const { createHeartLobbySession } = require('../../../utils/heart-lobby-session.js');
 const { decorateProfile } = require('../../../utils/heart-detail.js');
@@ -27,36 +27,12 @@ const CARD_EXIT_MS = 300;
 // .fl-heart-detail--exit-* 的 transform transition 保持一致。
 const DETAIL_EXIT_MS = 420;
 
-// Decorative wine hearts scattered behind the "It's a Match!" takeover.
-const MATCH_HEARTS = [
-  { l: 6, t: 9, s: 54, r: -16, o: 0.9 }, { l: 78, t: 6, s: 40, r: 14, o: 0.7 },
-  { l: 40, t: 4, s: 38, r: -8, o: 0.55 }, { l: 88, t: 30, s: 30, r: 22, o: 0.6 },
-  { l: 2, t: 38, s: 34, r: 10, o: 0.7 }, { l: 66, t: 46, s: 40, r: -18, o: 0.5 },
-  { l: 16, t: 62, s: 46, r: 12, o: 0.85 }, { l: 84, t: 66, s: 52, r: -14, o: 0.9 },
-  { l: 46, t: 76, s: 28, r: 6, o: 0.6 }, { l: 4, t: 84, s: 32, r: -10, o: 0.7 },
-  { l: 72, t: 88, s: 38, r: 16, o: 0.75 }, { l: 30, t: 92, s: 22, r: -6, o: 0.5 },
-  { l: 58, t: 20, s: 34, r: 8, o: 0.45 }, { l: 24, t: 30, s: 20, r: -12, o: 0.5 },
-  { l: 50, t: 13, s: 34, r: 18, o: 0.5 }, { l: 92, t: 16, s: 34, r: -10, o: 0.5 },
-  { l: 12, t: 22, s: 26, r: 6, o: 0.6 }, { l: 36, t: 24, s: 30, r: -16, o: 0.4 },
-  { l: 76, t: 26, s: 30, r: 12, o: 0.42 }, { l: 50, t: 38, s: 44, r: -8, o: 0.5 },
-  { l: 8, t: 52, s: 40, r: 14, o: 0.58 }, { l: 92, t: 48, s: 36, r: -12, o: 0.5 },
-  { l: 36, t: 54, s: 36, r: 8, o: 0.45 }, { l: 60, t: 60, s: 46, r: -16, o: 0.62 },
-  { l: 2, t: 70, s: 32, r: 10, o: 0.45 }, { l: 48, t: 64, s: 32, r: -6, o: 0.4 },
-  { l: 26, t: 74, s: 22, r: 16, o: 0.55 }, { l: 66, t: 78, s: 32, r: -10, o: 0.45 },
-  { l: 90, t: 82, s: 40, r: 8, o: 0.55 }, { l: 14, t: 96, s: 18, r: -14, o: 0.45 },
-  { l: 54, t: 94, s: 16, r: 10, o: 0.4 },
-];
-
 function clamp01(v) { return Math.max(0, Math.min(1, v)); }
 
 function ageNumFromRange(ageRange) {
   // ageRange is like "28 岁 · 双鱼座"; pull the leading number.
   const m = (ageRange || '').match(/\d+/);
   return m ? m[0] : '';
-}
-
-function shortName(name) {
-  return (name || '').split(' ')[0];
 }
 
 // Converted from a Page to a Component: one of the views hosted by
@@ -67,7 +43,7 @@ Component({
   data: {
     current: null, next: null, seekLabel: '',
     hasMatch: false, loading: true, empty: false, needsProfile: false, loadError: false,
-    matchCelebrating: false, matchActionPending: false,
+    matchActionPending: false,
     // drag gesture state
     // 卡片 transform 的动画模式,wxml 据此选 transition:
     //   ''     静止/弹性回弹(弹性曲线)
@@ -84,9 +60,6 @@ Component({
     exitGhost: null,
     // fullscreen detail; detailExit: '' | 'like'(向右飞出) | 'skip'(向左飞出)
     expanded: false, detailExit: '', detailPhotoIdx: 0, ageNum: '',
-    // match takeover
-    matchedName: '', matchedPhoto: '', mePhoto: '', matchOrigin: '',
-    matchHearts: MATCH_HEARTS.map(function (h, i) { return Object.assign({ k: i }, h); }),
   },
 
   lifetimes: {
@@ -110,7 +83,7 @@ Component({
         api,
         liveQuery,
         heartProfileEvents,
-        heartMatchEvents,
+        matchStore,
         browseCache: heartBrowseCache,
         getOpenid: () => session.openid(),
         deckLimit: 30,
@@ -157,32 +130,6 @@ Component({
           if (this.data.cardDragX || this.data.cardDragY) {
             Object.assign(next, this.cardSettlePatch('snap'));
           }
-        }
-      }
-
-      if (patch.matchCelebrating) {
-        // 庆祝层是 fixed 全屏接管(z-450),盖过全屏详情(z-400)。仍收起详情:
-        // 否则关闭庆祝层后详情还开着,露在底下不符合预期。
-        next.expanded = false;
-        const matched = this._session && this._session.getMatchedProfile && this._session.getMatchedProfile();
-        const cur = next.current || this.data.current;
-        const matchedPhoto = (matched && matched.photo) || (cur && cur.photo) || '';
-        const matchedName = shortName((matched && matched.displayName) || (cur && cur.displayName) || '');
-        next.matchedName = matchedName;
-        next.matchedPhoto = matchedPhoto;
-        // 自己的照片取自心动资料(身份只认 OpenID,没有产品登录层的头像可用)。
-        // 异步取回前先留空,绝不能用对方照片占位,否则两个相框是同一个人。
-        const profileVersion = heartProfileEvents.currentVersion();
-        if (this._mePhotoVersion !== profileVersion) this._mePhoto = '';
-        next.mePhoto = this._mePhoto || '';
-        if (!this._mePhoto) {
-          this._mePhotoVersion = profileVersion;
-          api.myHeartProfile().then((p) => {
-            const photo = (p && p.photo) || '';
-            if (!photo) return;
-            this._mePhoto = photo;
-            if (!this._detached && this.data.matchCelebrating) this.setData({ mePhoto: photo });
-          }).catch(() => {});
         }
       }
 
@@ -282,7 +229,7 @@ Component({
 
     // ── Free-direction drag gesture ──
     onCardTouchStart(e) {
-      if (!this.data.current || this.data.matchCelebrating || this.data.matchActionPending || this.data.expanded || this.data.exitGhost) return;
+      if (!this.data.current || this.data.matchActionPending || this.data.expanded || this.data.exitGhost) return;
       const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
       if (!t) return;
       this._cardTouchStartX = t.clientX;
@@ -291,7 +238,7 @@ Component({
     },
 
     onCardTouchMove(e) {
-      if (this._cardTouchStartX === undefined || this.data.matchCelebrating || this.data.matchActionPending || this.data.exitGhost) return;
+      if (this._cardTouchStartX === undefined || this.data.matchActionPending || this.data.exitGhost) return;
       const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
       if (!t) return;
       const dx = t.clientX - this._cardTouchStartX;
@@ -448,47 +395,14 @@ Component({
     showProfileRequired() {
       this.setData({
         current: null, next: null, seekLabel: '', hasMatch: false,
-        matchCelebrating: false, matchActionPending: false,
+        matchActionPending: false,
         loading: false, empty: true, needsProfile: true, loadError: false,
         expanded: false,
       });
     },
 
-    // ── Match takeover ──
-    // 查看 TA 的资料 always navigates to the 资料页 (single 全屏资料详情 carrier,
-    // see CONTEXT.md): matches can arrive asynchronously from any heart screen,
-    // so the matched person is NOT necessarily the current deck card.
-    openMatched() {
-      const matched = this.ensureSession().getMatchedProfile();
-      const cur = this.data.current;
-      const id = (matched && matched.profileId) || (cur && (cur.id || cur._id));
-      if (!id) return;
-      overlayRouter.open('/pages/candidate/candidate?id=' + id + '&matched=1&from=heart');
-    },
-    continueAfterMatch() {
-      this.ensureSession().continueAfterMatch();
-    },
-    dismissMatch() { this.continueAfterMatch(); },
-    // 划卡页"继续划动":队列还有就换上下一个庆祝层,否则关闭回牌堆。
-    continueOrShowNextMatch() {
-      this.ensureSession().continueOrShowNextMatch();
-    },
-
-    // 弹层次按钮:划卡触发 → 继续划动(队列非空则续弹下一个);非划卡页触发
-    // (matchOrigin)→ 返回上一页(回到来源页,与心动子导航同一路由语义;对齐
-    // 设计原型 heart-lobby.jsx 的 fromDiscover ? '返回上一页' : '继续划动')。
-    // 返回上一页走 continueAfterMatch(不消费队列),队列留待下次 activate 补弹。
-    onMatchSecondary() {
-      const origin = this.data.matchOrigin;
-      if (!origin) { this.ensureSession().continueOrShowNextMatch(); return; }
-      this.ensureSession().continueAfterMatch();
-      const url = origin === 'discover'
-        ? '/pages/heart-discover/heart-discover'
-        : origin === 'match'
-          ? '/pages/heart-likes/heart-likes'
-          : '/pages/heart-my-profile/heart-my-profile';
-      overlayRouter.replaceAll(url);
-    },
+    // Match 庆祝层已提升到 app 级(home 顶层的 match-takeover 组件 + heart-match-store),
+    // 不再由本视图渲染或托管按钮。
 
     goEdit() {
       this.ensureSession().openCreateProfileAfterLogin();

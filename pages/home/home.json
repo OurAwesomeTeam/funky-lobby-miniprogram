@@ -11,6 +11,7 @@
     "view-admin": "/components/home-views/admin/admin",
     "view-admin-heart": "/components/home-views/admin-heart/admin-heart",
     "fl-tabbar": "/components/tabbar/tabbar",
+    "match-takeover": "/components/match-takeover/match-takeover",
     "overlay-detail": "/components/page-overlays/detail/detail",
     "overlay-register": "/components/page-overlays/register/register",
     "overlay-success": "/components/page-overlays/success/success",

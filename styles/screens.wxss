@@ -1057,14 +1057,13 @@
 }
 
 /* ── 8. Match takeover ── */
-/* 全屏接管:fixed 定位到视口,盖过页面顶栏、心动子导航与底部 tabbar。
-   祖先无 transform/filter 容器块,fixed 子节点逃逸到视口(同全屏详情
-   .fl-heart-detail 的做法)。z-index 取 450:压过 tabbar(300)与全屏详情
-   (400),低于 overlay 基线(500)—— 庆祝层期间不会有 overlay 同时在上。 */
+/* App 级全屏接管:fixed 定位到视口。庆祝层由 home 顶层的 match-takeover 渲染,
+   要盖过 overlay 栈(z 500+N)、tabbar(300)、全屏详情(400),所以 z-index 取
+   900。祖先链无 transform/filter 容器块,fixed 逃逸到视口。 */
 .fl-match-scrim {
   position: fixed;
   inset: 0;
-  z-index: 450;
+  z-index: 900;
   display: flex;
   flex-direction: column;
   justify-content: center;
