@@ -8,12 +8,14 @@ const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
 const heartProfileEvents = require('../../utils/heart-profile-events.js');
 const liveQuery = require('../../utils/live-query.js');
+const relationsStore = require('../../utils/heart-relations-store.js').getSharedHeartRelationsStore();
 
 const LOCK_GRID_MAX = 12;
 
 // 模块级缓存(stale-while-revalidate):面板随 overlay 销毁重建,从划卡切到
-// "点赞"时先渲染上次结果、后台静默刷新,避免每次都从 loading 骨架等四个
-// 云函数往返。按 openid 隔离,身份变化即失效;load() 拿到新数据后回写。
+// "点赞"时先渲染上次结果、后台静默刷新。只缓存资料半边(hasProfile/me);
+// 点赞/Match/赞过谁在共享的 heart-relations-store 里,经 subscribe 收变更。
+// 按 openid 隔离,身份变化即失效;load() 拿到新数据后回写。
 let viewCache = null; // { openid, view }
 
 function readViewCache(openid) {
@@ -63,14 +65,20 @@ Component({
   lifetimes: {
     attached() {
       const cached = readViewCache(currentOpenid());
+      const snap = relationsStore.snapshot();
+      this._unsubscribeRelations = relationsStore.subscribe((s) => this.applyRelations(s));
       this.setData(Object.assign(
         { tab: normalizeTab(this.data.initTab) },
-        cached ? Object.assign({}, cached, { loading: false }) : null
+        cached ? Object.assign({}, cached, { loading: false }) : null,
+        snap.loaded ? this.relationsPatch(snap) : null
       ));
     },
 
     detached() {
       this.stopMyHeartProfileWatch();
+      if (this._unsubscribeRelations) this._unsubscribeRelations();
+      this._unsubscribeRelations = null;
+      this.deactivateRelations();
     },
   },
 
@@ -79,7 +87,10 @@ Component({
     // standalone page) always refresh; the Lobby sheet only refreshes once it
     // has been opened at least once.
     show() { if (this.data.auto || this._everLoaded) this.reload(); },
-    hide() { this.stopMyHeartProfileWatch(); },
+    hide() {
+      this.stopMyHeartProfileWatch();
+      this.deactivateRelations();
+    },
   },
 
   methods: {
@@ -94,6 +105,7 @@ Component({
       const seq = (this._loadSeq || 0) + 1;
       this._loadSeq = seq;
       this.startMyHeartProfileWatch();
+      this.activateRelations();
       const openid = currentOpenid();
       const cached = readViewCache(openid);
       // 有缓存先渲染旧数据,不进 loading 骨架;后台刷新落地后覆盖。
@@ -116,24 +128,37 @@ Component({
       }).catch(() => {
         if (this._loadSeq === seq) this.setData({ loading: false });
       });
+    },
 
-      Promise.all([
-        api.heartReceivedCount().catch(() => ({ receivedLikeCount: 0, matchCount: 0 })),
-        api.myMatches().catch(() => []),
-        api.myLikes().catch(() => []),
-      ]).then(([s, list, liked]) => {
-        if (this._loadSeq !== seq) return;
-        const matches = list || [];
-        const stats = Object.assign({}, s || { receivedLikeCount: 0 }, { matchCount: matches.length });
-        const patch = {
-          stats,
-          matches,
-          liked: liked || [],
-          lockSlots: lockSlots(stats.receivedLikeCount),
-        };
-        patchViewCache(openid, patch);
-        this.setData(patch);
-      });
+    // ── 心动关系数据(收到点赞 / Match / 赞过谁):共享 store 的消费方 ──
+    relationsPatch(snap) {
+      return {
+        stats: snap.stats,
+        matches: snap.matches,
+        liked: snap.liked,
+        lockSlots: lockSlots(snap.stats.receivedLikeCount),
+      };
+    },
+
+    applyRelations(snap) {
+      if (snap.loaded) this.setData(this.relationsPatch(snap));
+    },
+
+    // activate/deactivate 必须成对(store 按引用计数维持 attitudes watch),
+    // 面板可见期间只 activate 一次,后续 load() 只触发 store 重拉。
+    activateRelations() {
+      if (this._relationsActive) {
+        relationsStore.load();
+        return;
+      }
+      this._relationsActive = true;
+      relationsStore.activate();
+    },
+
+    deactivateRelations() {
+      if (!this._relationsActive) return;
+      this._relationsActive = false;
+      relationsStore.deactivate();
     },
 
     switchCat(e) {
@@ -162,8 +187,14 @@ Component({
           if (!r.confirm) return;
           wx.showLoading({ title: '处理中', mask: true });
           api.cancelHeartUserLike(id)
-            // markChanged:取消点赞后 TA 重新可浏览,划卡牌组下次 activate 时整组刷新
-            .then(() => { heartProfileEvents.markChanged(); wx.hideLoading(); this.load(); })
+            // markChanged:取消点赞后 TA 重新可浏览,划卡牌组下次 activate 时整组刷新;
+            // removeLiked:就地改共享缓存,列表立即少这一项,不等重拉。
+            .then(() => {
+              heartProfileEvents.markChanged();
+              relationsStore.removeLiked(id);
+              wx.hideLoading();
+              this.load();
+            })
             .catch((err) => { wx.hideLoading(); wx.showToast({ title: (err && err.msg) || '操作失败', icon: 'none' }); });
         },
       });
@@ -177,7 +208,13 @@ Component({
           if (!r.confirm) return;
           wx.showLoading({ title: '删除中', mask: true });
           api.deleteHeartProfile()
-            .then(() => { heartProfileEvents.markChanged(); wx.hideLoading(); this.load(); })
+            // reset:服务端连带清掉关系数据,共享缓存同步清空,不让旧列表闪现。
+            .then(() => {
+              heartProfileEvents.markChanged();
+              relationsStore.reset();
+              wx.hideLoading();
+              this.load();
+            })
             .catch((e) => { wx.hideLoading(); wx.showToast({ title: (e && e.msg) || '删除失败', icon: 'none' }); });
         },
       });

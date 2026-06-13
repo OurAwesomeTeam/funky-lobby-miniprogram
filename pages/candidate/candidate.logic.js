@@ -3,6 +3,7 @@ const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
 const heartMatchEvents = require('../../utils/heart-match-events.js');
 const heartProfileEvents = require('../../utils/heart-profile-events.js');
+const heartRelationsStore = require('../../utils/heart-relations-store.js').getSharedHeartRelationsStore();
 const liveQuery = require('../../utils/live-query.js');
 
 function ageNumFromRange(ageRange) {
@@ -101,6 +102,8 @@ module.exports = {
         // 态度变化改变了可浏览集合:让存活中的划卡会话在下次 activate 时整组刷新
         // (与资料保存共用同一失效信号,见 heart-lobby-session.activate)。
         heartProfileEvents.markChanged();
+        // 新点的赞进"赞过谁"(或直接成 Match):后台重拉共享关系缓存。
+        heartRelationsStore.load();
         if (r && r.matched) {
           // 只携带导航上下文;弹层本身由心动会话的统一 Match 通知机制触发。
           heartMatchEvents.setPendingMatch({ profileId: this.id, origin: this.origin });
@@ -127,6 +130,9 @@ module.exports = {
     api.blockHeartUser(this.id)
       .then(() => {
         heartProfileEvents.markChanged(); // 同 like():屏蔽改变可浏览集合
+        // 屏蔽解除既有关系:从共享关系缓存两个列表里都剔除(不在则为空操作)。
+        heartRelationsStore.removeMatch(this.id);
+        heartRelationsStore.removeLiked(this.id);
         if (this.fromHeart) {
           const heart = findHeartView();
           if (heart && heart.blockProfileFromDetail) heart.blockProfileFromDetail(this.id);
@@ -144,6 +150,9 @@ module.exports = {
       .then(() => {
         // 取消点赞后 TA 重新可浏览:失效划卡牌组,切回划卡页时立刻重新出现。
         heartProfileEvents.markChanged();
+        // 共享关系缓存就地剔除:回到点赞页时列表已是取消后的样子,不等重拉。
+        if (this.relation === 'matched') heartRelationsStore.removeMatch(this.id);
+        else heartRelationsStore.removeLiked(this.id);
         // Unliking from the match flow unmakes the match — dismiss the deck's
         // celebration so 滑卡 doesn't replay it.
         if (this.fromHeart && this.relation === 'matched') {
