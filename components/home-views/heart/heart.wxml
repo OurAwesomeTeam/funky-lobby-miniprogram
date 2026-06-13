@@ -102,7 +102,7 @@
        出来,等数据回来才翻成"都看完啦"。这里放一个 flex:1 的空占位:撑满列高、
        把心动子导航留在底部(.screen 是纵向 flex,没有 flex:1 的内容时,子导航会
        顶到顶栏正下方),但不渲染任何卡片或按钮。 -->
-  <view wx:elif="{{loading}}" class="fl-heart-empty" style="flex:0 0 auto;min-height:0;padding:0" aria-hidden="true"></view>
+  <view wx:elif="{{loading}}" class="fl-heart-empty" aria-hidden="true"></view>
 
   <!-- ───────── Swipe stage ───────── -->
   <view wx:else class="fl-heart-stage">
