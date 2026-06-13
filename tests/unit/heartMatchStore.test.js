@@ -157,6 +157,25 @@ async function testKnownMatchNotRePopped() {
   assert.strictEqual(store.snapshot().celebrating, false, '已知 Match 不重复弹');
 }
 
+async function testWatchFirstFrameWithIncomingLikePops() {
+  // 缝隙修复:对方回赞落在 watch 刚建立的首帧(watch 慢),首帧就绪(onReady)也应检出
+  // 弹层 —— 否则首帧之后再无增量变更,只靠 onData 会漏。基线已先于 watch 落定,故
+  // 首帧这次核对一定在空基线之后、回赞算 fresh。
+  const matchesByCall = [[], [person('pa')]]; // 基线时为空,首帧就绪时已互相
+  let calls = 0;
+  const { store, attitudes } = createStore({
+    api: { myMatches: () => Promise.resolve(matchesByCall[Math.min(calls++, matchesByCall.length - 1)]) },
+  });
+  store.activate(); // 先建空基线(call0 → []),落定后才订阅 watch
+  await flushAll();
+  assert.strictEqual(store.snapshot().celebrating, false, '基线空,首跑不弹');
+
+  attitudes.onReady(); // 回赞落首帧:首帧就绪核对(call1 → [pa])
+  await flushAll();
+  assert.strictEqual(store.snapshot().celebrating, true, 'watch 首帧带回赞也应弹出');
+  assert.strictEqual(store.snapshot().matchedProfileId, 'pa');
+}
+
 // ── 乐观判定 + 撤回 ──
 async function testHasLikedMeFromSnapshot() {
   const { store, attitudes } = createStore();
@@ -265,6 +284,7 @@ async function testCheckIgnoredWhenInactive() {
   await test('并发两个 Match 依次弹', testConcurrentMatchesQueueAndDrain);
   await test('单次核对多个 fresh 显示第一其余入队', testSingleCheckMultipleFreshQueuesRest);
   await test('已知 Match 不重复弹', testKnownMatchNotRePopped);
+  await test('watch 首帧带回赞也弹(缝隙修复)', testWatchFirstFrameWithIncomingLikePops);
   await test('hasLikedMe 随快照整体重建', testHasLikedMeFromSnapshot);
   await test('retract 正显示的乐观层 → 关闭并剔除 openid', testRetractShowingDismisses);
   await test('retract 队列中的 Match → 仅从队列剔除', testRetractQueuedRemovesFromQueue);

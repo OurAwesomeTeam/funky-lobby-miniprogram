@@ -214,6 +214,10 @@ function createHeartMatchStore(adapter) {
       collection: 'attitudes',
       where: { toOpenid: openid, attitude: 'like' },
       debounceMs: watchRefreshMs,
+      // 首帧就绪也核对一次:对方回赞若恰好落在 watch 刚建立的首帧快照里,之后
+      // 不再有增量变更,只靠 onData 会漏弹;onReady 兜住这一帧。基线已先于 watch
+      // 建好(见 buildBaselineAndWatch),所以这次核对一定在空基线之后、回赞算 fresh。
+      onReady: () => { checkIncomingMatch(); },
       onChange: (snap) => { captureLikedMe(snap); },
       onData: (snap) => { captureLikedMe(snap); checkIncomingMatch(); },
     }) || null;
@@ -231,11 +235,20 @@ function createHeartMatchStore(adapter) {
     }
   }
 
+  // 先建基线(反映"进入此刻"已有的旧 Match,不补弹),基线落定后再订阅 watch:
+  // 保证 watch 首帧及之后才出现的新 Match 一定在空基线之后被判为 fresh,不会被
+  // 首帧快照抢先吞进基线。(旧实现 startWatch 与 checkIncomingMatch 并发,watch
+  // 首帧若延迟带回赞、走 markReady 不核对,被动弹层会漏。)
+  function buildBaselineAndWatch() {
+    Promise.resolve(checkIncomingMatch()).then(() => {
+      if (state.activeCount > 0) startWatch();
+    });
+  }
+
   // 消费方(home)可见时 activate、隐藏时 deactivate,引用计数维持 watch 生命周期。
   function activate() {
     state.activeCount += 1;
-    startWatch();
-    checkIncomingMatch();
+    buildBaselineAndWatch();
     promoteQueued();
   }
 
@@ -254,7 +267,7 @@ function createHeartMatchStore(adapter) {
     state.mePhoto = '';
     state.mePhotoVersion = undefined;
     stopWatch();
-    if (state.activeCount > 0) startWatch();
+    if (state.activeCount > 0) buildBaselineAndWatch();
     notify();
   }
 
