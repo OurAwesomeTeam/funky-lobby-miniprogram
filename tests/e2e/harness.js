@@ -220,6 +220,16 @@ async function resetData(miniProgram, envId, options) {
 
   await miniProgram.evaluate(() => new Promise((resolve) => {
     try { wx.clearStorageSync(); } catch (e) {}
+    // App 级 "It's a Match!" 庆祝层 store 是常驻单例:relaunch 不重建运行环境,生产代码也没有
+    // 复位它的调用方(旧架构的 matchCelebrating 在 view-heart 上,relaunch 即归零)。逐用例
+    // reset,免得上一条残留的 celebrating 漏进下一条的 celebrating===false 断言、残留的已知
+    // Match 名单让被动弹层判定不再触发。经常驻 home 顶层的 match-takeover 触达单例;不在 home
+    // 时跳过——会残留庆祝态的上一条用例必停在 home(庆祝层 app 级、只盖在 home 上)。
+    try {
+      const home = getCurrentPages().filter((p) => p && p.route === 'pages/home/home').pop();
+      const takeover = home && home.selectComponent && home.selectComponent('#match-takeover');
+      if (takeover && takeover._matchStore && takeover._matchStore.reset) takeover._matchStore.reset();
+    } catch (e) {}
     const app = getApp();
     if (!app || !app.bootstrap) {
       resolve(null);

@@ -37,6 +37,9 @@ Component({
 
   lifetimes: {
     attached() {
+      // e2e 复位缝:庆祝层 store 是常驻单例(app 级,relaunch 不重建运行环境、也无人复位),
+      // 测试逐用例经此引用调用 reset(),避免上一条用例的 celebrating/已知 Match 名单串进下一条。
+      this._matchStore = matchStore;
       this._unsubscribe = matchStore.subscribe((snap) => this.applySnapshot(snap));
       this.applySnapshot(matchStore.snapshot());
     },

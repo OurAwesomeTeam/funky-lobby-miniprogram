@@ -64,6 +64,22 @@ async function viewElement(host, view, timeout) {
   throw new Error(`找不到视图组件 #view-${view}`);
 }
 
+// The app-level It's-a-Match takeover is the <match-takeover> component at the
+// home host top level (pages/home/home.wxml, id="match-takeover"). Its data
+// (celebrating, matchedProfileId, …) comes from the shared heart-match-store —
+// read it here instead of view-heart, which no longer carries matchCelebrating.
+async function matchTakeoverElement(miniProgram, timeout) {
+  const host = await hostPage(miniProgram, timeout);
+  const deadline = Date.now() + (timeout || 6000);
+  let el = null;
+  while (Date.now() < deadline) {
+    el = await host.$('#match-takeover');
+    if (el) return el;
+    await sleep(200);
+  }
+  throw new Error('找不到 match-takeover 组件');
+}
+
 // <heart-mine> can live inside the heart-likes / heart-my-profile overlay (on
 // the host) or inside the standalone pages — try the current page then the host.
 async function mineElement(miniProgram) {
@@ -98,6 +114,7 @@ async function overlayElement(miniProgram, route, timeout) {
 async function scopeFor(miniProgram, scope, startEl) {
   if (scope === 'host') return hostPage(miniProgram);
   if (scope === 'mine') return mineElement(miniProgram);
+  if (scope === 'match-takeover') return matchTakeoverElement(miniProgram);
   // 'overlay:<route>' — an element inside a specific open overlay component.
   // Append '>>>tag' hops to descend into nested custom components, e.g.
   // 'overlay:pages/candidate/candidate>>>profile-detail'.
@@ -215,13 +232,16 @@ const SETUPS = {
     assert(likeBtn, '心动划卡页缺少点赞按钮');
     await likeBtn.tap();
     await sleep(600);
-    await waitForData(startEl, (d) => d && d.matchCelebrating === true, '到达 It\'s a Match 弹层', 12000);
+    // 庆祝层已 app 级:庆祝态在 home 顶层的 match-takeover 组件,不在 view-heart。
+    const takeover = await matchTakeoverElement(miniProgram);
+    await waitForData(takeover, (d) => d && d.celebrating === true, '到达 It\'s a Match 弹层', 12000);
   },
   // after: reach the takeover, then open the matched profile's 资料页 overlay
   // (查看 TA 的资料 → candidate, the single 全屏资料详情 carrier).
   async openMatchedCandidate(miniProgram, envId, startEl) {
     await SETUPS.reachMatchTakeover(miniProgram, envId, startEl);
-    const btn = await queryWithRetry(startEl, '[data-testid="heart-match-detail-button"]');
+    const takeover = await matchTakeoverElement(miniProgram);
+    const btn = await queryWithRetry(takeover, '[data-testid="match-takeover-detail-button"]');
     assert(btn, 'Match 弹层缺少「查看 TA 的资料」按钮');
     await btn.tap();
     await sleep(600);
@@ -438,9 +458,11 @@ async function assertArrived(miniProgram, spec, dest) {
       ? await hostPage(miniProgram)
       : dest.scope === 'mine'
         ? await mineElement(miniProgram)
-        : dest.scope === 'view'
-          ? await viewElement(await hostPage(miniProgram), spec.start.view)
-          : await miniProgram.currentPage();
+        : dest.scope === 'match-takeover'
+          ? await matchTakeoverElement(miniProgram)
+          : dest.scope === 'view'
+            ? await viewElement(await hostPage(miniProgram), spec.start.view)
+            : await miniProgram.currentPage();
     await waitForData(scope, compile(dest.value), label, timeout);
     return;
   }
@@ -530,16 +552,16 @@ const SPECS = [
     // visual:false — the It's-a-Match takeover is an in-component opacity fade-in
     // (animation, not a page overlay) that the throttled automator won't paint, so
     // it can't be settled the way overlays can. Nav assertion still verifies arrival.
-    start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, incomingLike: true }, login: 'admin', ready: 'd.loading === false && d.current && !d.matchCelebrating', readyScope: 'view', setup: 'heartMutualOnDeck' },
-    op: { selector: '[data-testid="heart-like-button"]', scope: 'view', note: 'onLike → matched → showMatchCelebration (in-view state)' },
-    dest: { kind: 'state', value: 'd.matchCelebrating === true && d.hasMatch === true', scope: 'view' },
+    start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, incomingLike: true }, login: 'admin', ready: 'd.loading === false && d.current', readyScope: 'view', setup: 'heartMutualOnDeck' },
+    op: { selector: '[data-testid="heart-like-button"]', scope: 'view', note: 'onLike → matched → matchStore.enqueueOrShowMatch (app 级 match-takeover)' },
+    dest: { kind: 'state', value: 'd.celebrating === true', scope: 'match-takeover' },
     visual: false,
   },
   {
     name: 'Match→资料页：在 Match 弹层点「查看 TA 的资料」，应到达资料页(已Match全屏)',
     fromScreen: 'match takeover (It\'s a Match 弹层)', toScreen: 'candidate 资料页(已Match全屏, design 07)',
     start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, incomingLike: true }, login: 'admin', ready: 'd.loading === false && d.current', readyScope: 'view', setup: 'reachMatchTakeover' },
-    op: { selector: '[data-testid="heart-match-detail-button"]', scope: 'view', note: 'openMatched → open candidate?matched=1 (home top → overlay, 全屏形态)' },
+    op: { selector: '[data-testid="match-takeover-detail-button"]', scope: 'match-takeover', note: 'openMatched → open candidate?matched=1 (home top → overlay, 全屏形态)' },
     dest: { kind: 'overlay', value: 'pages/candidate/candidate', ready: 'd.relation === "matched" && d.fullscreen === true && d.c', scope: 'overlay' },
   },
   {
@@ -558,15 +580,15 @@ const SPECS = [
     // celebration teardown is the asserted behavior, not a stable screen.
     start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, incomingLike: true }, login: 'admin', ready: 'd.loading === false && d.current', readyScope: 'view', setup: 'openMatchedUnlikeDialog' },
     op: { selector: '[data-testid="candidate-unlike-confirm"]', scope: 'overlay:pages/candidate/candidate>>>profile-detail', note: 'profile-detail unlike → undo → continueAfterMatch + back' },
-    dest: { kind: 'state', value: 'd.matchCelebrating === false && d.hasMatch === false', scope: 'view' },
+    dest: { kind: 'state', value: 'd.celebrating === false', scope: 'match-takeover' },
     visual: false,
   },
   {
     name: 'Match→继续划动：在 Match 弹层点「继续划动」，应回到心动划卡页',
     fromScreen: 'match takeover (It\'s a Match 弹层)', toScreen: 'heart 划卡 (弹层消失)',
     start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, incomingLike: true }, login: 'admin', ready: 'd.loading === false && d.current', readyScope: 'view', setup: 'reachMatchTakeover' },
-    op: { selector: '[data-testid="heart-match-continue-button"]', scope: 'view', note: 'continueAfterMatch → clears takeover (in-view state)' },
-    dest: { kind: 'state', value: 'd.matchCelebrating === false && d.hasMatch === false', scope: 'view' },
+    op: { selector: '[data-testid="match-takeover-continue-button"]', scope: 'match-takeover', note: 'onContinue → matchStore.continueOrShowNext (app 级 match-takeover)' },
+    dest: { kind: 'state', value: 'd.celebrating === false', scope: 'match-takeover' },
   },
   {
     name: '发现平铺→候选：在心动发现平铺页点候选卡片，应到达候选资料页',

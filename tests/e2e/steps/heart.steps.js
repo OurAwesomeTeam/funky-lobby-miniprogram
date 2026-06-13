@@ -39,6 +39,15 @@ async function heartViewEl(world) {
   return waitForSelector(host, '#view-heart', '心动视图');
 }
 
+// App 级 "It's a Match!" 庆祝层由 home 顶层的 <match-takeover> 组件渲染(状态来自
+// 共享 heart-match-store),不再在 view-heart 的 data 里。庆祝态读组件的 `celebrating`,
+// 元素查 match-takeover-* testid。所有 heart 用例都经 home?view=heart 落到 home,
+// 组件常驻 DOM(不被 wx:if 包裹),故 host.$('#match-takeover') 必能命中。
+async function matchTakeoverEl(world) {
+  const host = await waitForRoute(world.miniProgram, '/pages/home/home', 10000);
+  return waitForSelector(host, '#match-takeover', 'Match 庆祝层组件(match-takeover)');
+}
+
 async function readHeartDeckIds(miniProgram) {
   return miniProgram.evaluate(() => {
     const pages = getCurrentPages();
@@ -786,13 +795,15 @@ Given(/^互相心动候选已在牌面且我展开了其全屏详情$/, async (w
 });
 
 Then(/^全屏详情应已收起（弹层不被遮挡）$/, async (world) => {
+  const takeover = await matchTakeoverEl(world);
+  await waitForData(takeover, (d) => d.celebrating === true, '庆祝层接管', 12000);
   const view = await heartViewEl(world);
-  await waitForData(view, (d) => d.matchCelebrating === true && d.expanded === false, '弹层接管时详情应收起');
+  await waitForData(view, (d) => d.expanded === false, '弹层接管时详情应收起');
 });
 
 Then(/^A 与 B 立即成为互相 Match$/, async (world) => {
-  const view = await heartViewEl(world);
-  await waitForData(view, (d) => d.hasMatch === true, '互相心动标记', 12000);
+  const takeover = await matchTakeoverEl(world);
+  await waitForData(takeover, (d) => d.celebrating === true, '互相心动标记(庆祝层)', 12000);
   const snap = await snapshot(world.miniProgram, world.envId);
   const myOpenid = snap.openid;
   const targetOpenid = profileOpenid(snap, HEART.mutualTargetId);
@@ -802,9 +813,9 @@ Then(/^A 与 B 立即成为互相 Match$/, async (world) => {
 });
 
 Then(/^A 的屏幕应弹出 "It's a Match!" 界面$/, async (world) => {
-  const view = await heartViewEl(world);
-  await waitForData(view, (d) => d.matchCelebrating === true, 'Match 庆祝层', 12000);
-  assert(await view.$('[data-testid="heart-match-banner"]'), '缺少 Match 庆祝层');
+  const takeover = await matchTakeoverEl(world);
+  await waitForData(takeover, (d) => d.celebrating === true, 'Match 庆祝层', 12000);
+  assert(await takeover.$('[data-testid="match-takeover-banner"]'), '缺少 Match 庆祝层');
 });
 
 Given(/^B 从未对 A 点赞，或 B 曾点赞但已取消$/, async (world) => {
@@ -817,10 +828,11 @@ When(/^A 对 B 点赞（B 未回赞）$/, async (world) => {
 
 Then(/^不应触发 Match$/, async (world) => {
   // 上一步 A 对 B 点赞 —— 此分支 B 是 likeTarget(从未点赞 A)
-  const view = await heartViewEl(world);
-  const data = await view.data();
-  assert.strictEqual(data.matchCelebrating, false, '不应弹出 Match 庆祝层');
-  assert.strictEqual(data.hasMatch, false, '不应记录互相心动');
+  const takeover = await matchTakeoverEl(world);
+  const data = await takeover.data();
+  assert.strictEqual(data.celebrating, false, '不应弹出 Match 庆祝层');
+  // 不应记录互相心动:庆祝层不显示对方,matchedProfileId 应为空
+  assert.strictEqual(!!data.matchedProfileId, false, '不应记录互相心动');
 });
 
 Then(/^A 的这次点赞进入 A 的“赞过谁”、并出现在 B 的“收到点赞”$/, async (world) => {
@@ -844,17 +856,17 @@ Given(/^我与 "Daisy 戴茜" 互相点赞$/, async (world) => {
 });
 
 Then(/^应弹出全屏 "It's a Match!" 庆祝层$/, async (world) => {
-  const view = await heartViewEl(world);
-  await waitForData(view, (d) => d.matchCelebrating === true, 'Match 庆祝层', 12000);
-  const title = await waitForSelector(view, '.fl-match-full__title', '庆祝层标题');
+  const takeover = await matchTakeoverEl(world);
+  await waitForData(takeover, (d) => d.celebrating === true, 'Match 庆祝层', 12000);
+  const title = await waitForSelector(takeover, '.fl-match-full__title', '庆祝层标题');
   assert.strictEqual((await title.text()).trim(), "It's a Match!");
 });
 
 Then(/^应显示双方头像与 "([^"]*)"$/, async (world, subText) => {
-  const view = await heartViewEl(world);
-  const avatars = await view.$$('.fl-match-ava');
+  const takeover = await matchTakeoverEl(world);
+  const avatars = await takeover.$$('.fl-match-ava');
   assert.strictEqual(avatars.length, 2, '庆祝层应显示双方头像');
-  const sub = await waitForSelector(view, '.fl-match-full__sub', '庆祝层副标题');
+  const sub = await waitForSelector(takeover, '.fl-match-full__sub', '庆祝层副标题');
   const actual = (await sub.text()).trim();
   // 实现文案为 "{{matchedName}} 与你点赞了彼此"(姓名为全名)
   assert(
@@ -863,23 +875,24 @@ Then(/^应显示双方头像与 "([^"]*)"$/, async (world, subText) => {
   );
 });
 
-Then(/^应提供 "查看 TA 的资料" 与 "继续划动" 两个按钮$/, async (world) => {
-  const view = await heartViewEl(world);
-  const detailBtn = await waitForSelector(view, '[data-testid="heart-match-detail-button"]', '查看资料按钮');
-  const continueBtn = await waitForSelector(view, '[data-testid="heart-match-continue-button"]', '继续划动按钮');
+Then(/^应提供 "查看 TA 的资料" 与 "继续" 两个按钮$/, async (world) => {
+  const takeover = await matchTakeoverEl(world);
+  const detailBtn = await waitForSelector(takeover, '[data-testid="match-takeover-detail-button"]', '查看资料按钮');
+  const continueBtn = await waitForSelector(takeover, '[data-testid="match-takeover-continue-button"]', '继续按钮');
   assert.strictEqual((await detailBtn.text()).trim(), '查看 TA 的资料');
-  assert.strictEqual((await continueBtn.text()).trim(), '继续划动');
+  assert.strictEqual((await continueBtn.text()).trim(), '继续');
 });
 
 Given(/^"It's a Match!" 弹层已出现$/, async (world) => {
   world.mergeSeed({ currentProfile: true, incomingLike: true });
-  const view = await likeMutualOnDeck(world);
-  await waitForData(view, (d) => d.matchCelebrating === true, 'Match 庆祝层', 12000);
+  await likeMutualOnDeck(world);
+  const takeover = await matchTakeoverEl(world);
+  await waitForData(takeover, (d) => d.celebrating === true, 'Match 庆祝层', 12000);
 });
 
 When(/^我点击 "查看 TA 的资料"$/, async (world) => {
-  const view = await heartViewEl(world);
-  await tap(view, '[data-testid="heart-match-detail-button"]');
+  const takeover = await matchTakeoverEl(world);
+  await tap(takeover, '[data-testid="match-takeover-detail-button"]');
   await sleep(700);
 });
 
@@ -899,9 +912,10 @@ Then(/^资料上应带有 "([^"]*)" 印记$/, async (world, stamp) => {
 
 Given(/^我从 "It's a Match!" 弹层进入了对方的资料详情页$/, async (world) => {
   world.mergeSeed({ currentProfile: true, incomingLike: true });
-  const view = await likeMutualOnDeck(world);
-  await waitForData(view, (d) => d.matchCelebrating === true, 'Match 庆祝层', 12000);
-  await tap(view, '[data-testid="heart-match-detail-button"]');
+  await likeMutualOnDeck(world);
+  const takeover = await matchTakeoverEl(world);
+  await waitForData(takeover, (d) => d.celebrating === true, 'Match 庆祝层', 12000);
+  await tap(takeover, '[data-testid="match-takeover-detail-button"]');
   await sleep(700);
   const overlay = await waitForOverlay(world.miniProgram, 'pages/candidate/candidate', 'overlay-candidate', '候选资料弹层');
   await waitForData(overlay, (d) => d.relation === 'matched' && d.fullscreen === true && d.c, '已 Match 全屏资料页', 12000);
@@ -943,91 +957,22 @@ Then(/^切回“心动 · 划卡”时弹层不应再次出现$/, async (world) 
   const swipeTab = await waitForSelector(world.page, '[data-testid="heart-subnav-swipe"]', '子导航·滑卡');
   await swipeTab.tap();
   await sleep(900);
-  const view = await heartViewEl(world);
-  await waitForData(view, (d) => d.matchCelebrating === false, 'Match 弹层不应复现');
+  const takeover = await matchTakeoverEl(world);
+  await waitForData(takeover, (d) => d.celebrating === false, 'Match 弹层不应复现');
   await sleep(600); // 等 activate 的并发加载与 watch 推送落定后复查
-  const data = await view.data();
-  assert.strictEqual(!!data.matchCelebrating, false, '弹层不应再次出现');
+  const data = await takeover.data();
+  assert.strictEqual(!!data.celebrating, false, '弹层不应再次出现');
 });
 
-When(/^我点击 "继续划动"$/, async (world) => {
-  const view = await heartViewEl(world);
-  await tap(view, '[data-testid="heart-match-continue-button"]');
+When(/^我点击 "继续"$/, async (world) => {
+  const takeover = await matchTakeoverEl(world);
+  await tap(takeover, '[data-testid="match-takeover-continue-button"]');
   await sleep(600);
 });
 
 Then(/^弹层应关闭并回到划卡视图$/, async (world) => {
-  const view = await heartViewEl(world);
-  await waitForData(view, (d) => d.matchCelebrating === false, 'Match 弹层关闭');
-});
-
-Given(/^该 Match 是在“心动 Lobby 划卡”页触发$/, async (world) => {
-  world.mergeSeed({ currentProfile: true, incomingLike: true });
-  const view = await likeMutualOnDeck(world);
-  await waitForData(view, (d) => d.matchCelebrating === true, 'Match 庆祝层', 12000);
-});
-
-Then(/^弹层的次按钮文案应为 "继续划动"$/, async (world) => {
-  const view = await heartViewEl(world);
-  const btn = await waitForSelector(view, '[data-testid="heart-match-continue-button"]', '次按钮');
-  assert.strictEqual((await btn.text()).trim(), '继续划动');
-});
-
-When(/^我点击该按钮$/, async (world) => {
-  const view = await heartViewEl(world);
-  await tap(view, '[data-testid="heart-match-continue-button"]');
-  await sleep(600);
-});
-
-// ── 非划卡页触发的 Match 弹层(来源页 → 候选页点赞成 Match → 弹层带"返回上一页") ──
-
-const MATCH_ORIGINS = {
-  '心动 · 发现': { screen: '心动 · 发现', from: 'discover', realEntry: true },
-  '心动 · 点赞': { screen: '点赞页', from: 'match', realEntry: false },
-  '心动 · 个人资料': { screen: '我的资料页', from: 'profile', realEntry: false },
-};
-
-Given(/^该 Match 是从 "([^"]*)" 触发$/, async (world, originName) => {
-  const origin = MATCH_ORIGINS[originName];
-  assert(origin, `未知 Match 来源页:${originName}`);
-  world.mergeSeed({ currentProfile: true, incomingLike: true, userRole: 'user' });
-  await gotoScreen(world, origin.screen); // 先到来源页,建立真实来源上下文
-  if (origin.realEntry) {
-    // 心动·发现有真实入口:点 Daisy 的网格卡(入口自带 from=heart-discover)
-    const grid = world.page;
-    const data = await waitForData(grid, (d) => (d.people || []).length > 0, '网格候选加载');
-    const idx = (data.people || []).findIndex((p) => (p.id || p._id) === HEART.mutualTargetId);
-    assert(idx >= 0, '网格中找不到互相心动候选');
-    const cards = await grid.$$('[data-testid="heart-discover-card"]');
-    await cards[idx].tap();
-  } else {
-    // 点赞/个人资料页没有"对未点赞候选发起点赞"的产品入口:按入口同款 URL 形态
-    // 直接打开候选页并标注来源(机制对来源一视同仁,from 由白名单约束)。
-    await world.miniProgram.navigateTo(
-      `/pages/candidate/candidate?id=${HEART.mutualTargetId}&from=${origin.from}`,
-    );
-  }
-  const candidate = await waitForRoute(world.miniProgram, '/pages/candidate/candidate', 12000);
-  await waitForData(candidate, (d) => d.c && d.c.displayName, '候选资料页加载');
-  await tapLeavingPage(candidate, '[data-testid="candidate-like-button"]');
-  await sleep(900);
-  // 点赞成 Match → 应用切到心动视图展示庆祝弹层
-  const view = await heartViewEl(world);
-  await waitForData(view, (d) => d.matchCelebrating === true, '非划卡来源的 Match 弹层', 12000);
-  world.vars.matchOriginName = originName;
-  world.page = view;
-});
-
-Then(/^弹层的次按钮文案应为 "返回上一页"$/, async (world) => {
-  const view = await heartViewEl(world);
-  const btn = await waitForSelector(view, '[data-testid="heart-match-continue-button"]', '次按钮');
-  assert.strictEqual((await btn.text()).trim(), '返回上一页');
-});
-
-Then(/^我应返回 "([^"]*)"$/, async (world, originName) => {
-  const origin = MATCH_ORIGINS[originName];
-  assert(origin, `未知 Match 来源页:${originName}`);
-  await assertArrivedAt(world, origin.screen);
+  const takeover = await matchTakeoverEl(world);
+  await waitForData(takeover, (d) => d.celebrating === false, 'Match 弹层关闭');
 });
 
 // ── 先点赞的一方(测试用户反串 B):对方回赞由 e2eTestHelper.seedIncomingLike 模拟 ──
@@ -1047,15 +992,15 @@ When(/^对方回赞我$/, async (world) => {
 
 Then(/^我的屏幕应实时弹出 "It's a Match!" 界面$/, async (world) => {
   // 不做任何本人操作:庆祝层须由 attitudes watch 被动触发
-  const view = await heartViewEl(world);
-  await waitForData(view, (d) => d.matchCelebrating === true, '被动 Match 庆祝层', 15000);
-  const title = await waitForSelector(view, '.fl-match-full__title', '庆祝层标题');
+  const takeover = await matchTakeoverEl(world);
+  await waitForData(takeover, (d) => d.celebrating === true, '被动 Match 庆祝层', 15000);
+  const title = await waitForSelector(takeover, '.fl-match-full__title', '庆祝层标题');
   assert.strictEqual((await title.text()).trim(), "It's a Match!");
 });
 
 Then(/^弹层展示双方头像$/, async (world) => {
-  const view = await heartViewEl(world);
-  const avatars = await view.$$('.fl-match-ava');
+  const takeover = await matchTakeoverEl(world);
+  const avatars = await takeover.$$('.fl-match-ava');
   assert.strictEqual(avatars.length, 2, '庆祝层应显示双方头像');
 });
 
