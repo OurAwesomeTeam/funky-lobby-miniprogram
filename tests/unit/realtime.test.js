@@ -263,12 +263,92 @@ async function testPollingFallbackBacksOffWhenUnchanged() {
   watcher.close();
 }
 
+async function testWatchReconnectAfterError() {
+  let watchCount = 0;
+  let closeCount = 0;
+  let currentHandlers = null;
+  let getCount = 0;
+  let docs = [{ _id: 'a', updatedAt: 1 }];
+  const realtime = loadRealtime({
+    available: () => true,
+    db: () => ({
+      collection() {
+        return {
+          where() {
+            return {
+              watch(nextHandlers) {
+                watchCount += 1;
+                currentHandlers = nextHandlers;
+                return { close() { closeCount += 1; } };
+              },
+              get() {
+                getCount += 1;
+                return Promise.resolve({ data: docs });
+              },
+            };
+          },
+        };
+      },
+    }),
+  });
+
+  let changeCount = 0;
+  let refreshCount = 0;
+  const watcher = realtime.startCollectionWatch({
+    collection: 'attitudes',
+    where: { toOpenid: 'me' },
+    debounceMs: 5,
+    pollMs: 5,
+    reconnectMs: 10, // 重建退避调小,便于测试
+    onChange: () => { changeCount += 1; },
+    onRefresh: () => { refreshCount += 1; },
+  });
+
+  // 实时 watch 正常工作时不应轮询。
+  assert.strictEqual(watchCount, 1);
+  currentHandlers.onChange({ data: docs });
+  assert.strictEqual(changeCount, 1);
+  assert.strictEqual(getCount, 0, '实时 watch 正常时不应轮询');
+
+  // 断连:watch 报错 → 起轮询桥保鲜,并安排重建。
+  currentHandlers.onError(new Error('disconnected'));
+  assert.strictEqual(closeCount, 1, '断连应关掉坏掉的 watcher');
+  await wait(8);
+  assert(getCount >= 1, '断连期间应有轮询桥保鲜');
+  assert(changeCount >= 2, '轮询桥首帧应回灌一次 onChange');
+
+  // 过了重建退避 → 自动重建 watch。
+  await wait(20);
+  assert.strictEqual(watchCount, 2, '断连后应自动重建 watch');
+
+  // 重建出来的 watch 再次失败 → 持续重试,不止一次。
+  currentHandlers.onError(new Error('still down'));
+  assert.strictEqual(closeCount, 2);
+  await wait(20);
+  assert(watchCount >= 3, 'watch 反复失败时应持续重建,而非只试一次');
+
+  // 这次新 watch 成功交付首帧 → 撤掉轮询桥、回到实时推送。
+  const getBeforeResume = getCount;
+  currentHandlers.onChange({ data: docs });
+  await wait(30);
+  assert.strictEqual(getCount, getBeforeResume, '实时恢复后应停止轮询桥');
+
+  // 重建后的 watch 推送变更仍然生效。
+  docs = [{ _id: 'a', updatedAt: 2 }];
+  currentHandlers.onChange({ data: docs });
+  await wait(15);
+  assert(refreshCount >= 1, '重建后的 watch 推送变更应触发刷新');
+
+  watcher.close();
+}
+
 (async () => {
   await test('collection watch ignores init and debounces refreshes', testDebouncedRefresh);
   await test('collection watch becomes ready even when init snapshot is missing', testReadyWithoutInitSnapshot);
   await test('collection watch falls back to polling when watch is unavailable', testPollingFallbackWhenWatchMissing);
   await test('collection watch falls back to polling after watch errors', testPollingFallbackAfterWatchError);
   await test('collection watch polling backs off when unchanged', testPollingFallbackBacksOffWhenUnchanged);
+  await test('collection watch re-establishes the live watch after a disconnect', testWatchReconnectAfterError);
 })().catch((e) => {
   console.error(e);
   process.exit(1);
