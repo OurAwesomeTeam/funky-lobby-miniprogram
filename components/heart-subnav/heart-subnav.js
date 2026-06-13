@@ -3,7 +3,7 @@
 const SHOW_DISCOVER = false;
 
 const ITEMS = [
-  { id: 'swipe',   label: '滑卡',   icon: 'heart-swipe' },
+  { id: 'swipe',   label: '划卡',   icon: 'heart-swipe' },
   { id: 'discover', label: '发现',  icon: 'search' },
   { id: 'match',   label: '点赞',   icon: 'heart-filled' },
   { id: 'profile', label: '个人资料', icon: 'user' },

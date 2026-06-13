@@ -616,7 +616,7 @@ const SPECS = [
     dest: { kind: 'overlay', value: 'pages/heart-my-profile/heart-my-profile', ready: 'd.tab === "profile"', scope: 'mine' },
   },
   {
-    name: '我的资料页→划卡：在我的资料页点子导航「滑卡」，应回到心动划卡页',
+    name: '我的资料页→划卡：在我的资料页点子导航「划卡」，应回到心动划卡页',
     fromScreen: 'heart-my-profile 我的资料页', toScreen: 'heart 划卡',
     start: { relaunch: '/pages/heart-my-profile/heart-my-profile', kind: 'page', view: '', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.tab === "profile"', readyScope: 'mine' },
     op: { selector: '[data-testid="heart-subnav-swipe"]', scope: 'page', note: 'subnav swipe → toHomeView heart (standalone → reLaunch home?view=heart)' },

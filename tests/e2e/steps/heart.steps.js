@@ -954,7 +954,7 @@ Then(/^我应到达“心动 · 点赞”页的 "我的 Match" 分类$/, async (
 
 Then(/^切回“心动 · 划卡”时弹层不应再次出现$/, async (world) => {
   // 经点赞页子导航原地切回划卡(不 relaunch,保留运行态才测得出弹层复现)。
-  const swipeTab = await waitForSelector(world.page, '[data-testid="heart-subnav-swipe"]', '子导航·滑卡');
+  const swipeTab = await waitForSelector(world.page, '[data-testid="heart-subnav-swipe"]', '子导航·划卡');
   await swipeTab.tap();
   await sleep(900);
   const takeover = await matchTakeoverEl(world);
@@ -1256,9 +1256,9 @@ When(/^我经子导航从“我的 Match”打开 TA 的资料页并确认取消
 
 When(/^我经子导航切回划卡页$/, async (world) => {
   const host = await waitForRoute(world.miniProgram, '/pages/home/home');
-  // 取消点赞后退回点赞页弹层;从那里经子导航·滑卡原地切回(不 relaunch)。
+  // 取消点赞后退回点赞页弹层;从那里经子导航·划卡原地切回(不 relaunch)。
   const mine = await waitForSelector(host, 'overlay-heart-likes', '点赞页弹层');
-  const swipeTab = await waitForSelector(mine, '[data-testid="heart-subnav-swipe"]', '子导航·滑卡');
+  const swipeTab = await waitForSelector(mine, '[data-testid="heart-subnav-swipe"]', '子导航·划卡');
   await swipeTab.tap();
   await sleep(900);
 });
@@ -1390,7 +1390,7 @@ Given(/^我在心动 Lobby 任意子页面$/, async (world) => {
   world.vars.subnavScope = await world.miniProgram.currentPage();
 });
 
-Then(/^心动模块底部子导航应包含三项：滑卡 · 点赞 · 个人资料$/, async (world) => {
+Then(/^心动模块底部子导航应包含三项：划卡 · 点赞 · 个人资料$/, async (world) => {
   const page = world.vars.subnavScope || (await world.miniProgram.currentPage());
   for (const id of ['swipe', 'match', 'profile']) {
     assert(await page.$(`[data-testid="heart-subnav-${id}"]`), `子导航缺少 ${id}`);
@@ -1407,7 +1407,7 @@ Then(/^当前所在子页面对应的选项应高亮$/, async (world) => {
   assert(cls.indexOf('fl-heart-subnav__tab--active') !== -1, `点赞页的子导航 match 项应高亮: ${cls}`);
 });
 
-const SUBNAV_IDS = { 滑卡: 'swipe', 发现: 'discover', 点赞: 'match', 个人资料: 'profile' };
+const SUBNAV_IDS = { 划卡: 'swipe', 发现: 'discover', 点赞: 'match', 个人资料: 'profile' };
 
 When(/^我点击底部子导航的 "([^"]*)"$/, async (world, label) => {
   const id = SUBNAV_IDS[label];
