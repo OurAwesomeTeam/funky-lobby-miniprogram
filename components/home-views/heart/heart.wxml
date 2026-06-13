@@ -173,7 +173,7 @@
       </view>
     </view>
 
-    <!-- ───────── It's a Match! takeover (fills the stage between bars) ───────── -->
+    <!-- ───────── It's a Match! full-screen takeover (covers topbar + sub-nav + tabbar) ───────── -->
     <view wx:if="{{matchCelebrating}}" class="fl-match-scrim" data-testid="heart-match-banner">
       <view class="fl-match-hearts" aria-hidden="true">
         <view

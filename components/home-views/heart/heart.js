@@ -161,8 +161,8 @@ Component({
       }
 
       if (patch.matchCelebrating) {
-        // 庆祝层画在划卡区内(z-60),压不过 fixed 的全屏详情(z-400):弹层接管时
-        // 必须收起详情,否则"详情页点赞命中互相心动"看起来什么都没发生。
+        // 庆祝层是 fixed 全屏接管(z-450),盖过全屏详情(z-400)。仍收起详情:
+        // 否则关闭庆祝层后详情还开着,露在底下不符合预期。
         next.expanded = false;
         const matched = this._session && this._session.getMatchedProfile && this._session.getMatchedProfile();
         const cur = next.current || this.data.current;
