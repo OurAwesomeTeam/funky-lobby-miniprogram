@@ -22,7 +22,7 @@
 | 活动（Events） | 列表/详情/编辑页存在 | 新增、保存编辑、删除、发布/下架、真实容量与报名数 |
 | 报名（Registration） | 报名页只 `redirectTo` 成功页 | 真实写入报名记录、查看/取消报名、管理员看报名名单 |
 | 心动资料（Heart Profile） | 我的资料只读展示 | 创建/编辑/删除自己的资料、上传照片、发布/隐藏 |
-| 谁对谁的态度（Attitude/Match） | 滑卡 like/skip 只切下一张 | 真实记录喜欢和屏蔽态度、互相喜欢生成匹配、查看收到的喜欢、撤销喜欢 |
+| 谁对谁的态度（Attitude/Match） | 划卡 like/skip 只切下一张 | 真实记录喜欢和屏蔽态度、互相喜欢生成匹配、查看收到的喜欢、撤销喜欢 |
 
 ---
 
@@ -274,7 +274,7 @@ docs/FEATURE_DESIGN.md（本文件）
   - 用户侧：`my-heart` 增加"发布/暂时隐藏""删除资料"。
   - 管理员侧：`pages/admin-heart-profile/admin-heart-profile.js` 的 `toggle()` 当前改本地内存（`store.toggleVisibility` 改 `data.HEART_PROFILES`）——改为调云函数改 `heartProfiles.visible` + 写 `flag`。`admin-heart` 列表改云端读。
 
-#### F-H5 浏览候选资料（滑卡） **[云][UI]**
+#### F-H5 浏览候选资料（划卡） **[云][UI]**
 - **云**：查 `heartProfiles.where({visible:true, status:'published', _openid: _.neq(me)})`，并排除当前用户已经有 attitude 的人（例如已 like 或未来的 block）。
 - **UI**：`components/home-views/heart/heart.js` 的 `HEART_CANDIDATES` 改为云端拉取队列；`pages/candidate/candidate.js` 详情改云端读。
 
@@ -345,7 +345,7 @@ function callFn(name, payload) {
 | `admin-events` | 静态活动 | 云端按 status 查 + 新建入口 + 删除/发布 |
 | `admin-edit` | **不保存** | F-E2/E3/E4 完整表单 + 保存/删除 + 封面上传 |
 | **`admin-registrations`** (新) | — | F-R4 报名名单 |
-| `heart` | 假滑卡 | F-H5 云端候选 + F-L1 真实 like/skip/block attitude |
+| `heart` | 假划卡 | F-H5 云端候选 + F-L1 真实 like/skip/block attitude |
 | `candidate` | 内存读 | 云端读 + 撤销喜欢 |
 | `my-heart` | 写死资料/喜欢 | F-H1/H4 资料 + F-L2/L3 喜欢与匹配 |
 | **`heart-edit`** (新) | — | F-H2/H3 资料编辑 + 照片上传 |
@@ -392,7 +392,7 @@ function callFn(name, payload) {
 - `heartProfile` 云函数 + `heart-edit` 新页 + 照片上传 → my-heart/heart/candidate 接云 → 管理员可见性接云。
 
 **Phase 3 — 喜欢/匹配（F-L*）**
-- `like` 云函数（事务 + 匹配生成）→ heart 滑卡接云 → my-heart 收到的喜欢/匹配 → 撤销 → 管理员匹配流。
+- `like` 云函数（事务 + 匹配生成）→ heart 划卡接云 → my-heart 收到的喜欢/匹配 → 撤销 → 管理员匹配流。
 
 **Phase 4 — 收尾**
 - 真实聚合指标替换写死数据、loading/空态/错误处理、安全规则复核、`data.js` 降级为枚举与种子。

@@ -48,7 +48,7 @@
           <text class="fl-hintro__step-n">01</text>
           <view class="fl-hintro__step-body">
             <view class="fl-hintro__step-zh">点赞心动的人<text class="fl-hintro__step-en">Like</text></view>
-            <view class="fl-hintro__step-d">滑卡浏览同样常来 Lobby 的人，点赞你心动的 TA。</view>
+            <view class="fl-hintro__step-d">划卡浏览同样常来 Lobby 的人，点赞你心动的 TA。</view>
           </view>
         </view>
         <view class="fl-hintro__step">

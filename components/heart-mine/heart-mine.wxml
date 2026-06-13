@@ -190,7 +190,7 @@
         </view>
 
         <view wx:if="{{!liked.length}}" class="fl-heart-empty">
-          <view class="fl-heart-empty__text">还没有点赞过谁 · 去 Lobby 滑卡，点亮喜欢的人。</view>
+          <view class="fl-heart-empty__text">还没有点赞过谁 · 去 Lobby 划卡，点亮喜欢的人。</view>
         </view>
       </block>
     </block>
