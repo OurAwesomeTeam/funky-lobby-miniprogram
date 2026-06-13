@@ -469,14 +469,19 @@ Component({
       this.ensureSession().continueAfterMatch();
     },
     dismissMatch() { this.continueAfterMatch(); },
+    // 划卡页"继续划动":队列还有就换上下一个庆祝层,否则关闭回牌堆。
+    continueOrShowNextMatch() {
+      this.ensureSession().continueOrShowNextMatch();
+    },
 
-    // 弹层次按钮:划卡触发 → 继续划动;非划卡页触发(matchOrigin)→ 返回上一页
-    // (回到来源页,与心动子导航同一路由语义;对齐设计原型 heart-lobby.jsx 的
-    // fromDiscover ? '返回上一页' : '继续划动')。
+    // 弹层次按钮:划卡触发 → 继续划动(队列非空则续弹下一个);非划卡页触发
+    // (matchOrigin)→ 返回上一页(回到来源页,与心动子导航同一路由语义;对齐
+    // 设计原型 heart-lobby.jsx 的 fromDiscover ? '返回上一页' : '继续划动')。
+    // 返回上一页走 continueAfterMatch(不消费队列),队列留待下次 activate 补弹。
     onMatchSecondary() {
       const origin = this.data.matchOrigin;
+      if (!origin) { this.ensureSession().continueOrShowNextMatch(); return; }
       this.ensureSession().continueAfterMatch();
-      if (!origin) return;
       const url = origin === 'discover'
         ? '/pages/heart-discover/heart-discover'
         : origin === 'match'

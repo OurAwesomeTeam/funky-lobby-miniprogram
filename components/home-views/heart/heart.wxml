@@ -189,7 +189,11 @@
         </view>
         <view class="fl-match-full__photos">
           <view class="fl-match-ava">
-            <image wx:if="{{matchedPhoto}}" class="fl-fill-img" src="{{matchedPhoto}}" mode="aspectFill"></image>
+            <!-- 队列续弹会在同一节点上把对方照片从上一个人换成下一个:按 URL 键控
+                 重建,避免新图加载完成前闪现上一个人的旧位图(见划卡换卡同类修复)。 -->
+            <block wx:for="{{matchedPhoto ? [matchedPhoto] : []}}" wx:key="*this">
+              <image class="fl-fill-img" src="{{item}}" mode="aspectFill"></image>
+            </block>
           </view>
           <view class="fl-match-ava">
             <image wx:if="{{mePhoto}}" class="fl-fill-img" src="{{mePhoto}}" mode="aspectFill"></image>
