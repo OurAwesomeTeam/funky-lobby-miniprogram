@@ -3,6 +3,7 @@
 const store = require('./utils/store.js');
 const cloud = require('./utils/cloud.js');
 const session = require('./utils/session.js');
+const heartPrefetch = require('./utils/heart-prefetch.js');
 
 App({
   globalData: {
@@ -85,6 +86,12 @@ App({
         session.clearIdentity();
         return null;
       });
+    // openid 就绪后,后台预取心动模块首屏数据(划卡候选 + 点赞关系),让用户切到
+    // 心动模块时直接命中缓存、同步渲染。独立挂在 ready 之后、不接回 this.ready,
+    // 不让首页等待预取;预取失败由其内部静默处理,不影响启动。
+    this.ready.then((res) => {
+      if (res && res.openid) heartPrefetch.prefetchHeartData();
+    });
     return this.ready;
   },
 
