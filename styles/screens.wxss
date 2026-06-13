@@ -382,6 +382,29 @@
   z-index: 2;
   will-change: transform;
 }
+/* 飞出动画的幽灵节点:内容是松手瞬间的卡面快照,压在前卡之上,从松手位置
+   飞向屏幕外(起止点经内联 CSS 变量传入),动画结束停在屏幕外直到 JS 销毁。
+   动画时长与 heart.js 的 CARD_EXIT_MS 保持一致。注意:节点的内联基础
+   transform 也设为起点 —— 新节点首帧动画可能尚未生效,基础 transform 不设
+   的话那一帧会画在原位,看起来像卡片先跳回中央再飞走。 */
+.fl-heart-dv__ghost {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 3;
+  pointer-events: none;
+  animation: fl-card-fly-out 0.3s ease-in both;
+}
+@keyframes fl-card-fly-out {
+  from {
+    transform: translate3d(var(--fly-from-x, 0px), var(--fly-from-y, 0px), 0)
+      rotate(var(--fly-from-r, 0deg));
+  }
+  to {
+    transform: translate3d(var(--fly-to-x, 0px), var(--fly-to-y, 0px), 0)
+      rotate(var(--fly-to-r, 0deg));
+  }
+}
 
 /* card photo & tint — design values (UPDATED: inset, background-size, variable gradient) */
 .fl-heart-card__photo {

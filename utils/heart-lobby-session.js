@@ -324,7 +324,6 @@ function createHeartLobbySession(adapter) {
     if (!data.current) return false;
     if (data.matchCelebrating || data.matchActionPending) return false;
     const deck = state.deck || [];
-    if (adapter.resetCardDrag) adapter.resetCardDrag();
     if (deck.length <= 1) {
       showToast({ title: '当前已是最后一个候选人', icon: 'none', duration: 1600 });
       return false;
@@ -344,7 +343,6 @@ function createHeartLobbySession(adapter) {
     const currentId = cardId(data.current);
     if (!id || !currentId || String(currentId) !== String(id)) return false;
     if (data.matchActionPending) return false;
-    if (adapter.resetCardDrag) adapter.resetCardDrag();
     state.matchedProfile = null;
     setViewState({ hasMatch: false, matchCelebrating: false, matchActionPending: false, matchOrigin: '' });
     removeCardFromDeck(data.current);

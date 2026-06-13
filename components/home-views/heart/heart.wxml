@@ -1,3 +1,35 @@
+<!-- 卡面模板:前卡与飞出幽灵共用同一份标记,保证幽灵是逐像素一致的快照。
+     stamps 由调用方传不透明度(前卡随拖拽渐变,幽灵按方向定格 1/0)。 -->
+<template name="heart-card-face">
+  <view class="fl-heart-card__photo">
+    <image wx:if="{{card.photoItems[photoIdx] || card.photo}}" class="fl-fill-img" src="{{card.photoItems[photoIdx] || card.photo}}" mode="aspectFill"></image>
+    <view class="fl-heart-card__photo-tint"></view>
+  </view>
+  <view wx:if="{{card.hasMultiplePhotos}}" class="fl-heart-card__bars">
+    <view
+      wx:for="{{card.photoItems}}"
+      wx:key="index"
+      class="fl-heart-dvphoto__bar {{index === photoIdx ? 'fl-heart-dvphoto__bar--on' : ''}}"></view>
+  </view>
+  <view class="fl-heart-card__overlay">
+    <view class="fl-heart-card__name">
+      {{card.displayName}}
+      <view wx:if="{{card.genderIcon}}" class="fl-gender-mark"><fl-icon name="{{card.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon></view>
+    </view>
+    <view class="fl-heart-card__meta">
+      <text>{{card.city}}</text>
+      <text class="fl-heart-card__meta-dot">·</text>
+      <text>{{card.occupation}}</text>
+      <text class="fl-heart-card__meta-dot">·</text>
+      <text class="fl-heart-card__seek">想认识 {{seekLabel}}</text>
+    </view>
+  </view>
+
+  <!-- Decision stamps -->
+  <text class="fl-heart-stamp fl-heart-stamp--like" style="opacity: {{likeOpacity}};">LIKE</text>
+  <text class="fl-heart-stamp fl-heart-stamp--skip" style="opacity: {{skipOpacity}};">SKIP</text>
+</template>
+
 <view class="screen fl-heart-screen">
   <fl-topbar logo="{{true}}"></fl-topbar>
 
@@ -87,42 +119,35 @@
           </view>
         </view>
 
-        <!-- FRONT card — current candidate, draggable -->
-        <view
-          class="fl-heart-dv__front"
-          data-testid="heart-current-card"
-          style="transform: translate3d({{cardDragX}}px, {{cardDragY}}px, 0) rotate({{cardDragRotation}}deg); transition: {{cardDragging ? 'none' : 'transform 0.34s cubic-bezier(0.34,1.4,0.64,1)'}};"
-          bindtouchstart="onCardTouchStart"
-          bindtouchmove="onCardTouchMove"
-          bindtouchend="onCardTouchEnd"
-          bindtouchcancel="onCardTouchEnd">
-          <view class="fl-heart-card__photo">
-            <image wx:if="{{current.photoItems[detailPhotoIdx] || current.photo}}" class="fl-fill-img" src="{{current.photoItems[detailPhotoIdx] || current.photo}}" mode="aspectFill"></image>
-            <view class="fl-heart-card__photo-tint"></view>
+        <!-- FRONT card — current candidate, draggable. 点赞在途期间(幽灵快照
+             与 current 还是同一个人)隐藏自己,露出底下的背卡 —— 视觉上牌堆
+             已前进;成功后 current 换人自动恢复可见,失败则原地弹回。
+             wx:key 按候选人 id 强制重建节点:在同一个 image 节点上换 src,
+             WebView 会在新图加载完成前继续显示上一个人的位图,换卡瞬间前卡
+             会闪现刚飞走的人;重建的新节点没有旧位图,且新照片刚在背卡上画
+             过(同 URL 内存缓存),即时上屏。 -->
+        <block wx:for="{{current ? [current] : []}}" wx:key="id">
+          <view
+            class="fl-heart-dv__front"
+            data-testid="heart-current-card"
+            hidden="{{exitGhost && exitGhost.id === (item.id || item._id)}}"
+            style="transform: translate3d({{cardDragX}}px, {{cardDragY}}px, 0) rotate({{cardDragRotation}}deg); transition: {{cardAnim === 'drag' || cardAnim === 'snap' ? 'none' : 'transform 0.34s cubic-bezier(0.34,1.4,0.64,1)'}};"
+            bindtouchstart="onCardTouchStart"
+            bindtouchmove="onCardTouchMove"
+            bindtouchend="onCardTouchEnd"
+            bindtouchcancel="onCardTouchEnd">
+            <template is="heart-card-face" data="{{card: item, photoIdx: detailPhotoIdx, seekLabel: seekLabel, likeOpacity: likeOpacity, skipOpacity: skipOpacity}}" />
           </view>
-          <view wx:if="{{current.hasMultiplePhotos}}" class="fl-heart-card__bars">
-            <view
-              wx:for="{{current.photoItems}}"
-              wx:key="index"
-              class="fl-heart-dvphoto__bar {{index === detailPhotoIdx ? 'fl-heart-dvphoto__bar--on' : ''}}"></view>
-          </view>
-          <view class="fl-heart-card__overlay">
-            <view class="fl-heart-card__name">
-              {{current.displayName}}
-              <view wx:if="{{current.genderIcon}}" class="fl-gender-mark"><fl-icon name="{{current.genderIcon}}" size="13" color="#F2C12E" stroke-width="2"></fl-icon></view>
-            </view>
-            <view class="fl-heart-card__meta">
-              <text>{{current.city}}</text>
-              <text class="fl-heart-card__meta-dot">·</text>
-              <text>{{current.occupation}}</text>
-              <text class="fl-heart-card__meta-dot">·</text>
-              <text class="fl-heart-card__seek">想认识 {{seekLabel}}</text>
-            </view>
-          </view>
+        </block>
 
-          <!-- Decision stamps -->
-          <text class="fl-heart-stamp fl-heart-stamp--like" style="opacity: {{likeOpacity}};">LIKE</text>
-          <text class="fl-heart-stamp fl-heart-stamp--skip" style="opacity: {{skipOpacity}};">SKIP</text>
+        <!-- GHOST card — 松手瞬间的卡面快照,独立节点从松手位置飞出屏幕,
+             与牌堆数据彻底解耦;动画结束由 JS 销毁。 -->
+        <view
+          wx:if="{{exitGhost}}"
+          class="fl-heart-dv__ghost"
+          aria-hidden="true"
+          style="transform: translate3d({{exitGhost.fromX}}px, {{exitGhost.fromY}}px, 0) rotate({{exitGhost.fromR}}deg); --fly-from-x: {{exitGhost.fromX}}px; --fly-from-y: {{exitGhost.fromY}}px; --fly-from-r: {{exitGhost.fromR}}deg; --fly-to-x: {{exitGhost.toX}}px; --fly-to-y: {{exitGhost.toY}}px; --fly-to-r: {{exitGhost.toR}}deg;">
+          <template is="heart-card-face" data="{{card: exitGhost.card, photoIdx: exitGhost.photoIdx, seekLabel: exitGhost.seekLabel, likeOpacity: exitGhost.like ? 1 : 0, skipOpacity: exitGhost.like ? 0 : 1}}" />
         </view>
       </view>
     </view>

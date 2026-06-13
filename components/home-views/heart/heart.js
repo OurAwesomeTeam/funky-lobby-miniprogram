@@ -19,6 +19,9 @@ const CARD_SWIPE_THRESHOLD = 110;
 const CARD_SWIPE_ACTIVATE = 8; // px before a move counts as a drag (vs a tap)
 const CARD_TAP_MAX = 10; // movement under this on release is treated as a tap
 const CARD_ROTATION_MAX = 22;
+// 划卡飞出动画时长,与 styles/screens.wxss 里 fl-card-fly-out 关键帧的
+// animation 时长保持一致(幽灵节点在动画结束后由 JS 销毁)。
+const CARD_EXIT_MS = 300;
 
 // 详情页点赞/跳过:整个全屏详情飞出(右=like,左=skip)的时长,与
 // .fl-heart-detail--exit-* 的 transform transition 保持一致。
@@ -66,8 +69,19 @@ Component({
     hasMatch: false, loading: true, empty: false, needsProfile: false, loadError: false,
     matchCelebrating: false, matchActionPending: false,
     // drag gesture state
+    // 卡片 transform 的动画模式,wxml 据此选 transition:
+    //   ''     静止/弹性回弹(弹性曲线)
+    //   'drag' 跟手拖动(无 transition)
+    //   'snap' 瞬时归位(无 transition;换卡后新卡直接出现在原位)
+    // 约定:凡修改 cardDragX/Y/Rotation 的 setData 必须同时写入 cardAnim,
+    // 否则 transform 会沿用上一次的 transition,出现意外的滑动/弹跳。
+    cardAnim: '',
     cardDragging: false, cardDragX: 0, cardDragY: 0, cardDragRotation: 0,
     likeOpacity: 0, skipOpacity: 0,
+    // 飞出动画的幽灵节点(松手瞬间的卡面快照 + 起止 transform),null 不渲染。
+    // 飞出语义完全由它承担:动作在松手时立即提交,牌堆随提交自由换卡,
+    // 幽灵与 current 互不相干,动画结束销毁。
+    exitGhost: null,
     // fullscreen detail; detailExit: '' | 'like'(向右飞出) | 'skip'(向左飞出)
     expanded: false, detailExit: '', detailPhotoIdx: 0, ageNum: '',
     // match takeover
@@ -81,6 +95,9 @@ Component({
     },
 
     detached() {
+      // 组件销毁后,仍在飞行的幽灵清理定时器、点赞响应等异步回调会迟到:
+      // 各回调先查此标志再 setData,免得往已销毁的节点上写数据(基础库报错)。
+      this._detached = true;
       if (this._session) this._session.dispose();
       if (this._cardTapIgnoreTimer) clearTimeout(this._cardTapIgnoreTimer);
     },
@@ -104,7 +121,6 @@ Component({
         setViewState: (patch, options) => {
           this.applyViewState(patch, options);
         },
-        resetCardDrag: () => this.resetCardDrag(),
         // the heart-mine panel now lives behind the sub-nav; route there instead.
         openMineSheet: () => overlayRouter.replaceAll('/pages/heart-likes/heart-likes'),
         // First-time creation goes through the step-by-step wizard. Editing an
@@ -134,6 +150,13 @@ Component({
         if (String(prevId || '') !== String(nextId || '')) {
           next.detailPhotoIdx = 0;
           next.expanded = false;
+          // 换卡与卡片归位必须在同一次 setData 里原子完成:若分两次,前卡
+          // (已换成新人)会有一帧停在松手位置,随后带着 transition 滑回原位。
+          // 'snap' 模式关掉 transition,新卡直接出现在原位(飞出画面由幽灵
+          // 节点独立承担,与这里的归位互不相干)。
+          if (this.data.cardDragX || this.data.cardDragY) {
+            Object.assign(next, this.cardSettlePatch('snap'));
+          }
         }
       }
 
@@ -158,7 +181,7 @@ Component({
             const photo = (p && p.photo) || '';
             if (!photo) return;
             this._mePhoto = photo;
-            if (this.data.matchCelebrating) this.setData({ mePhoto: photo });
+            if (!this._detached && this.data.matchCelebrating) this.setData({ mePhoto: photo });
           }).catch(() => {});
         }
       }
@@ -166,6 +189,15 @@ Component({
       this.setData(next, () => {
         if (options.afterRender) wx.nextTick(() => {});
       });
+    },
+
+    deckLength() {
+      try {
+        const state = this.ensureSession().getDebugState();
+        return (state && state.deck && state.deck.length) || 0;
+      } catch (e) {
+        return 0;
+      }
     },
 
     // Peek the upcoming deck card (purely decorative back card) without
@@ -190,7 +222,7 @@ Component({
     // Called by the host when this view becomes visible.
     activate() {
       const session = this.ensureSession();
-      this.resetCardDrag();
+      this.settleCard('snap');
       this.setData({ expanded: false, detailExit: '' });
       session.activate();
     },
@@ -213,11 +245,18 @@ Component({
     stopEmptyDeckRefresh() { this.ensureSession().stopEmptyDeckRefresh(); },
 
     // ── Decisions ──
-    onSkip() { this.skipCurrent(); },
+    // ✕/♥ 按钮与划卡走同一套飞出动画(方向各自向左/向右)。
+    onSkip() {
+      if (!this.data.current || this.data.matchActionPending) return;
+      this.flyOutCard(-1, 0);
+    },
     skipCurrent() { return this.ensureSession().skipCurrent(); },
     skipProfileFromDetail(id) { return this.ensureSession().skipProfileFromDetail(id); },
     blockProfileFromDetail(id) { return this.ensureSession().blockProfileFromDetail(id); },
-    onLike() { this.ensureSession().likeCurrent(); },
+    onLike() {
+      if (!this.data.current || this.data.matchActionPending) return;
+      this.flyOutCard(1, 0);
+    },
     likeCurrent(cur) { return this.ensureSession().likeCurrent(cur); },
 
     // 详情页点赞:整个全屏详情向右飞出(与划卡右滑同语义的"点赞成功"),
@@ -243,7 +282,7 @@ Component({
 
     // ── Free-direction drag gesture ──
     onCardTouchStart(e) {
-      if (!this.data.current || this.data.matchCelebrating || this.data.matchActionPending || this.data.expanded) return;
+      if (!this.data.current || this.data.matchCelebrating || this.data.matchActionPending || this.data.expanded || this.data.exitGhost) return;
       const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
       if (!t) return;
       this._cardTouchStartX = t.clientX;
@@ -252,7 +291,7 @@ Component({
     },
 
     onCardTouchMove(e) {
-      if (this._cardTouchStartX === undefined || this.data.matchCelebrating || this.data.matchActionPending) return;
+      if (this._cardTouchStartX === undefined || this.data.matchCelebrating || this.data.matchActionPending || this.data.exitGhost) return;
       const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
       if (!t) return;
       const dx = t.clientX - this._cardTouchStartX;
@@ -262,6 +301,7 @@ Component({
       const rotate = Math.max(-CARD_ROTATION_MAX, Math.min(CARD_ROTATION_MAX, dx * 0.05));
       const progress = clamp01(Math.max(Math.abs(dx), Math.abs(dy)) / CARD_SWIPE_THRESHOLD);
       this.setData({
+        cardAnim: 'drag',
         cardDragging: true,
         cardDragX: Math.round(dx),
         cardDragY: Math.round(dy),
@@ -290,12 +330,57 @@ Component({
         if (!dragged && moved < CARD_TAP_MAX) {
           this.navigateFrontPhoto(startX, t);
         }
-        this.resetCardDrag();
+        this.settleCard('');
         return;
       }
-      this.resetCardDrag();
-      if (dx < 0) this.skipCurrent();
-      else this.onLike();
+      this.flyOutCard(dx, dy);
+    },
+
+    // 滑过阈值(或点 ✕/♥ 按钮):把松手瞬间的卡面快照交给幽灵节点飞出屏幕,
+    // 动作立即提交 —— 幽灵与牌堆数据彻底解耦,换卡/弹层随时发生都不影响
+    // 飞行中的画面。跳过同步换卡(藏在幽灵下面);点赞在途期间前卡隐藏、
+    // 露出背卡(视觉上牌堆已前进),失败则幽灵销毁、前卡从松手位置弹回,
+    // 错误提示由 session 弹出。
+    flyOutCard(dx, dy) {
+      if (this.data.exitGhost) return;
+      const like = dx >= 0;
+      if (!like && this.deckLength() <= 1) {
+        // 仅剩最后一位:跳过不会换卡(session 只弹提示),卡片弹回即可。
+        this.skipCurrent();
+        this.settleCard('');
+        return;
+      }
+      const card = this.data.current;
+      if (!card) return;
+      const d = this.data;
+      const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+      const dist = Math.round((win.windowWidth || 375) * 1.3);
+      const ghost = {
+        id: card.id || card._id,
+        card,
+        photoIdx: d.detailPhotoIdx,
+        seekLabel: d.seekLabel,
+        like,
+        fromX: d.cardDragX,
+        fromY: d.cardDragY,
+        fromR: d.cardDragRotation,
+        toX: like ? dist : -dist,
+        toY: Math.round(d.cardDragY * 1.5),
+        toR: like ? CARD_ROTATION_MAX : -CARD_ROTATION_MAX,
+      };
+      this.setData({ exitGhost: ghost });
+      const animDone = new Promise((resolve) => setTimeout(resolve, CARD_EXIT_MS));
+      const action = Promise.resolve(like ? this.likeCurrent(card) : this.skipCurrent());
+      Promise.all([animDone, action]).then(([, ok]) => {
+        if (this._detached) return;
+        // 动画与提交都结束才销毁幽灵。成功:前卡已随换卡归位('snap' 为空操
+        // 作);点赞失败:同一次 setData 里销毁幽灵 + 前卡带弹性弹回原位。
+        this.setData(Object.assign({ exitGhost: null }, this.cardSettlePatch(ok === false ? '' : 'snap')));
+      }).catch(() => {
+        if (this._detached) return;
+        // 提交环节抛错也要销毁幽灵,否则前卡被一直隐藏。
+        this.setData(Object.assign({ exitGhost: null }, this.cardSettlePatch('')));
+      });
     },
 
     // Tap on the left/right half of the front photo to step through photos.
@@ -313,19 +398,33 @@ Component({
       this.setData({ detailPhotoIdx: idx });
     },
 
-    resetCardDrag() {
-      if (!this.data.cardDragging && !this.data.cardDragX && !this.data.cardDragY
-        && !this.data.cardDragRotation && !this.data.likeOpacity && !this.data.skipOpacity) return;
-      this.setData({
+    // 卡片归位的统一 patch。mode='snap' 瞬时归位(换卡/进 Match 弹层后),
+    // mode=''(默认)带弹性 transition 弹回(小幅拖动松手、点赞失败)。
+    cardSettlePatch(mode) {
+      return {
+        cardAnim: mode || '',
         cardDragging: false, cardDragX: 0, cardDragY: 0, cardDragRotation: 0,
         likeOpacity: 0, skipOpacity: 0,
-      });
+      };
+    },
+
+    settleCard(mode) {
+      const d = this.data;
+      if (!d.cardDragging && !d.cardDragX && !d.cardDragY
+        && !d.cardDragRotation && !d.likeOpacity && !d.skipOpacity) return;
+      this.setData(this.cardSettlePatch(mode));
     },
 
     // ── Fullscreen detail ──
     toggleExpand() {
-      if (this.data.expanded) this.collapse();
-      else this.setData({ expanded: true });
+      if (this.data.expanded) {
+        this.collapse();
+        return;
+      }
+      // 幽灵飞行期间不展开详情:点赞在途时 current 可能马上换人,
+      // 详情打开后内容会在用户眼前被换掉。
+      if (this.data.exitGhost) return;
+      this.setData({ expanded: true });
     },
     collapse() {
       this.setData({ expanded: false });

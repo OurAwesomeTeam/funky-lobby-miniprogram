@@ -60,7 +60,6 @@ function createHarness(overrides) {
       calls.push(['setViewState', patch]);
       Object.assign(view, patch);
     },
-    resetCardDrag() { calls.push(['resetCardDrag']); },
     openMineSheet() { calls.push(['openMineSheet']); },
     openEditor() { calls.push(['openEditor']); },
     showToast(opts) { calls.push(['toast', opts]); },
