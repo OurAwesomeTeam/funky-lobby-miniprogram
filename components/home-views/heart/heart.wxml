@@ -96,6 +96,14 @@
     <view class="fl-heart-empty__text">现在的人你都见过了，新朋友加入后会出现在这里。</view>
   </view>
 
+  <!-- ───────── Loading ─────────
+       加载中 current 还是 null、empty 仍是初始的 false。若不单列这一分支,这一帧
+       会落到下面的 wx:else 划卡舞台,把三连按钮(跳过/展开/点赞)连同空卡架闪现
+       出来,等数据回来才翻成"都看完啦"。这里放一个 flex:1 的空占位:撑满列高、
+       把心动子导航留在底部(.screen 是纵向 flex,没有 flex:1 的内容时,子导航会
+       顶到顶栏正下方),但不渲染任何卡片或按钮。 -->
+  <view wx:elif="{{loading}}" class="fl-heart-empty" style="flex:0 0 auto;min-height:0;padding:0" aria-hidden="true"></view>
+
   <!-- ───────── Swipe stage ───────── -->
   <view wx:else class="fl-heart-stage">
     <view class="fl-heart-dv" data-expanded="{{expanded ? 'true' : 'false'}}">

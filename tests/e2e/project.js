@@ -7,7 +7,7 @@ const { E2E_CLOUD_ENV, PROD_ENV } = require('./fixtures');
 const ROOT = path.resolve(__dirname, '../..');
 const TMP_ROOT = path.join(ROOT, '.e2e-tmp');
 const TMP_PROJECT = path.join(TMP_ROOT, 'project');
-const E2E_LIB_VERSION = process.env.E2E_LIB_VERSION || '3.15.2';
+const E2E_LIB_VERSION = process.env.E2E_LIB_VERSION || '3.15.0';
 
 const EXCLUDED = new Set([
   '.claude',

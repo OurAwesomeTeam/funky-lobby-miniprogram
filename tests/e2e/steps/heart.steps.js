@@ -756,6 +756,60 @@ Then(/^牌组应实时刷新出这张新卡片$/, async (world) => {
   assert.strictEqual(data.current.displayName, 'E2E Realtime Target');
 });
 
+// ── 回归防护:候选加载中(loading)的首帧渲染 ──
+// 旧实现里划卡舞台是 wx:else,加载中(current 尚 null、empty 仍是初始 false)这一帧
+// 会落进舞台,把三连按钮连同空卡架闪现出来;首版修复把舞台收到 wx:elif="{{!loading}}"
+// 后,加载中四个分支都不命中、整列没有 flex:1 内容,底部子导航又被顶到页面顶端。
+// 这里固化两条:加载中不渲染按钮、且子导航仍留在页面底部。
+Given(/^划卡候选正在加载中$/, async (world) => {
+  const view = await heartViewEl(world);
+  // 关掉空牌组轮询与资料 watch,免得异步 load 把 loading 改回 false 后无法稳定测量。
+  await world.miniProgram.evaluate(() => {
+    const pages = getCurrentPages();
+    const host = pages[pages.length - 1];
+    const heart = host && host.selectComponent && host.selectComponent('#view-heart');
+    if (!heart) return;
+    if (heart.stopEmptyDeckRefresh) heart.stopEmptyDeckRefresh();
+    if (heart.stopHeartProfileWatch) heart.stopHeartProfileWatch();
+    // 置入"加载中"首帧的视图数据:current 尚未就绪、empty 仍是初始的 false。
+    heart.setData({
+      loading: true, current: null, next: null, empty: false,
+      needsProfile: false, loadError: false, expanded: false,
+    });
+  });
+  await waitForData(view, (d) => d.loading === true && !d.current && d.empty === false, '划卡候选加载中');
+  world.page = view;
+});
+
+Then(/^划卡页不应渲染跳过\/展开\/点赞按钮$/, async (world) => {
+  const view = world.page;
+  // 阳性对照:先确认加载占位已渲染(撑高列高的 flex:1 内容在位),再断言按钮缺席,
+  // 避免"整块都没渲染"被误判为通过。
+  await waitForSelector(view, '.fl-heart-empty', '加载占位');
+  assert.strictEqual(await view.$('.fl-heart-float-actions'), null, '加载中不应渲染动作三连容器');
+  assert.strictEqual(await view.$('[data-testid="heart-like-button"]'), null, '加载中不应渲染点赞按钮');
+  assert.strictEqual(await view.$('[data-testid="heart-skip-x-button"]'), null, '加载中不应渲染跳过按钮');
+});
+
+Then(/^心动子导航应停在页面底部而非页面顶端$/, async (world) => {
+  const view = world.page;
+  const subnav = await waitForSelector(view, 'heart-subnav', '心动子导航');
+  const [offset, size, sys] = await Promise.all([
+    subnav.offset(),
+    subnav.size(),
+    world.miniProgram.systemInfo(),
+  ]);
+  const windowHeight = sys.windowHeight || sys.screenHeight;
+  assert(size && size.height > 1, `子导航未占据高度(size=${JSON.stringify(size)})`);
+  // 加载中有 flex:1 占位撑开列高,子导航被推到页面下半部;回归时列高塌缩,子导航会
+  // 顶到顶栏正下方(top 约等于顶栏高度)。半屏阈值足以区分这两种状态。
+  assert(
+    offset.top >= windowHeight * 0.5,
+    `加载中子导航应停在页面下半部,实际 top=${offset.top}、windowHeight=${windowHeight};`
+      + '顶到上半部说明 flex:1 占位缺失、子导航被顶回了页面顶端',
+  );
+});
+
 // ───────────────────────── It's a Match ─────────────────────────
 
 Given(/^B 此前已对 A 点赞且未取消$/, async (world) => {
