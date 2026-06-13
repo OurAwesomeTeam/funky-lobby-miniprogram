@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@cloudbase/cli": "^3.5.5",
+    "@cloudbase/node-sdk": "^3.18.1",
     "@cucumber/gherkin": "^39.1.0",
     "@cucumber/messages": "^32.3.1",
     "jest": "^30.4.2",
