@@ -575,11 +575,22 @@
   flex-direction: column;
   background: var(--fl-screen-bg);
   opacity: 0;
+  /* visibility 必不可少:pointer-events:none 挡不住后代显式声明 auto(内部
+     按钮排有 .fl-heart-act { pointer-events:auto }),收起的详情层会留下一排
+     看不见但可点击的 ✕/展开/♥ 按钮,固定在视口底部。visibility:hidden 同时
+     移除绘制与命中测试且后代翻不过;延迟到滑出过渡(0.42s)结束再隐藏,
+     关闭动画不被切断。 */
+  visibility: hidden;
   transform: translateX(0) rotate(0deg);
-  transition: opacity 0.3s ease, transform 0.42s cubic-bezier(0.3, 0.2, 0.2, 1);
+  transition: opacity 0.3s ease, transform 0.42s cubic-bezier(0.3, 0.2, 0.2, 1), visibility 0s linear 0.42s;
   pointer-events: none;
 }
-.fl-heart-detail--open { opacity: 1; pointer-events: auto; }
+.fl-heart-detail--open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.3s ease, transform 0.42s cubic-bezier(0.3, 0.2, 0.2, 1), visibility 0s;
+}
 /* 详情页点赞/跳过:整页飞出(右=like、左=skip,与划卡左右滑同语义)。时长与
    components/home-views/heart 的 DETAIL_EXIT_MS 保持一致。放在 --open 之后,
    飞出期间盖过其 opacity/pointer-events。 */
