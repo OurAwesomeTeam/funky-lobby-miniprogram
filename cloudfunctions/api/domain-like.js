@@ -92,10 +92,12 @@ async function cancel(event, ctx) {
   return ok({});
 }
 
+// 「收到点赞」只数赞过我但尚未互赞的人;已 match 的对方计入 matchCount,不重复
+// 计进收到点赞(否则匿名加锁的收到点赞数会把已配对的人也算进去)。
 async function receivedCount(event, ctx) {
-  const { incoming, mutuals } = await relationsFor(ctx.OPENID);
+  const { unmatchedIncomingByOpenid, mutuals } = await relationsFor(ctx.OPENID);
   return ok({
-    receivedLikeCount: incoming.length,
+    receivedLikeCount: Object.keys(unmatchedIncomingByOpenid).length,
     matchCount: mutuals.length,
   });
 }
@@ -151,9 +153,9 @@ async function adminProfileStats(event, ctx) {
   const doc = await heartProfiles().doc(profileId).get().catch(() => null);
   const openid = doc && doc.data ? doc.data._openid : null;
   if (!openid) return fail(404, 'target_not_found');
-  const { incoming, mutuals } = await relationsFor(openid);
+  const { unmatchedIncomingByOpenid, mutuals } = await relationsFor(openid);
   return ok({
-    receivedLikes: incoming.length,
+    receivedLikes: Object.keys(unmatchedIncomingByOpenid).length,
     matches: mutuals.length,
   });
 }

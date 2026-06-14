@@ -287,7 +287,7 @@ docs/FEATURE_DESIGN.md（本文件）
 - **UI**：`components/home-views/heart/heart.js` 的 `onLike()` 调云函数；返回 `matched:true` 时保留当前卡片，显示金边庆祝态和「查看详情 / 继续划卡」操作。Lobby 和详情页里的跳过只切走当前人，不写入 block；详情页里的屏蔽写入 block，并从当前 deck 移除这个人。
 
 #### F-L2 查看收到的喜欢 **[云][UI]**
-- **云**：查 `attitudes.where({toOpenid: me, attitude:'like'})` 计数与列表。匿名展示时只返回计数（对应当前 `receivedLikeCount`）。
+- **云**：查 `attitudes.where({toOpenid: me, attitude:'like'})` 计数与列表，并剔除已与我互赞（Match）的人——这些人计入「我的 Match」，不重复计进收到点赞。匿名展示时只返回计数（对应当前 `receivedLikeCount`）。
 - **UI**：`my-heart` 的"收到的喜欢"匿名提示（`computeAnon` 现基于写死的 `receivedLikeCount`）改为真实计数；可设计是否展示具体来源（产品决定，见 §9）。
 
 #### F-L3 查看互相喜欢（匹配） **[云][UI]**

@@ -71,6 +71,9 @@ async function testPendingExcludesMutuals() {
   assert.deepStrictEqual(Object.keys(a.pendingByOpenid), ['c']);
   // d 赞了我但我没赞回:既不在 mutuals 也不在 pending。
   assert.strictEqual(a.pendingByOpenid.d, undefined);
+  // 镜像:赞过我但未互赞的只剩 d;互赞的 b 不计入「收到点赞」。
+  assert.deepStrictEqual(Object.keys(a.unmatchedIncomingByOpenid), ['d']);
+  assert.strictEqual(a.unmatchedIncomingByOpenid.b, undefined);
 }
 
 async function testCountActionsAgree() {
@@ -78,7 +81,8 @@ async function testCountActionsAgree() {
   // 三个读取动作对同一数据必须给出一致的数字(过去各自手写查询时容易漂移)。
   const counts = await likeDomain.actions.receivedCount({}, { OPENID: 'a' });
   assert.strictEqual(counts.code, 0);
-  assert.strictEqual(counts.data.receivedLikeCount, 2); // b、d 各一行
+  // 只数尚未互赞的来赞:b 已互赞(计入 match),收到点赞只剩 d。
+  assert.strictEqual(counts.data.receivedLikeCount, 1);
   assert.strictEqual(counts.data.matchCount, 1);
 
   const matches = await likeDomain.actions.myMatches({}, { OPENID: 'a' });

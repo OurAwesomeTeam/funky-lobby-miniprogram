@@ -1529,12 +1529,16 @@ When(/^我选择分类 "(收到点赞|我的 Match|赞过谁)"$/, async (world, 
   await sleep(500);
 });
 
-Then(/^我应看到收到点赞总数，且与实际收到的点赞数一致$/, async (world) => {
+Then(/^我应看到收到点赞总数，且与尚未配对的收到点赞数一致$/, async (world) => {
   const page = await world.miniProgram.currentPage();
   const snap = await snapshot(world.miniProgram, world.envId);
-  const incoming = (snap.attitudes || []).filter((r) => r.attitude === 'like' && r.toOpenid === snap.openid).length;
-  assert(incoming > 0, '种子应包含收到的点赞');
-  await waitForMine(page, (d) => d.stats && d.stats.receivedLikeCount === incoming, `收到点赞数应为 ${incoming}`);
+  // 「收到点赞」只数赞过我但尚未互赞的人:从来赞集合里剔除我也赞过的(即已 Match)。
+  const likes = (snap.attitudes || []).filter((r) => r.attitude === 'like');
+  const likedMe = new Set(likes.filter((r) => r.toOpenid === snap.openid).map((r) => r._openid));
+  const iLiked = new Set(likes.filter((r) => r._openid === snap.openid).map((r) => r.toOpenid));
+  const pending = [...likedMe].filter((openid) => !iLiked.has(openid)).length;
+  assert(pending > 0, '种子应包含尚未配对的收到点赞');
+  await waitForMine(page, (d) => d.stats && d.stats.receivedLikeCount === pending, `收到点赞数应为 ${pending}`);
 });
 
 Then(/^这些人在我回赞前以匿名\/加锁形式展示$/, async (world) => {
