@@ -106,10 +106,14 @@ async function likeAttitudesFor(openid) {
   return { incoming: incoming.data || [], outgoing: outgoing.data || [] };
 }
 
-// 关系总览。mutuals 与 pendingByOpenid 互斥:
-//   mutuals          互赞对象(对方 openid + matchedAt,新→旧)
-//   pendingByOpenid  我赞过(按目标取最新行)但未互赞的 openid → 最新 like 行
-// 「未互赞」即「对方没有 incoming like」:对 pending 集合里的目标,二者等价。
+// 关系总览。mutuals、pendingByOpenid、unmatchedIncomingByOpenid 两两互斥:
+//   mutuals                    互赞对象(对方 openid + matchedAt,新→旧)
+//   pendingByOpenid            我赞过、对方未回赞的 openid → 最新 like 行
+//                              (「赞过谁」,仍在等对方回应,故称 pending)
+//   unmatchedIncomingByOpenid  对方赞过我、我未回赞的 openid → 最新 like 行
+//                              (「收到点赞」,对方已行动、是我还没回,故不叫 pending)
+// 后两者结构对称:都以「不在 mutualSet 内」为界,分别筛出向与入向的单向 like。
+// 「收到点赞」用 unmatchedIncomingByOpenid 计数,不含已 match 的人。
 async function relationsFor(openid) {
   const { incoming, outgoing } = await likeAttitudesFor(openid);
   const mutuals = mutualsFromAttitudes(incoming, outgoing);
@@ -120,7 +124,12 @@ async function relationsFor(openid) {
   Object.keys(latestOutgoing).forEach((to) => {
     if (!mutualSet[to]) pendingByOpenid[to] = latestOutgoing[to];
   });
-  return { incoming, outgoing, mutuals, pendingByOpenid };
+  const unmatchedIncomingByOpenid = {};
+  const latestIncoming = latestByOpenid(incoming, '_openid');
+  Object.keys(latestIncoming).forEach((from) => {
+    if (!mutualSet[from]) unmatchedIncomingByOpenid[from] = latestIncoming[from];
+  });
+  return { incoming, outgoing, mutuals, pendingByOpenid, unmatchedIncomingByOpenid };
 }
 
 // from 当前是否对 to 持 like 态度。写入侧保证每对至多一行,存在即当前态度;
