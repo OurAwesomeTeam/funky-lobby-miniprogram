@@ -108,37 +108,9 @@
   margin-bottom: 14px;
 }
 
-/* ── Phone verify (mock) ── */
-.fl-wiz-phone__row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.fl-wiz-phone__code {
-  flex: 1;
-  min-width: 0;
-}
-.fl-wiz-phone__send {
-  flex-shrink: 0;
-  height: 44px;
-  padding: 0 14px;
-  margin-top: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  border: 1rpx solid rgba(242, 193, 46, 0.5);
-  color: var(--fl-yellow, #F2C12E);
-  font-family: var(--fl-font-zh-body);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.fl-wiz-phone__send--wait {
-  color: var(--fl-screen-mute);
-  border-color: rgba(242, 193, 46, 0.22);
-}
-.fl-wiz-phone__confirm {
-  margin-top: 4px;
+/* ── Phone authorization ── */
+.fl-wiz-phone__auth {
+  margin-top: 8px;
 }
 .fl-wiz-phone__ok {
   display: flex;

@@ -41,25 +41,14 @@
         </view>
 
         <view class="fl-wiz-step__body">
-          <!-- step 0 · 手机验证(mock) -->
+          <!-- step 0 · 手机号授权 -->
           <view wx:if="{{step === 0}}">
-            <view class="fl-he-help">先验证手机号，验证成功后才能进入下一步。验证仅用于放行，不会写入你的资料。</view>
-            <view class="fl-field">
-              <text class="fl-field__label">手机号 · Phone</text>
-              <input class="fl-input" type="number" maxlength="11" value="{{phone.number}}" data-testid="heart-wizard-phone-input" bindinput="onPhoneInput" placeholder="输入手机号" placeholder-class="fl-input__ph" disabled="{{phone.verified}}" />
-            </view>
-            <view class="fl-field">
-              <text class="fl-field__label">验证码 · Code</text>
-              <view class="fl-wiz-phone__row">
-                <input class="fl-input fl-wiz-phone__code" type="number" maxlength="6" value="{{phone.code}}" data-testid="heart-wizard-code-input" bindinput="onCodeInput" placeholder="输入验证码" placeholder-class="fl-input__ph" disabled="{{!phone.sent || phone.verified}}" />
-                <view class="fl-wiz-phone__send {{phone.countdown ? 'fl-wiz-phone__send--wait' : ''}}" data-testid="heart-wizard-send-code" bindtap="sendCode">{{phone.countdown ? phone.countdown + 's' : (phone.sent ? '重新发送' : '获取验证码')}}</view>
-              </view>
-            </view>
+            <view class="fl-he-help">为保障会员真实，请授权使用你的微信绑定手机号。手机号仅用于平台与你联系，不会公开给其他用户。</view>
             <view wx:if="{{phone.verified}}" class="fl-wiz-phone__ok" data-testid="heart-wizard-phone-verified">
               <fl-icon name="flower" size="12" color="#6FA85B"></fl-icon>
-              <text>手机号已验证</text>
+              <text>手机号已授权{{phone.number ? '（' + phone.number + '）' : ''}}</text>
             </view>
-            <view wx:else class="fl-cta fl-cta--outline fl-wiz-phone__confirm {{(phone.sent && phone.code) ? '' : 'fl-cta--disabled'}}" data-testid="heart-wizard-confirm-code" bindtap="confirmCode">确认验证</view>
+            <button wx:else class="fl-cta fl-cta--outline fl-wiz-phone__auth {{phone.binding ? 'fl-cta--disabled' : ''}}" open-type="getPhoneNumber" bindgetphonenumber="onGetPhoneNumber" data-testid="heart-wizard-phone-auth" disabled="{{phone.binding}}" hover-class="none">{{phone.binding ? '授权中…' : '微信授权手机号'}}</button>
           </view>
 
           <!-- step 1 · 照片 -->

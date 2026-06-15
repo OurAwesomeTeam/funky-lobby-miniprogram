@@ -301,12 +301,10 @@ async function fillAllRequired(world) {
 
 async function verifyWizardPhone(world) {
   const page = world.page;
-  await page.callMethod('onPhoneInput', { detail: { value: '13800138000' } });
-  await page.callMethod('sendCode');
-  await waitForData(page, (d) => d.phone.sent === true, '验证码已发送');
-  await page.callMethod('onCodeInput', { detail: { value: '123456' } });
-  await page.callMethod('confirmCode');
-  await waitForData(page, (d) => d.phone.verified === true, '手机验证通过');
+  // 真机的 getPhoneNumber 授权按钮 + 服务端换号无法在 e2e 触发(需用户手势与企业能力),
+  // 这里按其它步骤注入表单态的同样方式,直接标记授权完成(掩码号仅作回显)。
+  await page.setData({ 'phone.verified': true, 'phone.number': '138****8000' });
+  await waitForData(page, (d) => d.phone.verified === true, '手机号已授权');
 }
 
 defineStep(/^当我完成该步必填项后点击“下一步”$/, async (world) => {
@@ -324,14 +322,14 @@ Then(/^我应进入后续步骤$/, async (world) => {
   await waitForData(world.page, (d) => d.step === idx + 1, `应进入第 ${idx + 2} 步`, 10000);
 });
 
-When(/^我发送验证码并输入后点击“确认”$/, async (world) => {
+When(/^我完成微信手机号授权$/, async (world) => {
   await verifyWizardPhone(world);
 });
 
-Then(/^手机号应被标记为已验证$/, async (world) => {
+Then(/^手机号应被标记为已授权$/, async (world) => {
   const data = await world.page.data();
   assert.strictEqual(data.phone.verified, true);
-  assert(await world.page.$('[data-testid="heart-wizard-phone-verified"]'), '缺少验证通过标识');
+  assert(await world.page.$('[data-testid="heart-wizard-phone-verified"]'), '缺少授权完成标识');
 });
 
 Then(/^“下一步”应被解锁$/, async (world) => {
