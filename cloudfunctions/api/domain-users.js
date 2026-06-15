@@ -59,6 +59,9 @@ async function bindPhone(event, ctx) {
   } catch (e) {
     return fail(502, 'phone_exchange_failed');
   }
+  // errCode 0 / absent = success; any non-zero code means the exchange failed
+  // (e.g. expired or reused code) even though the call didn't throw.
+  if (!res || res.errCode) return fail(502, 'phone_exchange_failed');
   const info = res && res.phoneInfo;
   const phone = info && (info.purePhoneNumber || info.phoneNumber);
   if (!phone) return fail(502, 'phone_unavailable');

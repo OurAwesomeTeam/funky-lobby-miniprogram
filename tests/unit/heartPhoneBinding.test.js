@@ -28,6 +28,7 @@ function cloudWithPhone(phoneInfo, options) {
         getPhoneNumber: async ({ code }) => {
           calls.push(code);
           if (opts.throw) throw new Error('exchange boom');
+          if (opts.errCode) return { errCode: opts.errCode, errMsg: 'err' };
           return { errCode: 0, errMsg: 'openapi.phonenumber.getPhoneNumber:ok', phoneInfo };
         },
       },
@@ -96,6 +97,16 @@ async function testBindPhoneExchangeFailureIsReported() {
   assert(!db.__store.users.length, '换号失败不应落库');
 }
 
+async function testBindPhoneNonZeroErrCodeIsReported() {
+  // 接口没抛异常、但返回非 0 errCode(如 code 过期/重用)也算失败,不能落库。
+  const db = createFakeDb({ users: [], heartProfiles: [] });
+  use(db, cloudWithPhone(null, { errCode: 40029 }));
+  const res = await usersDomain.actions.bindPhone({ code: 'expired' }, { OPENID: 'u1' });
+  assert.strictEqual(res.code, 502);
+  assert.strictEqual(res.msg, 'phone_exchange_failed');
+  assert(!db.__store.users.length, 'errCode 非 0 不应落库');
+}
+
 async function testAdminGetSurfacesPhoneFromUsers() {
   const db = createFakeDb({
     users: [
@@ -135,6 +146,7 @@ async function testPublicGetNeverLeaksPhone() {
   await test('bindPhone 缺 code 返回 400', testBindPhoneRejectsMissingCode);
   await test('bindPhone 无 openid 返回 401', testBindPhoneRejectsNoOpenid);
   await test('bindPhone 换号失败返回 502 且不落库', testBindPhoneExchangeFailureIsReported);
+  await test('bindPhone 接口返回非 0 errCode 也返回 502 且不落库', testBindPhoneNonZeroErrCodeIsReported);
   await test('管理员 get 资料会带上来自 users 的手机号', testAdminGetSurfacesPhoneFromUsers);
   await test('公开 get 资料绝不泄露手机号', testPublicGetNeverLeaksPhone);
   console.log('\nheartPhoneBinding: ' + passed + ' passed');
