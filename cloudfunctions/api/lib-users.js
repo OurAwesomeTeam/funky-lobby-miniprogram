@@ -54,4 +54,22 @@ async function ensureUser(openid, options) {
   return doc;
 }
 
-module.exports = { ensureUser };
+// Phone is identity-level data tied to the openid, so it lives on the users
+// record (one per openid), NOT on the heart profile — which (a) keeps the number
+// out of every public profile projection (publicProfile/browse/get), and (b)
+// survives even before the heart profile exists (the create wizard binds the
+// phone at step 0, but the profile doc is only created at the final step).
+async function setPhone(openid, phone) {
+  await ensureUser(openid);
+  await db.collection(COLLECTIONS.USERS).doc(openid).update({
+    data: { phone: phone, phoneBoundAt: db.serverDate(), updatedAt: db.serverDate() },
+  });
+}
+
+async function getPhone(openid) {
+  if (!openid) return '';
+  const r = await db.collection(COLLECTIONS.USERS).doc(openid).get().catch(() => null);
+  return (r && r.data && r.data.phone) || '';
+}
+
+module.exports = { ensureUser, setPhone, getPhone };

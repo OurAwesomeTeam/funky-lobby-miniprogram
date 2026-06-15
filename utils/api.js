@@ -88,6 +88,9 @@ function myHeartProfile() {
   return Promise.resolve(null);
 }
 function upsertHeartProfile(d) { return cloud.callFn('heartProfile', { action: 'upsert', data: d }); }
+// Exchange a getPhoneNumber button's one-time code for the user's real phone
+// (server-side via cloud.openapi); resolves with a masked number for display.
+function bindHeartPhone(code) { return cloud.callFn('users', { action: 'bindPhone', code }); }
 function deleteHeartProfile() { return cloud.callFn('heartProfile', { action: 'delete' }); }
 function setHeartVisibility(visible) { return cloud.callFn('heartProfile', { action: 'setVisibility', visible }); }
 function browseHeartProfiles(limit) {
@@ -133,7 +136,7 @@ module.exports = {
   listEvents, getEvent, createEvent, updateEvent, deleteEvent, setEventStatus,
   listFavorites, listFavoriteEvents, toggleFavorite, getVenueSettings, adminDashboard,
   registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,
-  myHeartProfile, upsertHeartProfile, deleteHeartProfile, setHeartVisibility,
+  myHeartProfile, upsertHeartProfile, bindHeartPhone, deleteHeartProfile, setHeartVisibility,
   browseHeartProfiles, getHeartProfile, adminListHeartProfiles, adminUpdateHeartProfile,
   likeHeartUser, blockHeartUser, cancelHeartUserLike, heartReceivedCount, myMatches, myLikes,
   adminHeartProfileStats, adminHeartRecent,

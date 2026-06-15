@@ -16,7 +16,7 @@ const {
 // optional polish. Step 7 also carries 昵称 displayName — the design omitted it,
 // but without it missingRequired never clears and the profile can't publish.
 const STEP_META = [
-  { n: '1', en: 'Account', zh: '手机验证' },
+  { n: '1', en: 'Account', zh: '手机号授权' },
   { n: '2', en: 'Photos', zh: '头像 & 相册' },
   { n: '3', en: 'Birthday', zh: '出生信息' },
   { n: '4', en: 'Gender & Seeking', zh: '性别 + 择偶取向' },
@@ -52,8 +52,10 @@ module.exports = {
     progressPct: 0,
     phaseReq: true,
     stepMeta: STEP_META[0],
-    // 手机验证(mock): 手机号不进 form、不提交,仅前端校验放行。
-    phone: { number: '', code: '', sent: false, countdown: 0, verified: false },
+    // 手机号授权: 用户经微信授权按钮授权手机号,服务端用一次性 code 换号并存到
+    // users 记录(不进 form、不进 heartProfile)。这里只保留放行所需的状态:
+    // number 是回显用的掩码号,verified 放行,binding 是换号请求进行中的占位。
+    phone: { number: '', verified: false, binding: false },
     genders: GENDER_LABELS,
     seeking: markSeeking([]),
     locationOptions: PICKER_LABELS.city,
@@ -96,16 +98,12 @@ module.exports = {
 
   onLoad(query) {
     const patch = { form: cloneBlank() };
-    // e2e / dev escape hatch — skip the phone-verify gate without faking the UI.
+    // e2e / dev escape hatch — skip the phone-authorization gate without faking the UI.
     if (query && (query.skipPhone === '1' || query.skipPhone === 'true'
       || query.verified === '1' || query.verified === 'true')) {
-      patch.phone = { number: '', code: '', sent: false, countdown: 0, verified: true };
+      patch.phone = { number: '', verified: true, binding: false };
     }
     this.setData(patch);
-  },
-
-  onUnload() {
-    this.clearCountdown();
   },
 
   // ── Field handlers (shared field model with heart-edit) ──
@@ -242,74 +240,37 @@ module.exports = {
     this.setData({ 'form.checkinPhotos': photos });
   },
 
-  // ── Phone verification (front-end mock) ──
-  // sendCode/confirmCode are the seams a real SMS backend would plug into. The
-  // phone number is never written to the form nor submitted to the cloud.
-  sendCodeApi() {
-    return Promise.resolve({ ok: true });
-  },
-  confirmCodeApi(phone, code) {
-    return Promise.resolve({ ok: (code || '').trim().length >= 4 });
-  },
-
-  onPhoneInput(e) {
-    this.setData({ 'phone.number': e.detail.value });
-  },
-
-  onCodeInput(e) {
-    this.setData({ 'phone.code': e.detail.value });
-  },
-
-  sendCode() {
-    if (this.data.phone.countdown) return;
-    const num = (this.data.phone.number || '').trim();
-    if (!/^1\d{10}$/.test(num)) {
-      wx.showToast({ title: '请输入正确的手机号', icon: 'none' });
+  // ── Phone authorization (WeChat getPhoneNumber) ──
+  // The <button open-type="getPhoneNumber"> hands us a one-time `code` on
+  // authorization; the server exchanges it for the real number and stores it on
+  // the users record (see domain-users.bindPhone). We keep only a masked number
+  // for display plus the verified flag — the number never enters the form nor
+  // the heart profile.
+  onGetPhoneNumber(e) {
+    const detail = (e && e.detail) || {};
+    const granted = detail.code && (!detail.errMsg || detail.errMsg.indexOf('ok') !== -1);
+    if (!granted) {
+      const denied = detail.errMsg && detail.errMsg.indexOf('deny') !== -1;
+      wx.showToast({ title: denied ? '需要授权手机号才能继续' : '手机号授权未完成', icon: 'none' });
       return;
     }
-    this.sendCodeApi(num).then(() => {
-      this.setData({ 'phone.sent': true });
-      this.startCountdown();
-      wx.showToast({ title: '验证码已发送', icon: 'none' });
-    });
-  },
-
-  startCountdown() {
-    this.clearCountdown();
-    this.setData({ 'phone.countdown': 60 });
-    this._codeTimer = setInterval(() => {
-      const left = (this.data.phone.countdown || 0) - 1;
-      if (left <= 0) {
-        this.clearCountdown();
-        this.setData({ 'phone.countdown': 0 });
-      } else {
-        this.setData({ 'phone.countdown': left });
-      }
-    }, 1000);
-  },
-
-  clearCountdown() {
-    if (this._codeTimer) {
-      clearInterval(this._codeTimer);
-      this._codeTimer = null;
-    }
-  },
-
-  confirmCode() {
-    if (this.data.phone.verified) return;
-    if (!this.data.phone.sent) {
-      wx.showToast({ title: '请先获取验证码', icon: 'none' });
-      return;
-    }
-    this.confirmCodeApi(this.data.phone.number, this.data.phone.code).then((res) => {
-      if (res && res.ok) {
-        this.clearCountdown();
-        this.setData({ 'phone.countdown': 0, 'phone.verified': true, stepError: false });
-        wx.showToast({ title: '验证成功', icon: 'success' });
-      } else {
-        wx.showToast({ title: '验证码不正确', icon: 'none' });
-      }
-    });
+    if (this.data.phone.binding || this.data.phone.verified) return;
+    this.setData({ 'phone.binding': true });
+    api.bindHeartPhone(detail.code)
+      .then((res) => {
+        this.setData({
+          'phone.binding': false,
+          'phone.verified': true,
+          'phone.number': (res && res.phone) || '',
+          stepError: false,
+        });
+        wx.showToast({ title: '手机号已授权', icon: 'success' });
+      })
+      .catch((err) => {
+        this.setData({ 'phone.binding': false });
+        const msg = err && err.msg === 'phone_exchange_failed' ? '授权失败，请重试' : ((err && err.msg) || '授权失败');
+        wx.showToast({ title: msg, icon: 'none' });
+      });
   },
 
   // ── Step navigation ──

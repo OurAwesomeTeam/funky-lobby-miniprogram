@@ -55,6 +55,10 @@ COMMAND_OPS.forEach((op) => {
 const cloud = {
   getWXContext: (...args) => currentCloud().getWXContext(...args),
   getTempFileURL: (...args) => currentCloud().getTempFileURL(...args),
+  // WeChat open APIs (e.g. phonenumber.getPhoneNumber). Exposed as a getter so
+  // the prod adapter is lazily initialized and the test adapter (createFakeCloud)
+  // can inject a recording fake via setCloud({ openapi: ... }).
+  get openapi() { return currentCloud().openapi; },
 };
 
 // 测试侧入口:注入替代 adapter。传 null 可还原为「下次访问时懒初始化生产 adapter」。

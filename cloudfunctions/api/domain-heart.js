@@ -5,6 +5,7 @@ const { ok, fail } = require('./lib-respond');
 const { getRole, requireAdmin } = require('./lib-auth');
 const { pick } = require('./lib-shared');
 const { myProfile, canActOnProfile, publicProfile, withPhotoUrls, occupationLabel } = require('./lib-heart');
+const { getPhone } = require('./lib-users');
 const { COLLECTIONS, PROFILE_STATUS } = require('./lib-schema');
 
 const col = () => db.collection(COLLECTIONS.HEART_PROFILES);
@@ -197,7 +198,11 @@ async function browse(event, ctx) {
 async function get(event, ctx) {
   const r = await col().doc(event.id).get().catch(() => null);
   if (!r || !r.data) return fail(404, 'not_found');
-  if ((await getRole(ctx.OPENID)) === 'admin') return ok(r.data);
+  if ((await getRole(ctx.OPENID)) === 'admin') {
+    // Phone lives on the users record, not the profile; surface it for the admin
+    // detail panel only. Never reaches the public/owner branches below.
+    return ok(Object.assign({}, r.data, { phone: await getPhone(r.data._openid) }));
+  }
   if (r.data._openid === ctx.OPENID) return ok(r.data);
   const me = await myProfile(ctx.OPENID);
   if (!me) return fail(409, 'no_profile');
