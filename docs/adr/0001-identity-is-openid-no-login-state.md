@@ -42,3 +42,9 @@
 **暂未迁移:** 活动报名(`pages/register`)、我的活动、个人中心仍在用 `onboarded` / `<login-sheet>`。`users.onboarded` 字段与 `components/login-sheet` 暂保留供这些区域使用,后续按本 ADR 逐步迁移。
 
 **代价 / 注意:** 任何真正需要「用户主动提供微信资料」的展示场景(昵称、头像),要在该场景显式获取,不能再依赖一次性登录步骤写入的缓存值。
+
+**已落地补充(2026-06-12,role 本地提示值):** 此前 role 完全不持久化,welcome 页的工作台入口要等 `whoami` 往返(api 云函数 cold start 时 1~3 秒以上)才出现。现把上次 `whoami` 返回的 role 写入本地 storage(`fl:role-hint`),启动时由 `session.hydrateRoleHint()` 预填 `globalData`,入口先按提示值显示,`whoami` 返回后以权威结果纠正。权衡:
+
+- 这**不是**重新引入登录态或本地身份:提示值只影响 UI 先显示什么,身份与权限仍恒由服务端按 `ctx.OPENID` 解析,所有 admin 接口每次调用都校验 role。
+- 最坏情形是已被降权的前管理员在 `whoami` 返回前短暂看到入口并点进工作台,其后续 admin 调用全部被服务端拒绝;反向(普通用户看到入口)不会发生,因为提示值只来自服务端的权威响应。
+- 提示值仅由 `applyServerUser`(即权威响应)写入与纠正;`whoami` 网络失败时不清除,避免一次失败抹掉下次启动的快速显示。

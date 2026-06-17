@@ -18,6 +18,9 @@ Page({
   onLoad() {
     this.loadVenue();
     const app = getApp();
+    // 乐观初值:bootstrap 已按上次 whoami 的 role 预填 globalData,入口先显示;
+    // whoami 返回后再按权威结果纠正(降权时入口原地消失)。
+    this.setData({ canAdmin: session.isAdmin() });
     Promise.resolve(app && app.ready).then(() => {
       this.setData({ canAdmin: session.isAdmin() });
     });

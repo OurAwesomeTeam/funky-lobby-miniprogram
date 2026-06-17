@@ -30,8 +30,24 @@ function applyServerUser(res) {
     g.isAdmin = admin;
     bumpVersion(g);
   }
+  // Persist the authoritative role as next launch's optimistic hint (ADR 0001).
+  store.setRoleHint(res ? role : '');
 
   return loggedIn;
+}
+
+// Optimistically prefill role from the persisted hint of the last whoami
+// response, so role-gated UI (e.g. the staff entrance on welcome) can render
+// before the cloud round trip. The hint is corrected by applyServerUser /
+// clearIdentity once whoami settles; servers validate role on every call.
+function hydrateRoleHint() {
+  const g = globalData();
+  if (!g) return;
+  const hint = store.getRoleHint();
+  if (!hint) return;
+  g.role = hint;
+  g.isAdmin = hint === 'admin';
+  bumpVersion(g);
 }
 
 function clearLocalSession() {
@@ -78,6 +94,7 @@ function version() {
 
 module.exports = {
   applyServerUser,
+  hydrateRoleHint,
   clearLocalSession,
   clearIdentity,
   isLoggedIn,

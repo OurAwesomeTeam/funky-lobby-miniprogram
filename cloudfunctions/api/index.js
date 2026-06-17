@@ -26,6 +26,10 @@ const DEFAULT_ACTION = {
 };
 
 exports.main = async (event) => {
+  // keepWarm timer trigger (config.json): keeps an instance resident so the
+  // welcome page's whoami does not pay the 1–3s cold start. No-op by design.
+  if (event && /^timer$/i.test(event.Type || '')) return { code: 0, data: 'warm' };
+
   const { OPENID } = cloud.getWXContext();
   const domain = event.domain;
   const action = event.action || DEFAULT_ACTION[domain];
