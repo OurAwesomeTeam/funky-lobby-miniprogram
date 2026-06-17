@@ -180,20 +180,24 @@ docs/FEATURE_DESIGN.md（本文件）
 
 > 派生统计 `receivedLikes` / `matchCount` 不存这里，按 `attitudes` 集合实时计算；互相心动由双方当前的 like 态度推导。
 
-### 4.5 `attitudes` — 态度（谁对谁是什么态度）
-新集合，记录一个用户此刻对另一个用户的态度。没有记录就表示当前没有态度。
+### 4.5 `attitudes` — 态度（哪份资料对哪份资料是什么态度）
+新集合，记录一份资料此刻对另一份资料的态度。没有记录就表示当前没有态度。**关系以资料为主体**：态度挂在 `heartProfiles` 文档 `_id` 上，而非用户 OpenID（见 [ADR 0002](adr/0002-likes-are-profile-to-profile.md)）。
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `_id` | string | 自动 |
-| `_openid` | string | 持有态度的人 |
-| `toOpenid` | string | 被持有态度的人 |
+| `fromProfileId` | string | 持有态度的资料 `_id`（互赞判定的主键） |
+| `toProfileId` | string | 被持有态度的资料 `_id`（互赞判定的主键） |
+| `_openid` | string | 持有态度的人（仅供读规则与客户端 watch，不参与互赞判定） |
+| `toOpenid` | string | 被持有态度的人（同上） |
 | `attitude` | string | `'like'` \| `'block'` |
 | `createdAt` / `updatedAt` | date | |
 
-唯一约束（逻辑层）：`_openid + toOpenid` 一条。撤回喜欢时直接删除这条记录；不会保留“没点过喜欢”或“已撤回”的数据库状态。
+唯一约束（逻辑层）：`fromProfileId + toProfileId` 一条。撤回喜欢时直接删除这条记录；不会保留“没点过喜欢”或“已撤回”的数据库状态。
+
+> 双键说明：互赞判定一律用 `fromProfileId / toProfileId`；`_openid / toOpenid` 仅供云开发读规则（只能比对 `auth.openid`）与客户端实时 watch 使用。OpenID 跨「删资料 → 重建」不变，会让旧态度复活；资料 `_id` 每次重建都不同，故以它为主键，结构上杜绝复活。
 
 ### 4.6 互相喜欢的判定
-不设 `matches` 集合。只要 `attitudes` 中同时存在 A → B 与 B → A 的 `like` 态度，即认为双方互相心动。撤销任意一方 like 后，对应 attitude 记录被删除，这组互相心动自然消失。
+不设 `matches` 集合。只要 `attitudes` 中同时存在「资料 A → 资料 B」与「资料 B → 资料 A」的 `like` 态度，即认为双方互相心动。撤销任意一方 like 后，对应 attitude 记录被删除，这组互相心动自然消失。删除资料并重建会得到新的资料 `_id`，旧态度挂的是旧 `_id`，不会再算进新资料。
 
 旧版 `matches` 集合不再参与读取或兼容。
 

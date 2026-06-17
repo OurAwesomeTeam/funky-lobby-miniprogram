@@ -8,6 +8,7 @@ const ROOT = path.resolve(__dirname, '../..');
 const libDb = require(path.join(ROOT, 'cloudfunctions/api/lib-db.js'));
 const relations = require(path.join(ROOT, 'cloudfunctions/api/lib-relations.js'));
 const likeDomain = require(path.join(ROOT, 'cloudfunctions/api/domain-like.js'));
+const heartDomain = require(path.join(ROOT, 'cloudfunctions/api/domain-heart.js'));
 const { createFakeDb, createFakeCloud } = require('./helpers/fake-db.js');
 
 let passed = 0;
@@ -35,12 +36,13 @@ function seedDb() {
       profile('pc', 'c', 'C', 'male', ['female']),
       profile('pd', 'd', 'D', 'male', ['female']),
     ],
+    // attitudes 双键:openid 供读规则/watch,fromProfileId/toProfileId 供互赞判定。
     attitudes: [
-      { _openid: 'a', toOpenid: 'b', attitude: 'like', createdAt: '2026-05-01T00:00:00Z' }, // 历史旧行
-      { _openid: 'a', toOpenid: 'b', attitude: 'like', createdAt: '2026-06-01T00:00:00Z' },
-      { _openid: 'b', toOpenid: 'a', attitude: 'like', createdAt: '2026-06-02T00:00:00Z' },
-      { _openid: 'a', toOpenid: 'c', attitude: 'like', createdAt: '2026-06-03T00:00:00Z' },
-      { _openid: 'd', toOpenid: 'a', attitude: 'like', createdAt: '2026-06-04T00:00:00Z' },
+      { _openid: 'a', toOpenid: 'b', fromProfileId: 'pa', toProfileId: 'pb', attitude: 'like', createdAt: '2026-05-01T00:00:00Z' }, // 历史旧行
+      { _openid: 'a', toOpenid: 'b', fromProfileId: 'pa', toProfileId: 'pb', attitude: 'like', createdAt: '2026-06-01T00:00:00Z' },
+      { _openid: 'b', toOpenid: 'a', fromProfileId: 'pb', toProfileId: 'pa', attitude: 'like', createdAt: '2026-06-02T00:00:00Z' },
+      { _openid: 'a', toOpenid: 'c', fromProfileId: 'pa', toProfileId: 'pc', attitude: 'like', createdAt: '2026-06-03T00:00:00Z' },
+      { _openid: 'd', toOpenid: 'a', fromProfileId: 'pd', toProfileId: 'pa', attitude: 'like', createdAt: '2026-06-04T00:00:00Z' },
     ],
   });
 }
@@ -53,11 +55,11 @@ function useDb(db) {
 
 async function testMutualSymmetry() {
   useDb(seedDb());
-  const a = await relations.relationsFor('a');
-  const b = await relations.relationsFor('b');
+  const a = await relations.relationsFor('pa');
+  const b = await relations.relationsFor('pb');
 
-  assert.deepStrictEqual(a.mutuals.map((m) => m.otherOpenid), ['b']);
-  assert.deepStrictEqual(b.mutuals.map((m) => m.otherOpenid), ['a']);
+  assert.deepStrictEqual(a.mutuals.map((m) => m.otherProfileId), ['pb']);
+  assert.deepStrictEqual(b.mutuals.map((m) => m.otherProfileId), ['pa']);
   // matchedAt 两侧一致,且取双向最新行的较晚者(b→a 的 2026-06-02),
   // 不被 A→B 的历史旧行干扰。
   assert.strictEqual(a.mutuals[0].matchedAt.getTime(), b.mutuals[0].matchedAt.getTime());
@@ -66,14 +68,14 @@ async function testMutualSymmetry() {
 
 async function testPendingExcludesMutuals() {
   useDb(seedDb());
-  const a = await relations.relationsFor('a');
+  const a = await relations.relationsFor('pa');
   // 我赞过 b(互赞)与 c(未回应):pending 只剩 c。
-  assert.deepStrictEqual(Object.keys(a.pendingByOpenid), ['c']);
+  assert.deepStrictEqual(Object.keys(a.pendingByProfileId), ['pc']);
   // d 赞了我但我没赞回:既不在 mutuals 也不在 pending。
-  assert.strictEqual(a.pendingByOpenid.d, undefined);
+  assert.strictEqual(a.pendingByProfileId.pd, undefined);
   // 镜像:赞过我但未互赞的只剩 d;互赞的 b 不计入「收到点赞」。
-  assert.deepStrictEqual(Object.keys(a.unmatchedIncomingByOpenid), ['d']);
-  assert.strictEqual(a.unmatchedIncomingByOpenid.b, undefined);
+  assert.deepStrictEqual(Object.keys(a.unmatchedIncomingByProfileId), ['pd']);
+  assert.strictEqual(a.unmatchedIncomingByProfileId.pb, undefined);
 }
 
 async function testCountActionsAgree() {
@@ -108,7 +110,7 @@ async function testMyLikesListsPendingOnly() {
 }
 
 async function testLikeActionDecidesMatch() {
-  useDb(seedDb());
+  const db = useDb(seedDb());
   // a 再赞 c:c 没有赞过 a → 不构成 match。
   const noMatch = await likeDomain.actions.like({ targetProfileId: 'pc' }, { OPENID: 'a' });
   assert.strictEqual(noMatch.code, 0);
@@ -119,6 +121,12 @@ async function testLikeActionDecidesMatch() {
   assert.strictEqual(match.code, 0);
   assert.strictEqual(match.data.matched, true);
   assert.strictEqual(match.data.profile.profileId, 'pa');
+
+  // 写入的 like 行以资料为主体(fromProfileId/toProfileId),openid 也一并保留。
+  const cToA = db.__store.attitudes.find((r) => r.fromProfileId === 'pc' && r.toProfileId === 'pa');
+  assert.ok(cToA, 'c→a 的 like 行应带 fromProfileId/toProfileId');
+  assert.strictEqual(cToA._openid, 'c');
+  assert.strictEqual(cToA.toOpenid, 'a');
 }
 
 async function testCancelDissolvesMutual() {
@@ -136,6 +144,38 @@ async function testCancelDissolvesMutual() {
   assert.deepStrictEqual(bLikes.data.map((row) => row.profileId), ['pa']);
 }
 
+// 删自己的资料必须连带清掉与本人相关的双向 attitudes,否则 Match/收到点赞 会从
+// 残留行重新算出来(删档后「我的 Match」列表里还有人的成因)。
+async function testDeleteProfilePurgesAttitudes() {
+  const db = useDb(seedDb());
+
+  // 删档前:a 与 b 互赞,a 的「我的 Match」有 1 人。
+  const before = await likeDomain.actions.myMatches({}, { OPENID: 'a' });
+  assert.strictEqual(before.data.length, 1);
+
+  const res = await heartDomain.actions.delete({}, { OPENID: 'a' });
+  assert.strictEqual(res.code, 0);
+  assert.strictEqual(res.data.deleted, true);
+
+  // a 的资料,以及任何一端涉及 a 的 attitudes(a 赞别人 + 别人赞 a),全部清掉。
+  assert.strictEqual(db.__store.heartProfiles.filter((p) => p._openid === 'a').length, 0);
+  assert.strictEqual(
+    db.__store.attitudes.filter((r) => r._openid === 'a' || r.toOpenid === 'a').length,
+    0
+  );
+
+  // a 自己:Match 与收到点赞都归零(本次修复点)。
+  const after = await likeDomain.actions.myMatches({}, { OPENID: 'a' });
+  assert.strictEqual(after.data.length, 0);
+  const aCounts = await likeDomain.actions.receivedCount({}, { OPENID: 'a' });
+  assert.strictEqual(aCounts.data.matchCount, 0);
+  assert.strictEqual(aCounts.data.receivedLikeCount, 0);
+
+  // 对称:b 那侧与 a 的互赞也解除(b→a 的反向行已被删),b 不再有 match。
+  const bCounts = await likeDomain.actions.receivedCount({}, { OPENID: 'b' });
+  assert.strictEqual(bCounts.data.matchCount, 0);
+}
+
 (async () => {
   await test('A 能查到与 B 配对则 B 必能查到与 A 配对,matchedAt 一致,历史旧行不干扰', testMutualSymmetry);
   await test('pending(赞过谁)与 mutuals 互斥', testPendingExcludesMutuals);
@@ -143,6 +183,7 @@ async function testCancelDissolvesMutual() {
   await test('myLikes 只列未回应的赞', testMyLikesListsPendingOnly);
   await test('like 动作按对方是否已赞我判定 match', testLikeActionDecidesMatch);
   await test('取消点赞解除互赞,对方列表回到待回应', testCancelDissolvesMutual);
+  await test('删资料连带清空双向 attitudes,本人与对方的 Match 一并解除', testDeleteProfilePurgesAttitudes);
   console.log('\nheartRelations: ' + passed + ' passed');
 })().catch((err) => {
   console.error(err);

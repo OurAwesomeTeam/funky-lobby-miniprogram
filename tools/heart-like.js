@@ -16,8 +16,10 @@
 //   TENCENTCLOUD_SECRETID / TENCENTCLOUD_SECRETKEY
 //   (亦兼容 SECRET_ID/SECRET_KEY、CLOUDBASE_SECRET_ID/CLOUDBASE_SECRET_KEY)
 //
-// 写入语义与服务端 writeAttitude 对齐:每对 {_openid,toOpenid} 至多一行,
-// like = upsert attitude:'like';unlike = 删除该对的 like 行。
+// 写入语义与服务端 writeAttitude 对齐:关系以资料为主体,每对
+// {fromProfileId,toProfileId} 至多一行(openid 一并写入,只供读规则与 watch);
+// like = upsert attitude:'like';unlike = 删除该对的 like 行。点赞方 openid 必须
+// 已有心动资料(需要其 _id 作 fromProfileId),否则报错退出。
 
 const tcb = require('@cloudbase/node-sdk');
 
@@ -109,9 +111,13 @@ async function main() {
 
   const target = await resolveTarget(db, args);
   const toOpenid = target._openid;
+  const fromRes = await db.collection('heartProfiles').where({ _openid: from }).limit(1).get();
+  const fromProfile = (fromRes && fromRes.data && fromRes.data[0]) || null;
+  if (!fromProfile) fail('点赞方 openid=' + from + ' 没有心动资料,无法构造 fromProfileId(关系以资料为主体)');
+  const fromProfileId = fromProfile._id;
   console.log('环境   : ' + env);
   console.log('目标   : ' + (target.displayName || '?') + '  (profileId=' + target._id + ', openid=' + toOpenid + ')');
-  console.log('点赞方 : ' + from);
+  console.log('点赞方 : ' + from + '  (profileId=' + fromProfileId + ')');
   console.log('动作   : ' + action);
 
   if (args['dry-run']) {
@@ -121,7 +127,7 @@ async function main() {
 
   const attitudes = db.collection('attitudes');
   if (action === 'like') {
-    const ex = await attitudes.where({ _openid: from, toOpenid: toOpenid }).limit(1).get();
+    const ex = await attitudes.where({ fromProfileId: fromProfileId, toProfileId: target._id }).limit(1).get();
     const row = ex.data && ex.data[0];
     if (row) {
       await attitudes.doc(row._id).update({ attitude: 'like', updatedAt: db.serverDate() });
@@ -130,13 +136,15 @@ async function main() {
       const res = await attitudes.add({
         _openid: from,
         toOpenid: toOpenid,
+        fromProfileId: fromProfileId,
+        toProfileId: target._id,
         attitude: 'like',
         createdAt: db.serverDate(),
       });
       console.log('✓ 已新增 like (_id=' + (res && res.id) + ')');
     }
   } else {
-    const found = await attitudes.where({ _openid: from, toOpenid: toOpenid, attitude: 'like' }).get();
+    const found = await attitudes.where({ fromProfileId: fromProfileId, toProfileId: target._id, attitude: 'like' }).get();
     const rows = (found && found.data) || [];
     for (const r of rows) {
       await attitudes.doc(r._id).remove();

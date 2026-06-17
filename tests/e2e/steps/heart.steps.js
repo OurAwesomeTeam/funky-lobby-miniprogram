@@ -860,8 +860,13 @@ Then(/^A 与 B 立即成为互相 Match$/, async (world) => {
   const myOpenid = snap.openid;
   const targetOpenid = profileOpenid(snap, HEART.mutualTargetId);
   const likes = (snap.attitudes || []).filter((r) => r.attitude === 'like');
-  assert(likes.some((r) => r._openid === myOpenid && r.toOpenid === targetOpenid), '缺少 A→B 的点赞');
-  assert(likes.some((r) => r._openid === targetOpenid && r.toOpenid === myOpenid), '缺少 B→A 的点赞');
+  const aToB = likes.find((r) => r._openid === myOpenid && r.toOpenid === targetOpenid);
+  const bToA = likes.find((r) => r._openid === targetOpenid && r.toOpenid === myOpenid);
+  assert(aToB, '缺少 A→B 的点赞');
+  assert(bToA, '缺少 B→A 的点赞');
+  // 关系以资料为主体:两向 like 都应带上 fromProfileId/toProfileId。
+  assert(aToB.fromProfileId && aToB.toProfileId, 'A→B 点赞缺少 fromProfileId/toProfileId');
+  assert(bToA.fromProfileId && bToA.toProfileId, 'B→A 点赞缺少 fromProfileId/toProfileId');
 });
 
 Then(/^A 的屏幕应弹出 "It's a Match!" 界面$/, async (world) => {
@@ -1077,11 +1082,19 @@ Then(/^“赞过谁”不应再显示 "Daisy 戴茜"$/, async (world) => {
   );
 });
 
-Then(/^点赞记录只保存双方 OpenID 与态度，不保存动作\/状态\/资料 ID 等冗余字段$/, async (world) => {
+Then(/^点赞记录保存双方 OpenID、双方资料 ID 与态度，不保存动作\/状态等冗余字段$/, async (world) => {
   const snap = await snapshot(world.miniProgram, world.envId);
+  const likes = (snap.attitudes || []).filter((row) => row.attitude === 'like');
+  assert(likes.length, '应至少有一条 like 记录可校验');
+  // 关系以资料为主体:每条都带 from/to 资料 id;openid 一并保留供读规则与 watch。
   assert(
-    !(snap.attitudes || []).some((row) => row.action || row.status || row.fromProfileId || row.toProfileId),
-    'attitude 记录不应保存 action/status/profile id',
+    likes.every((row) => row.fromProfileId && row.toProfileId && row._openid && row.toOpenid),
+    'attitude 记录应同时保存 openid 与 profile id',
+  );
+  // 仍不保存 action/status 等冗余字段。
+  assert(
+    !(snap.attitudes || []).some((row) => row.action || row.status),
+    'attitude 记录不应保存 action/status 等冗余字段',
   );
 });
 

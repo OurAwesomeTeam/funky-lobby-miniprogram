@@ -527,9 +527,17 @@ async function seedRegistration(openid, eventId) {
 }
 
 async function seedIncomingLike(openid) {
+  // Daisy(MUTUAL_OPENID)的资料赞当前用户。双键:openid 供读规则/watch,
+  // fromProfileId/toProfileId 供互赞判定(见 cloudfunctions/api/lib-relations.js)。
+  const fromRes = await db.collection('heartProfiles').where({ _openid: MUTUAL_OPENID }).limit(1).get();
+  const toRes = await db.collection('heartProfiles').where({ _openid: openid }).limit(1).get();
+  const fromProfileId = (fromRes.data && fromRes.data[0] && fromRes.data[0]._id) || MUTUAL_TARGET;
+  const toProfileId = toRes.data && toRes.data[0] && toRes.data[0]._id;
   await addDoc('attitudes', {
     _openid: MUTUAL_OPENID,
     toOpenid: openid,
+    fromProfileId,
+    toProfileId,
     attitude: 'like',
     createdAt: db.serverDate(),
   });

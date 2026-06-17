@@ -247,10 +247,11 @@ function createHeartLobbySession(adapter) {
     if (!current) return Promise.resolve(false);
     const data = viewState();
     if (data.matchActionPending) return Promise.resolve(false);
-    // 本地抢先判定:候选卡带对方 _openid,matchStore 的名单是"谁喜欢了我"——
+    // 本地抢先判定:候选卡带对方资料 id,matchStore 的名单是"哪份资料喜欢了我"——
     // 命中即在点击那一刻弹层(app 级庆祝层),先于资料门禁与 like 写入,不等网络。
     const matchedProfile = matchProfileFromCard(current);
-    const optimistic = !!(current._openid && matchStore.hasLikedMe(current._openid));
+    const candidateProfileId = current.id || current._id;
+    const optimistic = !!(candidateProfileId && matchStore.hasLikedMe(candidateProfileId));
     if (optimistic) matchStore.enqueueOrShowMatch(matchedProfile);
     return runProfileAction(() => {
       const id = current.id || current._id;
@@ -266,7 +267,7 @@ function createHeartLobbySession(adapter) {
           matchStore.checkIncomingMatch();
         } else if (optimistic) {
           // 服务端说没配上 —— 极窄的过期误判,撤回乐观弹层。
-          matchStore.retract(matchedProfile.profileId, current._openid);
+          matchStore.retract(matchedProfile.profileId);
         }
         // 牌堆推进与庆祝层解耦:matched/未 matched 两支都推进一张(庆祝层 app 级,
         // 不再依赖保留当前卡;庆祝层盖在牌堆之上,底下换不换卡用户看不到)。
@@ -275,7 +276,7 @@ function createHeartLobbySession(adapter) {
         return true;
       }).catch((error) => {
         setViewState({ matchActionPending: false });
-        if (optimistic) matchStore.retract(matchedProfile.profileId, current._openid);
+        if (optimistic) matchStore.retract(matchedProfile.profileId);
         if (error && error.msg === 'no_profile') showProfileRequired();
         else showToast({ title: '点赞失败，请重试', icon: 'none' });
         return false;
