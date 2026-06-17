@@ -1,9 +1,13 @@
 // like domain — 谁喜欢谁 / 互相心动. The persisted relation is a user attitude:
-// one user can currently hold a `like` or `block` attitude toward another user.
+// one profile can currently hold a `like` or `block` attitude toward another profile.
 //
 // 写入侧(writeAttitude / cancel)在本文件;互赞关系的读取,连同「互为 match
 // ⟺ 双向最新 attitude 均为 like」这条必须始终成立的规则,统一在
 // lib-relations.js,本文件不重复实现双向查询。
+//
+// 关系以资料(heartProfiles 文档 _id)为主体:写入 fromProfileId / toProfileId,
+// 互赞判定全部据此。行里仍写 _openid / toOpenid,只供数据库读规则与客户端 watch
+// (它们只能比对 auth.openid),不参与互赞判定。
 const { db } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
 const { requireAdmin } = require('./lib-auth');
@@ -34,10 +38,10 @@ function relTime(d) {
   if (diff < DAY) return Math.floor(diff / H) + ' 小时前';
   return Math.floor(diff / DAY) + ' 天前';
 }
-async function profileByOpenid(openid) {
-  if (!openid) return null;
-  const r = await heartProfiles().where({ _openid: openid }).limit(1).get().catch(() => null);
-  return r && r.data ? r.data[0] : null;
+async function profileById(profileId) {
+  if (!profileId) return null;
+  const r = await heartProfiles().doc(profileId).get().catch(() => null);
+  return r && r.data ? r.data : null;
 }
 
 async function writeAttitude(targetProfileId, attitude, ctx) {
@@ -49,7 +53,8 @@ async function writeAttitude(targetProfileId, attitude, ctx) {
   const to = toDoc.data;
   if (!canActOnProfile(me, to, { requireVisible: true })) return fail(403, 'forbidden');
 
-  const existing = await attitudes().where({ _openid: ctx.OPENID, toOpenid: to._openid }).limit(1).get();
+  // 按 (我的资料, 对方资料) 去重/写入。openid 一并写入,只供读规则与 watch。
+  const existing = await attitudes().where({ fromProfileId: me._id, toProfileId: to._id }).limit(1).get();
   if (existing.data.length) {
     await attitudes().doc(existing.data[0]._id).update({ data: {
       attitude, updatedAt: db.serverDate(),
@@ -57,18 +62,19 @@ async function writeAttitude(targetProfileId, attitude, ctx) {
   } else {
     await attitudes().add({ data: {
       _openid: ctx.OPENID, toOpenid: to._openid,
+      fromProfileId: me._id, toProfileId: to._id,
       attitude, createdAt: db.serverDate(),
     } });
   }
-  return { to };
+  return { to, me };
 }
 
 async function like(event, ctx) {
   const result = await writeAttitude(event.targetProfileId, ATTITUDE.LIKE, ctx);
   if (result && result.code) return result;
-  const to = result.to;
+  const { to, me } = result;
 
-  if (!(await currentlyLikes(to._openid, ctx.OPENID))) return ok({ matched: false });
+  if (!(await currentlyLikes(to._id, me._id))) return ok({ matched: false });
   return ok({ matched: true, profile: snap(await withPhotoUrls(to)) });
 }
 
@@ -81,10 +87,12 @@ async function block(event, ctx) {
 async function cancel(event, ctx) {
   const targetProfileId = event.targetProfileId;
   if (!targetProfileId) return fail(400, 'missing_targetProfileId');
+  const me = await myProfile(ctx.OPENID);
+  if (!me) return fail(409, 'no_profile');
   const toDoc = await heartProfiles().doc(targetProfileId).get().catch(() => null);
   if (!toDoc || !toDoc.data) return fail(404, 'target_not_found');
   const ex = await attitudes().where({
-    _openid: ctx.OPENID, toOpenid: toDoc.data._openid, attitude: ATTITUDE.LIKE,
+    fromProfileId: me._id, toProfileId: toDoc.data._id, attitude: ATTITUDE.LIKE,
   }).get();
   for (const row of ex.data || []) {
     await attitudes().doc(row._id).remove();
@@ -95,18 +103,22 @@ async function cancel(event, ctx) {
 // 「收到点赞」只数赞过我但尚未互赞的人;已 match 的对方计入 matchCount,不重复
 // 计进收到点赞(否则匿名加锁的收到点赞数会把已配对的人也算进去)。
 async function receivedCount(event, ctx) {
-  const { unmatchedIncomingByOpenid, mutuals } = await relationsFor(ctx.OPENID);
+  const me = await myProfile(ctx.OPENID);
+  if (!me) return ok({ receivedLikeCount: 0, matchCount: 0 });
+  const { unmatchedIncomingByProfileId, mutuals } = await relationsFor(me._id);
   return ok({
-    receivedLikeCount: Object.keys(unmatchedIncomingByOpenid).length,
+    receivedLikeCount: Object.keys(unmatchedIncomingByProfileId).length,
     matchCount: mutuals.length,
   });
 }
 
 async function myMatches(event, ctx) {
-  const { mutuals } = await relationsFor(ctx.OPENID);
+  const me = await myProfile(ctx.OPENID);
+  if (!me) return ok([]);
+  const { mutuals } = await relationsFor(me._id);
   const rows = [];
   for (const mutual of mutuals) {
-    const other = await profileByOpenid(mutual.otherOpenid);
+    const other = await profileById(mutual.otherProfileId);
     if (!other) continue;
     rows.push({ other, matchedAt: mutual.matchedAt });
   }
@@ -124,12 +136,14 @@ async function myMatches(event, ctx) {
 
 // 赞过谁 — profiles the current user has liked who have NOT (yet) liked back.
 // Mutual likes live under myMatches, so they are excluded here (relationsFor
-// 的 pendingByOpenid 已按同一条对称性规则排除互赞对象).
+// 的 pendingByProfileId 已按同一条对称性规则排除互赞对象).
 async function myLikes(event, ctx) {
-  const { pendingByOpenid } = await relationsFor(ctx.OPENID);
+  const me = await myProfile(ctx.OPENID);
+  if (!me) return ok([]);
+  const { pendingByProfileId } = await relationsFor(me._id);
   const others = [];
-  for (const openid of Object.keys(pendingByOpenid)) {
-    const other = await profileByOpenid(openid);
+  for (const profileId of Object.keys(pendingByProfileId)) {
+    const other = await profileById(profileId);
     if (other) others.push(other);
   }
   await withPhotoUrls(others);
@@ -144,18 +158,17 @@ async function myLikes(event, ctx) {
   return ok(list);
 }
 
-// Admin moderation: like/match counts for a single profile's owner.
+// Admin moderation: like/match counts for a single profile.
 async function adminProfileStats(event, ctx) {
   const denied = await requireAdmin(ctx.OPENID);
   if (denied) return denied;
   const profileId = event.profileId || event.id;
   if (!profileId) return fail(400, 'missing_profileId');
   const doc = await heartProfiles().doc(profileId).get().catch(() => null);
-  const openid = doc && doc.data ? doc.data._openid : null;
-  if (!openid) return fail(404, 'target_not_found');
-  const { unmatchedIncomingByOpenid, mutuals } = await relationsFor(openid);
+  if (!doc || !doc.data) return fail(404, 'target_not_found');
+  const { unmatchedIncomingByProfileId, mutuals } = await relationsFor(doc.data._id);
   return ok({
-    receivedLikes: Object.keys(unmatchedIncomingByOpenid).length,
+    receivedLikes: Object.keys(unmatchedIncomingByProfileId).length,
     matches: mutuals.length,
   });
 }
@@ -167,8 +180,8 @@ async function adminRecent(event, ctx) {
   const pairs = mutualPairsFromAttitudes(allLikes);
   const rows = [];
   for (const pair of pairs.slice(0, 20)) {
-    const a = await profileByOpenid(pair.aOpenid);
-    const b = await profileByOpenid(pair.bOpenid);
+    const a = await profileById(pair.aProfileId);
+    const b = await profileById(pair.bProfileId);
     if (!a || !b) continue;
     rows.push({ pair, a, b });
   }
@@ -186,21 +199,26 @@ async function adminRecent(event, ctx) {
 }
 
 async function adminSeedLike(event, ctx) {
-  // Admin/demo helper: record a like FROM an arbitrary user TO the user who owns
-  // a target profile, so mutual matches can be demonstrated/tested.
+  // Admin/demo helper: record a like FROM an arbitrary user's profile TO a target
+  // profile, so mutual matches can be demonstrated/tested. The from-side user must
+  // have a profile (we need its _id to build fromProfileId).
   const denied = await requireAdmin(ctx.OPENID);
   if (denied) return denied;
   const { fromOpenid, targetProfileId } = event;
   if (!fromOpenid || !targetProfileId) return fail(400, 'missing_args');
   const toDoc = await heartProfiles().doc(targetProfileId).get().catch(() => null);
-  const toOpenid = toDoc && toDoc.data ? toDoc.data._openid : null;
-  if (!toOpenid) return fail(404, 'target_not_found');
-  const ex = await attitudes().where({ _openid: fromOpenid, toOpenid }).limit(1).get();
+  if (!toDoc || !toDoc.data) return fail(404, 'target_not_found');
+  const to = toDoc.data;
+  const fromRes = await heartProfiles().where({ _openid: fromOpenid }).limit(1).get();
+  const from = fromRes.data && fromRes.data[0];
+  if (!from) return fail(404, 'from_profile_not_found');
+  const ex = await attitudes().where({ fromProfileId: from._id, toProfileId: to._id }).limit(1).get();
   if (ex.data.length) {
     await attitudes().doc(ex.data[0]._id).update({ data: { attitude: ATTITUDE.LIKE, updatedAt: db.serverDate() } });
   } else {
     await attitudes().add({ data: {
-      _openid: fromOpenid, toOpenid,
+      _openid: fromOpenid, toOpenid: to._openid,
+      fromProfileId: from._id, toProfileId: to._id,
       attitude: ATTITUDE.LIKE, createdAt: db.serverDate(),
     } });
   }

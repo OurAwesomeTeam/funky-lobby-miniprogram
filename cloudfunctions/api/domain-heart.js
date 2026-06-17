@@ -9,6 +9,7 @@ const { getPhone } = require('./lib-users');
 const { COLLECTIONS, PROFILE_STATUS } = require('./lib-schema');
 
 const col = () => db.collection(COLLECTIONS.HEART_PROFILES);
+const attitudesCol = () => db.collection(COLLECTIONS.ATTITUDES);
 
 const EDITABLE = [
   'displayName', 'gender', 'seekingGenders', 'city', 'occupation',
@@ -144,9 +145,37 @@ async function upsert(event, ctx) {
   return ok({ _id: r._id });
 }
 
+// 删资料时连带清掉与本人相关的全部 attitudes——双向(我赞过/屏蔽的人,以及赞过/
+// 屏蔽我的人),不分 like 与 block。互赞判定现已改用 fromProfileId/toProfileId
+// (见 lib-relations.js),重建资料拿到新 _id 后旧行不会再算成 match,所以此处清理已从
+// 「正确性必需」降为「日常清理」:删掉本人名下的残留行,避免库里堆垃圾。
+// 仍按 openid 双向删(行始终带 openid,且 openid 跨重建不变,能把这个人历次资料留下的
+// 行一并清掉)。用两次按字段查询 + 按 _id 逐条删除(沿用 cancel/removeAnySeeking 的写法),
+// 不用 where().remove() 批量删,也不用 _.or——既与既有风格一致,也能在内存假库下测到。
+async function purgeAttitudesFor(openid) {
+  if (!openid) return 0;
+  const ids = {};
+  for (const field of ['_openid', 'toOpenid']) {
+    let scanned = 0;
+    while (true) {
+      const r = await attitudesCol().where({ [field]: openid }).skip(scanned).limit(100).get();
+      const docs = r.data || [];
+      if (!docs.length) break;
+      scanned += docs.length;
+      docs.forEach((doc) => { ids[doc._id] = true; });
+    }
+  }
+  const list = Object.keys(ids);
+  for (const id of list) {
+    await attitudesCol().doc(id).remove();
+  }
+  return list.length;
+}
+
 async function remove(event, ctx) {
   const existing = await myProfile(ctx.OPENID);
   if (existing) await col().doc(existing._id).remove();
+  await purgeAttitudesFor(ctx.OPENID);
   return ok({ deleted: !!existing });
 }
 
@@ -170,6 +199,9 @@ async function browse(event, ctx) {
     return fail(404, 'no_profile');
   }
 
+  // 划卡排除:把本人已表态过的对象剔除。这里查的是 heartProfiles(按 _openid 建),
+  // 所以排除集用 openid——attitudes 行仍带 _openid/toOpenid,据此映射即可。不要改成
+  // toProfileId:拿资料 _id 去比 heartProfiles._openid 会静默失效、不再排除已划过的卡。
   const seen = await db.collection(COLLECTIONS.ATTITUDES)
     .where({ _openid: ctx.OPENID }).limit(500).get();
   const excludeOpenids = seen.data.map((l) => l.toOpenid).filter(Boolean);

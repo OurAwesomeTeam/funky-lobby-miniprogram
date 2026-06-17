@@ -181,25 +181,25 @@ async function testHasLikedMeFromSnapshot() {
   const { store, attitudes } = createStore();
   store.activate();
   await flushAll();
-  assert.strictEqual(store.hasLikedMe('oa'), false);
-  attitudes.onChange({ data: [{ _openid: 'oa' }, { _openid: 'ob' }] });
-  assert.strictEqual(store.hasLikedMe('oa'), true);
-  assert.strictEqual(store.hasLikedMe('oz'), false);
-  attitudes.onChange({ data: [{ _openid: 'ob' }] }); // oa 撤回
-  assert.strictEqual(store.hasLikedMe('oa'), false, '名单随快照整体重建,跟随撤回');
+  assert.strictEqual(store.hasLikedMe('pa'), false);
+  attitudes.onChange({ data: [{ fromProfileId: 'pa' }, { fromProfileId: 'pb' }] });
+  assert.strictEqual(store.hasLikedMe('pa'), true);
+  assert.strictEqual(store.hasLikedMe('pz'), false);
+  attitudes.onChange({ data: [{ fromProfileId: 'pb' }] }); // pa 撤回
+  assert.strictEqual(store.hasLikedMe('pa'), false, '名单随快照整体重建,跟随撤回');
 }
 
 async function testRetractShowingDismisses() {
   const { store, attitudes } = createStore();
   store.activate();
   await flushAll();
-  attitudes.onChange({ data: [{ _openid: 'oa' }] });
+  attitudes.onChange({ data: [{ fromProfileId: 'a' }] });
   store.enqueueOrShowMatch(person('a')); // 乐观弹 A
   assert.strictEqual(store.snapshot().celebrating, true);
 
-  store.retract('a', 'oa'); // 服务端说没配上
+  store.retract('a'); // 服务端说没配上
   assert.strictEqual(store.snapshot().celebrating, false, '撤回正显示的乐观层');
-  assert.strictEqual(store.hasLikedMe('oa'), false, 'openid 从名单剔除');
+  assert.strictEqual(store.hasLikedMe('a'), false, '该资料从名单剔除');
 }
 
 async function testRetractQueuedRemovesFromQueue() {
@@ -216,10 +216,9 @@ async function testRetractQueuedRemovesFromQueue() {
 // ── mePhoto 异步取回 ──
 async function testMePhotoFetchedAndFilled() {
   const { store } = createStore({
-    api: { myHeartProfile: () => Promise.resolve({ photo: 'me.jpg' }) },
+    api: { myHeartProfile: () => Promise.resolve({ _id: 'pme', photo: 'me.jpg' }) },
   });
-  store.activate();
-  await flushAll();
+  store.activate();             // activate 即预取本人资料(照片 + id),异步落地
   store.enqueueOrShowMatch(person('a'));
   assert.strictEqual(store.snapshot().mePhoto, '', '取回前左框留空');
   await flushAll();
@@ -286,7 +285,7 @@ async function testCheckIgnoredWhenInactive() {
   await test('已知 Match 不重复弹', testKnownMatchNotRePopped);
   await test('watch 首帧带回赞也弹(缝隙修复)', testWatchFirstFrameWithIncomingLikePops);
   await test('hasLikedMe 随快照整体重建', testHasLikedMeFromSnapshot);
-  await test('retract 正显示的乐观层 → 关闭并剔除 openid', testRetractShowingDismisses);
+  await test('retract 正显示的乐观层 → 关闭并剔除该资料', testRetractShowingDismisses);
   await test('retract 队列中的 Match → 仅从队列剔除', testRetractQueuedRemovesFromQueue);
   await test('mePhoto 异步取回后填上', testMePhotoFetchedAndFilled);
   await test('activate 引用计数维持 watch 生命周期', testActivateRefcountAndWatchLifecycle);

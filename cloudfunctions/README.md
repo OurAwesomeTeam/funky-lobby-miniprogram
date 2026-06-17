@@ -117,9 +117,11 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 
 | 集合 | 索引字段（顺序） | 支撑查询 |
 |---|---|---|
-| `attitudes` | `_openid` ↑, `toOpenid` ↑ | like/block/cancel 按“当前用户 → 对方用户”查找同一条态度记录；block 会把态度改成屏蔽，撤回喜欢时删除 like 记录 |
-| `attitudes` | `toOpenid` ↑, `attitude` ↑ | receivedCount / myMatches 读取别人对当前用户的 like 态度 |
-| `attitudes` | `_openid` ↑, `attitude` ↑ | browse 读取当前用户已有态度的人并从候选列表排除；myMatches 读取当前用户发出的 like 态度；adminRecent 按 Heart 用户批量统计当前仍有效的喜欢态度 |
+| `attitudes` | `fromProfileId` ↑, `toProfileId` ↑ | like/block/cancel/currentlyLikes 按“当前资料 → 对方资料”定位同一条态度记录（互赞判定主键，见 ADR 0002） |
+| `attitudes` | `toProfileId` ↑, `attitude` ↑ | receivedCount / myMatches 读取别的资料对当前资料的 like 态度 |
+| `attitudes` | `fromProfileId` ↑, `attitude` ↑ | myMatches / myLikes 读取当前资料发出的 like 态度 |
+| `attitudes` | `toOpenid` ↑, `attitude` ↑ | 客户端实时 watch（按 `toOpenid==我` 订阅来赞，受读规则约束只能用 openid） |
+| `attitudes` | `_openid` ↑, `attitude` ↑ | browse 按 openid 从候选排除已表态对象（heartProfiles 以 `_openid` 建）；adminRecent 按 Heart 用户批量统计；删资料按 openid 清理 |
 | `registrations` | `_openid` ↑, `eventId` ↑ | 报名去重 / isRegistered / cancel / listMine |
 | `heartProfiles` | `_openid` ↑ | myProfile（每次 heart/like 都先查） |
 | `events` | `status` ↑, `date` ↑ | list 排序 |

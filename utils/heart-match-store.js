@@ -38,9 +38,10 @@ function createHeartMatchStore(adapter) {
     matchQueue: [],              // 同时发生、当下显示不了的 Match 排队
     knownMatchIds: null,         // 防重复发现:已呈现(显示或入队)过的 profileId
     matchBaselineBuilt: false,   // 与 knownMatchIds 是否存在解耦(本地命中会先建 knownMatchIds)
-    likedMeOpenids: null,        // 本地"谁喜欢了我"名单(attitudes 快照),供乐观判定
+    likedMeProfileIds: null,     // 本地"谁喜欢了我"名单(对方资料 id,来自 attitudes 快照),供乐观判定
+    meProfileId: null,           // 自己当前资料 id(过滤指向旧资料的残留来赞),按资料版本失效
     mePhoto: '',                 // 自己照片(庆祝层左框),首次取回后缓存
-    mePhotoVersion: undefined,   // mePhoto 对应的 heart 资料版本
+    mePhotoVersion: undefined,   // mePhoto / meProfileId 对应的 heart 资料版本
     activeCount: 0,
     watcher: null,
     watchRetryTimer: null,
@@ -73,20 +74,22 @@ function createHeartMatchStore(adapter) {
     state.subscribers.slice().forEach((fn) => fn(snap));
   }
 
-  // 自己照片取自心动资料(身份只认 OpenID,无产品登录层头像)。首次异步取回、
-  // 缓存,按资料版本失效;取回后再 notify 一次填上左框。
-  function ensureMePhoto() {
+  // 自己当前资料(身份只认 OpenID,无产品登录层)。取 _id(过滤指向旧资料的残留
+  // 来赞)与照片(庆祝层左框)。首次异步取回、缓存,按资料版本失效;取回后若正庆祝
+  // 再 notify 一次填上左框。
+  function ensureMeProfile() {
     const version = heartProfileEvents.currentVersion();
     if (state.mePhotoVersion !== version) {
       state.mePhoto = '';
+      state.meProfileId = null;
       state.mePhotoVersion = version;
     }
-    if (state.mePhoto) return;
+    if (state.meProfileId || state.mePhoto) return;
     const myHeartProfile = api.myHeartProfile || (() => Promise.resolve(null));
     Promise.resolve(myHeartProfile()).then((p) => {
-      const photo = (p && p.photo) || '';
-      if (!photo || state.mePhotoVersion !== version) return;
-      state.mePhoto = photo;
+      if (!p || state.mePhotoVersion !== version) return;
+      state.meProfileId = p.id || p._id || null;
+      if (p.photo) state.mePhoto = p.photo;
       if (state.celebrating) notify();
     }).catch(() => {});
   }
@@ -101,7 +104,7 @@ function createHeartMatchStore(adapter) {
       state.knownMatchIds = state.knownMatchIds || {};
       state.knownMatchIds[id] = true;
     }
-    ensureMePhoto();
+    ensureMeProfile();
     notify();
     return true;
   }
@@ -147,11 +150,11 @@ function createHeartMatchStore(adapter) {
     dismiss();
   }
 
-  // 乐观误判收尾(对方在本人点击前一瞬撤回喜欢):从名单剔除该 openid;正显示
+  // 乐观误判收尾(对方在本人点击前一瞬撤回喜欢):从名单剔除该资料;正显示
   // 这张则关闭(队列非空则续弹),还在队列里则剔除。不碰牌堆。
-  function retract(profileId, openid) {
-    if (openid && state.likedMeOpenids) state.likedMeOpenids.delete(openid);
+  function retract(profileId) {
     const id = String(profileId || '');
+    if (id && state.likedMeProfileIds) state.likedMeProfileIds.delete(id);
     if (state.celebrating && profileKey(state.matchedProfile) === id) {
       state.celebrating = false;
       state.matchedProfile = null;
@@ -182,13 +185,22 @@ function createHeartMatchStore(adapter) {
   }
 
   // ── attitudes watch:维护"谁喜欢了我"名单 + 促发 Match 核对 ──
+  // 名单按"赞我的对方资料 id"(fromProfileId)建,与划卡候选卡的 profileId 同源。
+  // watch 按 toOpenid==我 订阅,个别历史残留行可能指向我的旧资料,故再按
+  // toProfileId==我当前资料 过滤;我的资料 id 未就绪时先不过滤(残留行经删除级联/
+  // 重建已基本不存在,见 lib-relations.js)。
   function captureLikedMe(snap) {
     const docs = (snap && snap.data) || [];
-    state.likedMeOpenids = new Set(docs.map((d) => d && d._openid).filter(Boolean));
+    const me = state.meProfileId;
+    state.likedMeProfileIds = new Set(
+      docs
+        .filter((d) => d && d.fromProfileId && (!me || d.toProfileId === me))
+        .map((d) => String(d.fromProfileId))
+    );
   }
 
-  function hasLikedMe(openid) {
-    return !!(openid && state.likedMeOpenids && state.likedMeOpenids.has(openid));
+  function hasLikedMe(profileId) {
+    return !!(profileId && state.likedMeProfileIds && state.likedMeProfileIds.has(String(profileId)));
   }
 
   function scheduleWatchRetry() {
@@ -228,7 +240,7 @@ function createHeartMatchStore(adapter) {
     if (state.watcher) { try { state.watcher(); } catch (e) {} }
     state.watcher = null;
     state.watchOpenid = null;
-    state.likedMeOpenids = null;
+    state.likedMeProfileIds = null;
     if (state.watchRetryTimer) {
       clearTimeoutFn(state.watchRetryTimer);
       state.watchRetryTimer = null;
@@ -248,6 +260,7 @@ function createHeartMatchStore(adapter) {
   // 消费方(home)可见时 activate、隐藏时 deactivate,引用计数维持 watch 生命周期。
   function activate() {
     state.activeCount += 1;
+    ensureMeProfile();
     buildBaselineAndWatch();
     promoteQueued();
   }
@@ -265,6 +278,7 @@ function createHeartMatchStore(adapter) {
     state.knownMatchIds = null;
     state.matchBaselineBuilt = false;
     state.mePhoto = '';
+    state.meProfileId = null;
     state.mePhotoVersion = undefined;
     stopWatch();
     if (state.activeCount > 0) buildBaselineAndWatch();
