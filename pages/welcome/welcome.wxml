@@ -22,7 +22,7 @@
       Book a Table · 订座/菜单 <fl-icon name="arrow-up-right" size="13" color="#F2C12E"></fl-icon>
     </view>
     <view wx:if="{{canAdmin}}" class="fl-welcome__alt" data-testid="welcome-staff-button" bindtap="goStaff">Staff Entrance · 工作台入口</view>
-    <!-- canAdmin 须等云端 whoami 返回。先放一个同尺寸的隐形占位,身份确认后入口原地出现,上方按钮不被顶起 -->
+    <!-- canAdmin 初值来自上次会话缓存的 role,whoami 返回后纠正。占位与入口同尺寸,出现/消失都不顶动上方按钮 -->
     <view wx:else class="fl-welcome__alt fl-welcome__alt--ghost">Staff Entrance · 工作台入口</view>
   </view>
 

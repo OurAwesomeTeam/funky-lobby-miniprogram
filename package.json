@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test:unit": "node tests/unit/myEvents.test.js && node tests/unit/eventsStore.test.js && node tests/unit/realtime.test.js && node tests/unit/liveQuery.test.js && node tests/unit/profileDetail.test.js && node tests/unit/heartDetail.test.js && node tests/unit/heartLobbySession.test.js && node tests/unit/heartLobbyAuth.test.js && node tests/unit/heartMatchStore.test.js && node tests/unit/heartRelationsStore.test.js && node tests/unit/heartRelations.test.js && node tests/unit/heartPhoneBinding.test.js && node tests/unit/heartWizardPhoneAuth.test.js && node tests/unit/heartPrefetch.test.js && node tests/unit/overlayArtifacts.test.js",
+    "test:unit": "node tests/unit/myEvents.test.js && node tests/unit/eventsStore.test.js && node tests/unit/realtime.test.js && node tests/unit/liveQuery.test.js && node tests/unit/profileDetail.test.js && node tests/unit/heartDetail.test.js && node tests/unit/heartLobbySession.test.js && node tests/unit/heartLobbyAuth.test.js && node tests/unit/heartMatchStore.test.js && node tests/unit/heartRelationsStore.test.js && node tests/unit/heartRelations.test.js && node tests/unit/heartPhoneBinding.test.js && node tests/unit/heartWizardPhoneAuth.test.js && node tests/unit/heartPrefetch.test.js && node tests/unit/sessionRoleHint.test.js && node tests/unit/overlayArtifacts.test.js",
     "test:e2e": "jest -c tests/e2e/jest.config.js",
     "test:e2e:events": "jest -c tests/e2e/jest.config.js specs/events",
     "test:e2e:heart": "jest -c tests/e2e/jest.config.js specs/heart",

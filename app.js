@@ -74,6 +74,9 @@ App({
       this.ready = Promise.resolve(null);
       return this.ready;
     }
+    // Optimistic prefill from the last whoami's persisted role, so role-gated
+    // UI shows without waiting on the (possibly cold) api function round trip.
+    session.hydrateRoleHint();
     this.ready = cloud
       .callFn('whoami', {})
       .then((res) => {

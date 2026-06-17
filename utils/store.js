@@ -1,6 +1,7 @@
 // Persisted state for lightweight local UI flags only.
 
 const APP_MODE_KEY = 'fl:app-mode';
+const ROLE_HINT_KEY = 'fl:role-hint';
 const ANON_KEY = 'fl:anon-likes-seen';
 const LEGACY_ADMIN_KEY = 'fl:is-admin';
 const LEGACY_ONBOARD_KEY = 'fl:onboarded';
@@ -19,8 +20,12 @@ function normalizeAppMode(v) {
 }
 
 // ── Session mirrors ──
-// Role and onboarded are not persisted. They are filled from the cloud whoami
-// response during app bootstrap and only live in globalData for this app run.
+// Onboarded is not persisted; it is filled from the cloud whoami response
+// during app bootstrap and only lives in globalData for this app run. Role is
+// additionally mirrored to storage as an optimistic hint (see getRoleHint),
+// so admin UI can render before the whoami round trip — trade-off recorded in
+// ADR 0001. The hint is written only from authoritative whoami responses and
+// is corrected by the next one; every admin API validates role server-side.
 function getAdmin() {
   try {
     const app = getApp();
@@ -41,6 +46,18 @@ function setAppMode(v) {
   setGlobal('appMode', mode);
   return mode;
 }
+function getRoleHint() {
+  try {
+    const v = wx.getStorageSync(ROLE_HINT_KEY);
+    return typeof v === 'string' ? v : '';
+  } catch (e) { return ''; }
+}
+function setRoleHint(role) {
+  try {
+    if (role) wx.setStorageSync(ROLE_HINT_KEY, role);
+    else wx.removeStorageSync(ROLE_HINT_KEY);
+  } catch (e) {}
+}
 function getOnboarded() {
   try {
     const app = getApp();
@@ -60,6 +77,7 @@ function hydrate() {
 
 module.exports = {
   getAdmin, setAdmin, getOnboarded, setOnboarded,
+  getRoleHint, setRoleHint,
   getAppMode, setAppMode,
   APP_MODE_USER, APP_MODE_ADMIN,
   getAnonSeen, setAnonSeen,
