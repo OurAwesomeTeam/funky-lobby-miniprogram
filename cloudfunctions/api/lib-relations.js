@@ -105,10 +105,11 @@ function uniqueOpenids(rows) {
 
 // 某资料的双向 like 原始行(含历史同向多行)。
 async function likeAttitudesFor(profileId) {
-  const incoming = await attitudes()
-    .where({ toProfileId: profileId, attitude: ATTITUDE.LIKE }).limit(ATTITUDE_SCAN_LIMIT).get();
-  const outgoing = await attitudes()
-    .where({ fromProfileId: profileId, attitude: ATTITUDE.LIKE }).limit(ATTITUDE_SCAN_LIMIT).get();
+  // 双向扫描互不依赖,并发取回(原先串行,白白多一个往返)。
+  const [incoming, outgoing] = await Promise.all([
+    attitudes().where({ toProfileId: profileId, attitude: ATTITUDE.LIKE }).limit(ATTITUDE_SCAN_LIMIT).get(),
+    attitudes().where({ fromProfileId: profileId, attitude: ATTITUDE.LIKE }).limit(ATTITUDE_SCAN_LIMIT).get(),
+  ]);
   return { incoming: incoming.data || [], outgoing: outgoing.data || [] };
 }
 
