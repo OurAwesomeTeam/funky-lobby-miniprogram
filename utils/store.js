@@ -19,20 +19,6 @@ function normalizeAppMode(v) {
   return v === APP_MODE_ADMIN ? APP_MODE_ADMIN : APP_MODE_USER;
 }
 
-// ── Session mirrors ──
-// Onboarded is not persisted; it is filled from the cloud whoami response
-// during app bootstrap and only lives in globalData for this app run. Role is
-// additionally mirrored to storage as an optimistic hint (see getRoleHint),
-// so admin UI can render before the whoami round trip — trade-off recorded in
-// ADR 0001. The hint is written only from authoritative whoami responses and
-// is corrected by the next one; every admin API validates role server-side.
-function getAdmin() {
-  try {
-    const app = getApp();
-    return !!(app && app.globalData && app.globalData.isAdmin);
-  } catch (e) { return false; }
-}
-function setAdmin(v) { setGlobal('isAdmin', !!v); }
 function getAppMode() {
   try {
     const stored = wx.getStorageSync(APP_MODE_KEY);
@@ -46,6 +32,11 @@ function setAppMode(v) {
   setGlobal('appMode', mode);
   return mode;
 }
+
+// Role is mirrored to storage as an optimistic hint (ADR 0001), so admin UI can
+// render before the whoami round trip. The hint is written only from
+// authoritative whoami responses and corrected by the next one; every admin API
+// validates role server-side. Identity itself is never persisted.
 function getRoleHint() {
   try {
     const v = wx.getStorageSync(ROLE_HINT_KEY);
@@ -58,25 +49,18 @@ function setRoleHint(role) {
     else wx.removeStorageSync(ROLE_HINT_KEY);
   } catch (e) {}
 }
-function getOnboarded() {
-  try {
-    const app = getApp();
-    return !!(app && app.globalData && app.globalData.onboarded);
-  } catch (e) { return false; }
-}
-function setOnboarded(v) { setGlobal('onboarded', !!v); }
 
 // ── Anonymous likes "seen" counter (results tab) ──
 function getAnonSeen() { try { return Number(wx.getStorageSync(ANON_KEY)) || 0; } catch (e) { return 0; } }
 function setAnonSeen(n) { try { wx.setStorageSync(ANON_KEY, n); } catch (e) {} }
 
 function hydrate() {
+  // Drop storage keys from the removed product-login model (ADR 0001).
   try { wx.removeStorageSync(LEGACY_ADMIN_KEY); } catch (e) {}
   try { wx.removeStorageSync(LEGACY_ONBOARD_KEY); } catch (e) {}
 }
 
 module.exports = {
-  getAdmin, setAdmin, getOnboarded, setOnboarded,
   getRoleHint, setRoleHint,
   getAppMode, setAppMode,
   APP_MODE_USER, APP_MODE_ADMIN,

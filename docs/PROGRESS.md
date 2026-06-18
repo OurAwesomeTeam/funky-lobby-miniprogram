@@ -8,7 +8,7 @@
 Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后台管理）。
 起点是一个**纯静态原型**（数据写死在 `utils/data.js`），现已完成 **Phase 0 / 1 / 2 / 3 / 4** 的云端化与主界面改造：
 活动、报名、心动资料、喜欢/匹配四大模块的核心增删查改全部落到**微信云开发**，并通过自动化在真机模拟器上逐项验证；
-同时支持**匿名浏览**，仅在涉及身份的动作（报名 / 建资料 / 喜欢）前要求微信登录。
+身份即 OpenID（ADR 0001）：没有登录步骤，需要展示资料（昵称/头像）的场景（如报名）就地填写。
 
 - **AppID**：`wxa4421a8af0d815d2`
 - **发布环境**：`funky-lobby-release-env-d3a9637e`（写在 `config.js`；用户可见数据依赖云端）
@@ -33,17 +33,17 @@ Funky Lobby 是一个微信小程序（活动报名 + 心动 Lobby 交友 + 后�
 
 | 函数 / domain | 作用 | 鉴权 |
 |---|---|---|
-| `api ↳ login` | 取 openid、upsert 用户、返回角色；带 `profile` 时标记 `onboarded=true`；`logout` 会把云端 `onboarded=false` | 任意微信调用者 |
+| `api ↳ whoami` | 身份解析（ADR 0001）：取 openid、首次接触幂等建档，返回 role 与展示资料（nickName/avatar） | 任意微信调用者 |
 | `api ↳ event` | 活动 list/get/create/update/delete/publish、收藏、settings、dashboard | 读公开 / 写管理员 |
-| `api ↳ registration` | 报名 create/cancel/listMine/isRegistered/listByEvent（容量事务） | 登录 / 名单限管理员 |
-| `api ↳ heart` | 心动资料 mine/upsert/delete/setVisibility/browse/get/adminList/adminUpdate | `onboarded=true` / 管理员 |
-| `api ↳ like` | 喜欢 like/block/cancel + 基于双向 like attitude 推导互相心动、receivedCount/myMatches/adminRecent/adminSeedLike | `onboarded=true` / 管理员 |
+| `api ↳ registration` | 报名 create/cancel/listMine/isRegistered/listByEvent（容量事务；create 顺带把报名昵称/头像持久化到 `users`） | 本人 / 名单限管理员 |
+| `api ↳ heart` | 心动资料 mine/upsert/delete/setVisibility/browse/get/adminList/adminUpdate | 按数据有无（`no_profile`）/ 管理员 |
+| `api ↳ like` | 喜欢 like/block/cancel + 基于双向 like attitude 推导互相心动、receivedCount/myMatches/adminRecent/adminSeedLike | 按数据有无 / 管理员 |
 | `seed` | 一次性：建集合 + 示例心动资料 + settings + 设管理员（幂等；不生成活动） | 一次性 |
 | `migrateImages` | 维护工具：把图片引用批量改为云存储 fileID | 管理员 |
 
-> 登录态规则：`openid` 只表示微信用户身份已经被云端识别；普通用户是否登录统一看云端
-> `users.onboarded === true`。Staff Entrance / 后台权限只看当前 `openid` 对应的 `users.role === 'admin'`，
-> 和普通用户登录态分开。前端通过 `utils/session.js` 镜像本次云端结果，本地 storage 不保存 `role` / `onboarded`。
+> 身份即 OpenID（ADR 0001）：不存在产品内登录态，门禁一律按「该 OpenID 名下有没有对应数据」判断。
+> Staff Entrance / 后台权限只看当前 `openid` 对应的 `users.role === 'admin'`。
+> 前端通过 `utils/session.js` 镜像本次云端 `whoami` 结果，本地 storage 不保存 `role`。
 
 ### 云数据库集合（6 个）
 `users` · `events` · `registrations` · `heartProfiles` · `attitudes` · `settings`

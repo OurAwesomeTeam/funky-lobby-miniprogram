@@ -35,7 +35,7 @@
       <view class="fl-reg-grid">
         <view>
           <view class="fl-reg-grid__cap">姓名</view>
-          <view class="fl-reg-grid__name">{{user.nickName}}</view>
+          <view class="fl-reg-grid__name">{{user.nickName || '—'}}</view>
         </view>
         <view>
           <view class="fl-reg-grid__cap">活动</view>
@@ -44,19 +44,23 @@
       </view>
     </view>
 
-    <!-- wechat -->
+    <!-- profile card: avatar + nickname are filled in place (ADR 0001) -->
     <view class="fl-wechat-card">
-      <view class="fl-wechat-card__avatar">{{user.initial}}</view>
+      <button class="fl-reg-avatar" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar" data-testid="register-avatar-button">
+        <image wx:if="{{user.avatar}}" class="fl-reg-avatar__img" src="{{user.avatar}}" mode="aspectFill"></image>
+        <text wx:else class="fl-reg-avatar__ph">{{user.initial}}</text>
+      </button>
       <view style="flex:1;min-width:0;">
-        <view class="fl-wechat-card__name">{{user.nickName}}</view>
-        <view class="fl-wechat-card__desc">将使用当前微信信息完成报名 · WeChat profile</view>
+        <input class="fl-reg-nick" type="nickname" value="{{user.nickName}}" placeholder="填写昵称 · Nickname"
+          placeholder-class="fl-reg-nick__ph" bindinput="onNick" bindblur="onNick" data-testid="register-nickname-input" />
+        <view class="fl-wechat-card__desc">头像与昵称将用于本次报名 · WeChat profile</view>
       </view>
       <fl-icon name="flower" size="14" color="rgba(242,193,46,0.42)"></fl-icon>
     </view>
 
     <view class="fl-notice">
       <view class="fl-notice__title">报名须知 · Notice</view>
-      点击下方按钮即代表您同意使用当前微信信息完成报名。Funky Lobby 会在活动开始前 24 小时再次提醒您。
+      点击下方按钮即代表您同意使用上方头像与昵称完成报名。Funky Lobby 会在活动开始前 24 小时再次提醒您。
     </view>
 
     <view style="padding:8px var(--fl-pad-x) 0;display:flex;align-items:center;gap:10px;">
@@ -74,5 +78,3 @@
 
   <fl-tabbar active="discover"></fl-tabbar>
 </view>
-
-<login-sheet id="login"></login-sheet>

@@ -1,5 +1,4 @@
 const api = require('../../utils/api.js');
-const auth = require('../../utils/auth.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const liveQuery = require('../../utils/live-query.js');
 const myEvents = require('../../utils/myEvents.js');
@@ -61,9 +60,7 @@ module.exports = {
     const eventReq = api.getEvent(this.eventId);
     const favsReq = api.listFavorites();
     const venueReq = api.getVenueSettings();
-    const registeredReq = auth.isLoggedIn()
-      ? api.isRegistered(this.eventId).catch(() => false)
-      : Promise.resolve(false);
+    const registeredReq = api.isRegistered(this.eventId).catch(() => false);
     Promise.all([eventReq, favsReq, venueReq, registeredReq]).then(([ev, favs, venue, registered]) => {
       if (!ev) return;
       ev = Object.assign({}, ev, { registered: !!registered });

@@ -249,17 +249,6 @@ async function helper(miniProgram, envId, action, payload) {
   return callCloud(miniProgram, 'e2eTestHelper', Object.assign({ action, envId }, payload || {}));
 }
 
-// 登出当前测试用户并重新 bootstrap(回到未进入状态)。
-async function signOutCurrentUser(miniProgram) {
-  const loggedOut = await callCloudRaw(miniProgram, 'users', { action: 'offboard' });
-  assert.strictEqual(loggedOut && loggedOut.code, 0, '测试用户登出失败');
-  await miniProgram.evaluate(() => new Promise((resolve) => {
-    const app = getApp();
-    if (!app || !app.bootstrap) { resolve(null); return; }
-    Promise.resolve(app.bootstrap()).then(resolve).catch(resolve);
-  }));
-}
-
 async function autoConfirmModals(miniProgram) {
   await miniProgram.evaluate(() => {
     wx.showModal = (opts) => {
@@ -413,7 +402,6 @@ module.exports = {
   resetData,
   snapshot,
   helper,
-  signOutCurrentUser,
   autoConfirmModals,
   dumpState,
   sleep,

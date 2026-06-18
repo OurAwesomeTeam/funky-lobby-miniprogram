@@ -9,11 +9,6 @@ async function getRole(openid) {
   return (r && r.data && r.data.role) || 'user';
 }
 
-async function isOnboarded(openid) {
-  const r = await db.collection(COLLECTIONS.USERS).doc(openid).get().catch(() => null);
-  return !!(r && r.data && r.data.onboarded);
-}
-
 // Admin guard. Returns null when the caller is admin (proceed), or a 403
 // envelope when not — call as: `const denied = await requireAdmin(OPENID); if (denied) return denied;`
 async function requireAdmin(openid) {
@@ -21,9 +16,4 @@ async function requireAdmin(openid) {
   return null;
 }
 
-async function requireOnboarded(openid) {
-  if (!(await isOnboarded(openid))) return fail(401, 'logged_out');
-  return null;
-}
-
-module.exports = { getRole, requireAdmin, requireOnboarded };
+module.exports = { getRole, requireAdmin };

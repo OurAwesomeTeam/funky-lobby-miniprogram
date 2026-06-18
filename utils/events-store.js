@@ -23,7 +23,11 @@ function eventKey(e) {
 function createEventsStore(adapter) {
   adapter = adapter || {};
   const api = adapter.api || {};
-  const auth = adapter.auth || { isLoggedIn: () => false };
+  // ADR 0001: identity is the OpenID and always present, so "my events" /
+  // favorites always load. The auth seam is kept only so unit tests can simulate
+  // an anonymous adapter; production (getSharedEventsStore) injects none and so
+  // defaults to logged-in.
+  const auth = adapter.auth || { isLoggedIn: () => true };
   const liveQuery = adapter.liveQuery || {};
 
   const state = {
@@ -198,7 +202,6 @@ function getSharedEventsStore() {
   if (!sharedStore) {
     sharedStore = createEventsStore({
       api: require('./api.js'),
-      auth: require('./auth.js'),
       liveQuery: require('./live-query.js'),
     });
   }

@@ -1,7 +1,6 @@
-// profile 域步骤:个人中心资料/统计/退出登录。
+// profile 域步骤:个人中心资料/统计。
 const assert = require('assert');
-const { Given, Then } = require('../gherkin/registry');
-const { waitForData } = require('../harness');
+const { Then } = require('../gherkin/registry');
 const { gotoScreen } = require('./common.steps');
 const { waitForSelector } = require('./support');
 
@@ -50,16 +49,3 @@ Then(/^两个数字应与“我的活动”对应子列表的数量一致$/, asy
     `过往活动数量:统计 ${past} vs 列表 ${(pastData.events || []).length}`);
 });
 
-Given(/^我在“个人中心”且处于已登录状态$/, async (world) => {
-  const view = await gotoScreen(world, '个人中心');
-  await waitForData(view, (d) => d.loggedIn === true, '个人中心已登录状态');
-});
-
-Then(/^我应退出登录$/, async (world) => {
-  const state = await world.miniProgram.evaluate(() => {
-    const g = (getApp() && getApp().globalData) || {};
-    return { user: g.user || null, onboarded: !!g.onboarded };
-  });
-  assert.strictEqual(state.user, null, '退出后 globalData.user 应被清空');
-  assert.strictEqual(state.onboarded, false, '退出后 onboarded 应为 false');
-});

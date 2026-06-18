@@ -353,7 +353,6 @@ async function reset(event) {
   await setDoc('users', OPENID, {
     _id: OPENID,
     role: event.userRole || 'admin',
-    onboarded: true,
     nickName: 'Kai 凯',
     avatar: '/images/heart_portrait_kai.jpg',
     initial: 'K',

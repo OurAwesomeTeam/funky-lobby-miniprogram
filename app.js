@@ -13,7 +13,6 @@ App({
     safeAreaBottomInset: 0,
     isAdmin: false,
     appMode: 'user',
-    onboarded: false,
     cloudReady: false, // true once cloud is configured and openid was resolved
     openid: null,
     role: 'user',

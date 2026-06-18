@@ -28,7 +28,6 @@ const {
   callCloudRaw,
   helper,
   snapshot,
-  signOutCurrentUser,
   autoConfirmModals,
 } = require('./harness');
 const { EVENT_ID, HEART } = require('./fixtures');
@@ -347,7 +346,6 @@ async function arriveAtFlowStart(miniProgram, envId, spec, options) {
 
   // 1. Seed + auth.
   await resetData(miniProgram, envId, parseSeeds(start.seeds));
-  if (start.login === 'none') await signOutCurrentUser(miniProgram);
   await autoConfirmModals(miniProgram); // any confirm dialog never blocks a nav assertion
 
   // 1b. Pre-navigation setup (seed a relation a list will load).
@@ -655,14 +653,14 @@ const SPECS = [
   {
     name: '个人中心→即将到来：在个人中心点「即将到来」卡片，应到达我的活动(即将到来)',
     fromScreen: 'profile 个人中心', toScreen: 'my-events 我的活动(即将到来)',
-    start: { relaunch: '/pages/profile/profile', kind: 'view', view: 'profile', seeds: { currentProfile: true }, login: 'admin', ready: 'd.loggedIn === true && d.statsLoading === false', readyScope: 'view' },
+    start: { relaunch: '/pages/profile/profile', kind: 'view', view: 'profile', seeds: { currentProfile: true }, login: 'admin', ready: 'd.user.nickName && d.statsLoading === false', readyScope: 'view' },
     op: { selector: '[data-testid="profile-my-events"]', scope: 'view', note: 'goMyEvents → open my-events?view=upcoming (home top → overlay)' },
     dest: { kind: 'overlay', value: 'pages/my-events/my-events', ready: 'd.view === "upcoming"', scope: 'overlay' },
   },
   {
     name: '个人中心→过往活动：在个人中心点「过往活动」卡片，应到达我的活动(过往)',
     fromScreen: 'profile 个人中心', toScreen: 'my-events 我的活动(过往)',
-    start: { relaunch: '/pages/profile/profile', kind: 'view', view: 'profile', seeds: { currentProfile: true, pastEvents: true }, login: 'admin', ready: 'd.loggedIn === true && d.statsLoading === false', readyScope: 'view' },
+    start: { relaunch: '/pages/profile/profile', kind: 'view', view: 'profile', seeds: { currentProfile: true, pastEvents: true }, login: 'admin', ready: 'd.user.nickName && d.statsLoading === false', readyScope: 'view' },
     op: { selector: '[data-testid="profile-past-events"]', scope: 'view', note: 'goPastEvents → open my-events?view=past (home top → overlay)' },
     dest: { kind: 'overlay', value: 'pages/my-events/my-events', ready: 'd.view === "past"', scope: 'overlay' },
   },

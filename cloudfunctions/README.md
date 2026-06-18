@@ -45,7 +45,7 @@ users  events  registrations  heartProfiles  attitudes  settings
 
 ## 4. 部署云函数
 
-业务逻辑（login/event/registration/heartProfile/like）统一收敛在 **`api` 网关函数**里，按
+业务逻辑（whoami/event/registration/heartProfile/like）统一收敛在 **`api` 网关函数**里，按
 `{ domain, action }` 分发；`seed` / `migrateImages` 仍是独立函数。客户端按旧函数名调用，
 `utils/cloud.js` 通过 `DOMAIN_OF` 自动改走 `api`（见 `utils/contract.js`）。
 
@@ -93,23 +93,21 @@ CLI=/Applications/wechatwebdevtools.app/Contents/MacOS/cli
 | 函数 | 说明 | 鉴权 |
 |---|---|---|
 | `api` | 业务网关，按 `{domain, action}` 分发；统一鉴权、try/catch 与返回信封 | 见各 domain |
-| ↳ `domain: whoami` | 身份解析（见 ADR 0001）：取 openid，首次接触幂等建档，返回 role/onboarded 等身份属性 | 任意微信调用者 |
-| ↳ `domain: users` | 旧产品登录的存留写操作（待按 ADR 0001 迁移）：`onboard` 写昵称头像并置 `onboarded=true`；`offboard` 写回 `false` | 任意微信调用者 |
+| ↳ `domain: whoami` | 身份解析（见 ADR 0001）：取 openid，首次接触幂等建档，返回 role 与展示资料（nickName/avatar） | 任意微信调用者 |
 | ↳ `domain: event` | 活动 CRUD、收藏、门店 settings、后台 dashboard | 读公开 / 写管理员 |
-| ↳ `domain: registration` | 报名、取消、我的活动、名单 | 登录 / 管理员 |
-| ↳ `domain: heart` | 心动资料 CRUD、按双向性别偏好浏览、管理员复核 | `onboarded=true` / 管理员 |
-| ↳ `domain: like` | 喜欢、屏蔽、互相心动统计；写入前校验双向性别偏好 | `onboarded=true` / 管理员 |
+| ↳ `domain: registration` | 报名（顺带把报名填写的昵称/头像持久化到 `users`）、取消、我的活动、名单 | 本人 / 名单管理员 |
+| ↳ `domain: heart` | 心动资料 CRUD、按双向性别偏好浏览、管理员复核 | 按数据有无（`no_profile`）/ 管理员 |
+| ↳ `domain: like` | 喜欢、屏蔽、互相心动统计；写入前校验双向性别偏好 | 按数据有无 / 管理员 |
 | `seed` | 提升调用者为管理员 + 写入示例心动资料与 settings（幂等，可重复跑；不再生成活动） | 一次性 |
 | `migrateImages` | 把 seed 图片路径迁到云存储 fileID | 管理员 |
 
-> `openid` 只说明云端识别出了微信用户；产品内登录态统一看 `users.onboarded === true`。
-> 用户退出登录时，`users.offboard` 会把这个字段写回 `false`。
-> 后台入口和管理权限只看 `users.role === 'admin'`，和普通用户登录态分开。
-> 前端不会把 `role` / `onboarded` 写入本地 storage；每次启动以 `whoami` 返回为准。
+> 身份即 OpenID（ADR 0001）：没有产品内登录态，功能门禁一律按「该 OpenID 名下有没有对应数据」判断。
+> 后台入口和管理权限只看 `users.role === 'admin'`。
+> 前端不会把 `role` 写入本地 storage；每次启动以 `whoami` 返回为准。
 
 > 网关内部结构（**扁平单层**，因为本机版本的微信 CLI `--r` 部署不会递归子目录）：
 > `index.js`（路由）· `lib-*.js`（db / respond / auth / users / heart / shared 共享件）·
-> `domain-*.js`（whoami / users / event / heart / like / registration 业务逻辑）· `constants.js`（domain 契约）。
+> `domain-*.js`（whoami / event / heart / like / registration 业务逻辑）· `constants.js`（domain 契约）。
 
 ## 数据库索引
 

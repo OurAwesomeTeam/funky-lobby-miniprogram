@@ -35,7 +35,7 @@ async function ensureUserAdmin(openid) {
   } else {
     await users.add({
       data: {
-        _id: openid, role: 'admin', onboarded: true, nickName: '',
+        _id: openid, role: 'admin', nickName: '',
         avatar: null, initial: 'A', createdAt: db.serverDate(), updatedAt: db.serverDate(),
       },
     });
