@@ -2,6 +2,7 @@ const api = require('../../utils/api.js');
 const data = require('../../utils/data.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const liveQuery = require('../../utils/live-query.js');
+const session = require('../../utils/session.js');
 
 module.exports = {
   data: { ev: null, venue: null, user: data.USER, submitting: false, error: '' },
@@ -57,12 +58,20 @@ module.exports = {
     if (this.data.submitting || !this.data.ev) return;
     const nickName = (this.data.user.nickName || '').trim();
     if (!nickName) { wx.showToast({ title: '请填写昵称', icon: 'none' }); return; }
+    // The display avatar already on the card (a chooseAvatar local path or the
+    // https URL prefilled from whoami) is what renders in-session; the server
+    // gets the uploaded cloud fileID.
+    const displayAvatar = this.data.user.avatar || null;
     this.setData({ submitting: true });
     this.stopEventWatch();
     wx.showLoading({ title: '报名中', mask: true });
-    this._uploadAvatar(this.data.user.avatar)
+    this._uploadAvatar(displayAvatar)
       .then((avatar) => api.registerEvent(this.data.ev.id, { nickName, avatar }))
       .then(() => {
+        // registration.create persisted this profile to the users record; mirror
+        // it into the session so the profile header and the next registration
+        // prefill reflect it without waiting for the next whoami (ADR 0001).
+        session.setDisplayProfile({ nickName, avatar: displayAvatar });
         wx.hideLoading();
         overlayRouter.replace('/pages/success/success?id=' + this.data.ev.id);
       })

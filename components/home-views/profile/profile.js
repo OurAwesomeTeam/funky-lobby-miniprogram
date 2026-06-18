@@ -36,7 +36,11 @@ Component({
         Promise.resolve(app && app.ready).then(() => this.refresh());
         return;
       }
-      this.applyEventStats(eventsStore.snapshot());
+      // Re-read identity on every (re)activation, not just the first: a profile
+      // supplied/edited elsewhere this session (e.g. the registration card) must
+      // show up here without an app restart. refresh() is diff-based, so an
+      // unchanged identity does not re-render.
+      this.refresh();
     },
 
     deactivate() {
@@ -64,8 +68,9 @@ Component({
       if (!this.data.user.upcoming && !this.data.user.past) patch.statsLoading = true;
       if (Object.keys(patch).length) this.setData(patch);
 
+      // Loading is driven by activate()/the store subscription; refresh() only
+      // mirrors identity + current stats, so it can run on every activation.
       this.applyEventStats(eventsStore.snapshot());
-      eventsStore.load();
     },
 
     // 活动数(即将到来/过往)从共享 store 的快照派生;store 每次变更经 subscribe

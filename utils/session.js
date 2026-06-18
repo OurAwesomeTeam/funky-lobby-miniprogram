@@ -52,6 +52,22 @@ function hydrateRoleHint() {
   bumpVersion(g);
 }
 
+// Patch the cached display profile (nickName/avatar) on globalData.user after
+// the user supplies or edits it — e.g. on the registration card, whose
+// registration.create persists the same profile to the users record server-side
+// (ADR 0001). Keeping the in-session mirror in sync means the profile header and
+// the next registration's prefill reflect it immediately, without waiting for
+// the next whoami; the next whoami reconciles it authoritatively.
+function setDisplayProfile(profile) {
+  const g = globalData();
+  if (!g) return;
+  g.user = Object.assign({}, g.user, {
+    nickName: (profile && profile.nickName) || '',
+    avatar: (profile && profile.avatar) || null,
+  });
+  bumpVersion(g);
+}
+
 function clearIdentity() {
   const g = globalData();
   if (g) {
@@ -83,6 +99,7 @@ function version() {
 module.exports = {
   applyServerUser,
   hydrateRoleHint,
+  setDisplayProfile,
   clearIdentity,
   isAdmin,
   openid,
