@@ -7,8 +7,15 @@ const api = require('./api.js');
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 
 // Local calendar day as 'YYYY-MM-DD' so it lines up with the event `date` field
-// and string comparison gives chronological order.
+// and string comparison gives chronological order. In tests config.TEST_NOW pins
+// "今天" so the upcoming/past split is deterministic regardless of the real date;
+// production has no TEST_NOW and falls back to the real clock. Mirrors the same
+// convention in utils/heart-profile.js (referenceNow).
 function todayStr() {
+  try {
+    const config = require('../config.js');
+    if (config && config.TEST_NOW) return String(config.TEST_NOW);
+  } catch (e) {}
   const d = new Date();
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
