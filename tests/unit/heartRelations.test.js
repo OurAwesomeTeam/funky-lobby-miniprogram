@@ -53,6 +53,57 @@ function useDb(db) {
   return db;
 }
 
+// 计数 heartProfiles 上的 get() 次数(含 where().get() 与 doc().get())。
+// 用来证明列表动作对资料的读取是常数次(批量),而非随对象数线性增长(N+1)。
+// 经 Proxy 拦截:链式方法(where/limit/orderBy/doc)的返回继续包裹,get 计一次。
+function countHeartProfileGets(db) {
+  const counter = { gets: 0 };
+  const origCollection = db.collection.bind(db);
+  function wrap(obj) {
+    return new Proxy(obj, {
+      get(target, prop) {
+        const value = target[prop];
+        if (typeof value !== 'function') return value;
+        return (...args) => {
+          const result = value.apply(target, args);
+          if (prop === 'get') { counter.gets += 1; return result; }
+          if (result && typeof result === 'object' && typeof result.then !== 'function') return wrap(result);
+          return result;
+        };
+      },
+    });
+  }
+  db.collection = (name) => (name === 'heartProfiles' ? wrap(origCollection(name)) : origCollection(name));
+  return counter;
+}
+
+// a 与 n 个人两两互赞(用于 myMatches 批量读取的断言)。
+function seedManyMutuals(n) {
+  const profiles = [profile('pa', 'a', 'A', 'female', ['male'])];
+  const attitudes = [];
+  for (let i = 0; i < n; i += 1) {
+    const pid = 'pm' + i;
+    const oid = 'm' + i;
+    profiles.push(profile(pid, oid, 'M' + i, 'male', ['female']));
+    attitudes.push({ _openid: 'a', toOpenid: oid, fromProfileId: 'pa', toProfileId: pid, attitude: 'like', createdAt: '2026-06-01T00:00:00Z' });
+    attitudes.push({ _openid: oid, toOpenid: 'a', fromProfileId: pid, toProfileId: 'pa', attitude: 'like', createdAt: '2026-06-02T00:00:00Z' });
+  }
+  return createFakeDb({ users: [{ _id: 'adm', role: 'admin' }], heartProfiles: profiles, attitudes });
+}
+
+// a 赞过 n 个人、对方都没回赞(用于 myLikes 批量读取的断言)。
+function seedManyPending(n) {
+  const profiles = [profile('pa', 'a', 'A', 'female', ['male'])];
+  const attitudes = [];
+  for (let i = 0; i < n; i += 1) {
+    const pid = 'pp' + i;
+    const oid = 'p' + i;
+    profiles.push(profile(pid, oid, 'P' + i, 'male', ['female']));
+    attitudes.push({ _openid: 'a', toOpenid: oid, fromProfileId: 'pa', toProfileId: pid, attitude: 'like', createdAt: '2026-06-03T00:00:00Z' });
+  }
+  return createFakeDb({ heartProfiles: profiles, attitudes });
+}
+
 async function testMutualSymmetry() {
   useDb(seedDb());
   const a = await relations.relationsFor('pa');
@@ -176,6 +227,44 @@ async function testDeleteProfilePurgesAttitudes() {
   assert.strictEqual(bCounts.data.matchCount, 0);
 }
 
+// myMatches / myLikes 对资料的读取次数必须是常数(批量),不随对象数增长。
+// 用两个不同规模跑同一动作,断言 heartProfiles 读取次数相等且很小;N+1 写法
+// 会让次数随人数线性上升(每人一次 doc().get()),这里就会失败。
+async function testMyMatchesBatchesProfileReads() {
+  const small = useDb(seedManyMutuals(3));
+  const smallCounter = countHeartProfileGets(small);
+  const r3 = await likeDomain.actions.myMatches({}, { OPENID: 'a' });
+  assert.strictEqual(r3.code, 0);
+  assert.strictEqual(r3.data.length, 3);
+
+  const big = useDb(seedManyMutuals(12));
+  const bigCounter = countHeartProfileGets(big);
+  const r12 = await likeDomain.actions.myMatches({}, { OPENID: 'a' });
+  assert.strictEqual(r12.code, 0);
+  assert.strictEqual(r12.data.length, 12);
+
+  // 读取次数不随互赞人数变化(myProfile 1 次 + profilesByIds 批量 1 次 = 2)。
+  assert.strictEqual(smallCounter.gets, bigCounter.gets);
+  assert.ok(bigCounter.gets <= 3, 'myMatches 的 heartProfiles 读取应为常数,实际 ' + bigCounter.gets);
+}
+
+async function testMyLikesBatchesProfileReads() {
+  const small = useDb(seedManyPending(3));
+  const smallCounter = countHeartProfileGets(small);
+  const r3 = await likeDomain.actions.myLikes({}, { OPENID: 'a' });
+  assert.strictEqual(r3.code, 0);
+  assert.strictEqual(r3.data.length, 3);
+
+  const big = useDb(seedManyPending(12));
+  const bigCounter = countHeartProfileGets(big);
+  const r12 = await likeDomain.actions.myLikes({}, { OPENID: 'a' });
+  assert.strictEqual(r12.code, 0);
+  assert.strictEqual(r12.data.length, 12);
+
+  assert.strictEqual(smallCounter.gets, bigCounter.gets);
+  assert.ok(bigCounter.gets <= 3, 'myLikes 的 heartProfiles 读取应为常数,实际 ' + bigCounter.gets);
+}
+
 (async () => {
   await test('A 能查到与 B 配对则 B 必能查到与 A 配对,matchedAt 一致,历史旧行不干扰', testMutualSymmetry);
   await test('pending(赞过谁)与 mutuals 互斥', testPendingExcludesMutuals);
@@ -184,6 +273,8 @@ async function testDeleteProfilePurgesAttitudes() {
   await test('like 动作按对方是否已赞我判定 match', testLikeActionDecidesMatch);
   await test('取消点赞解除互赞,对方列表回到待回应', testCancelDissolvesMutual);
   await test('删资料连带清空双向 attitudes,本人与对方的 Match 一并解除', testDeleteProfilePurgesAttitudes);
+  await test('myMatches 批量读取资料,次数不随互赞人数增长(非 N+1)', testMyMatchesBatchesProfileReads);
+  await test('myLikes 批量读取资料,次数不随赞过人数增长(非 N+1)', testMyLikesBatchesProfileReads);
   console.log('\nheartRelations: ' + passed + ' passed');
 })().catch((err) => {
   console.error(err);

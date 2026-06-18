@@ -11,7 +11,7 @@
 const { db } = require('./lib-db');
 const { ok, fail } = require('./lib-respond');
 const { requireAdmin } = require('./lib-auth');
-const { myProfile, canActOnProfile, publicProfile, withPhotoUrls } = require('./lib-heart');
+const { myProfile, profilesByIds, canActOnProfile, publicProfile, withPhotoUrls } = require('./lib-heart');
 const { COLLECTIONS, ATTITUDE } = require('./lib-schema');
 const {
   relationsFor, currentlyLikes, allLikesAmongHeartUsers, mutualPairsFromAttitudes,
@@ -38,12 +38,6 @@ function relTime(d) {
   if (diff < DAY) return Math.floor(diff / H) + ' 小时前';
   return Math.floor(diff / DAY) + ' 天前';
 }
-async function profileById(profileId) {
-  if (!profileId) return null;
-  const r = await heartProfiles().doc(profileId).get().catch(() => null);
-  return r && r.data ? r.data : null;
-}
-
 async function writeAttitude(targetProfileId, attitude, ctx) {
   if (!targetProfileId) return fail(400, 'missing_targetProfileId');
   const me = await myProfile(ctx.OPENID);
@@ -116,9 +110,10 @@ async function myMatches(event, ctx) {
   const me = await myProfile(ctx.OPENID);
   if (!me) return ok([]);
   const { mutuals } = await relationsFor(me._id);
+  const byId = await profilesByIds(mutuals.map((mutual) => mutual.otherProfileId));
   const rows = [];
   for (const mutual of mutuals) {
-    const other = await profileById(mutual.otherProfileId);
+    const other = byId[mutual.otherProfileId];
     if (!other) continue;
     rows.push({ other, matchedAt: mutual.matchedAt });
   }
@@ -141,11 +136,9 @@ async function myLikes(event, ctx) {
   const me = await myProfile(ctx.OPENID);
   if (!me) return ok([]);
   const { pendingByProfileId } = await relationsFor(me._id);
-  const others = [];
-  for (const profileId of Object.keys(pendingByProfileId)) {
-    const other = await profileById(profileId);
-    if (other) others.push(other);
-  }
+  const pendingIds = Object.keys(pendingByProfileId);
+  const byId = await profilesByIds(pendingIds);
+  const others = pendingIds.map((profileId) => byId[profileId]).filter(Boolean);
   await withPhotoUrls(others);
   const list = others.map((other) => {
     const s = snap(other);
@@ -178,10 +171,14 @@ async function adminRecent(event, ctx) {
   if (denied) return denied;
   const allLikes = await allLikesAmongHeartUsers();
   const pairs = mutualPairsFromAttitudes(allLikes);
+  const top = pairs.slice(0, 20);
+  const ids = [];
+  top.forEach((pair) => { ids.push(pair.aProfileId, pair.bProfileId); });
+  const byId = await profilesByIds(ids);
   const rows = [];
-  for (const pair of pairs.slice(0, 20)) {
-    const a = await profileById(pair.aProfileId);
-    const b = await profileById(pair.bProfileId);
+  for (const pair of top) {
+    const a = byId[pair.aProfileId];
+    const b = byId[pair.bProfileId];
     if (!a || !b) continue;
     rows.push({ pair, a, b });
   }
