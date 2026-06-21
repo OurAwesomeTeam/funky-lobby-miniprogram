@@ -1485,6 +1485,40 @@ Then(/^当前所在子页面对应的选项应高亮$/, async (world) => {
   assert(cls.indexOf('fl-heart-subnav__tab--active') !== -1, `点赞页的子导航 match 项应高亮: ${cls}`);
 });
 
+// 无资料深链进入各子页面:route + 无资料态就绪判定(点赞页/我的资料页读 heart-mine
+// 的 hasProfile,发现页读页面 needsProfile)。子导航是页面级兄弟节点,断言时查页面元素。
+const NO_PROFILE_SUBPAGES = {
+  点赞页: { route: '/pages/heart-likes/heart-likes', scope: 'mine', ready: (d) => d.loading === false && d.hasProfile === false },
+  我的资料页: { route: '/pages/heart-my-profile/heart-my-profile', scope: 'mine', ready: (d) => d.loading === false && d.hasProfile === false },
+  发现页: { route: '/pages/heart-discover/heart-discover', scope: 'page', ready: (d) => d.loading === false && d.needsProfile === true },
+};
+
+Given(/^我没有资料并深链进入 "([^"]*)"$/, async (world, name) => {
+  const target = NO_PROFILE_SUBPAGES[name];
+  assert(target, `未知子页面 ${name}`);
+  world.mergeSeed({ currentProfile: false, userRole: 'user' });
+  await world.ensureSeeded();
+  await autoConfirmModals(world.miniProgram);
+  const el = await relaunch(world.miniProgram, target.route);
+  const scope = target.scope === 'mine' ? await mineEl(el) : el;
+  await waitForData(scope, target.ready, `「${name}」无资料态就绪`, 12000);
+  world.page = el; // 保留页面元素:子导航与主 Tab 栏都是页面级兄弟节点
+});
+
+Then(/^该子页面不应显示心动子导航$/, async (world) => {
+  const page = world.page || (await world.miniProgram.currentPage());
+  // 阳性对照:页面确已渲染(底部主 Tab 栏在位),排除"整页没渲染"被误判为通过。
+  assert(await page.$('fl-tabbar'), '阳性对照失败:页面未渲染主 Tab 栏');
+  // 子导航隐藏经由 heart-mine 事件 → 宿主 setData → 重渲染,允许短暂传播。
+  const deadline = Date.now() + 3000;
+  let subnav = await page.$('heart-subnav');
+  while (subnav && Date.now() < deadline) {
+    await sleep(200);
+    subnav = await page.$('heart-subnav');
+  }
+  assert.strictEqual(subnav, null, '无资料时子页面不应渲染心动子导航');
+});
+
 const SUBNAV_IDS = { 划卡: 'swipe', 发现: 'discover', 点赞: 'match', 个人资料: 'profile' };
 
 When(/^我点击底部子导航的 "([^"]*)"$/, async (world, label) => {

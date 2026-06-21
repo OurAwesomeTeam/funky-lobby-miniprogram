@@ -62,6 +62,16 @@ Component({
     genderLabel: '—', genderMark: '',
   },
 
+  // 把"资料是否存在 + 是否加载中"上抛给宿主页(点赞页/我的资料页),宿主据此
+  // 决定是否显示心动子导航:无资料时子导航的其它目的地也都进不去,应一并隐藏。
+  // 带上 loading 是为了让宿主在加载期间先保持子导航可见,避免有资料的用户每次
+  // 进页都闪一下(规则见宿主的 onProfileState:loading || hasProfile 才显示)。
+  observers: {
+    'hasProfile, loading': function observeProfileState(hasProfile, loading) {
+      this.triggerEvent('profilestate', { hasProfile: !!hasProfile, loading: !!loading });
+    },
+  },
+
   lifetimes: {
     attached() {
       const cached = readViewCache(currentOpenid());
