@@ -17,7 +17,6 @@
 | `space_lounge_yellow.png` | 备用心动照片 | — |
 | `event_cover_white.png` | 活动封面（Funky Open Night） | 云存储备用 |
 | `heart_portrait_1.jpg` | 心动 LOBBY 人物照 | seedData.js |
-| `room_key_1680.png` | 房卡图（当前未引用） | — |
 | `looby_mascot_walking.png` | 吉祥物（当前未引用） | — |
 | `wordmark_with_flower.png` | 字标（当前未引用） | — |
 

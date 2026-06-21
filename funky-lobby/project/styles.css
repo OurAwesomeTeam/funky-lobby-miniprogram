@@ -469,7 +469,7 @@ body {
 [data-palette="wine"] .fl-pill-btn--active { color: var(--fl-wine); }
 [data-palette="cream"] .fl-pill-btn--active { color: var(--fl-cream); }
 
-/* event card — room key fob style */
+/* event card — rounded panel with one squared corner */
 .fl-event-card {
   margin: 0 var(--fl-pad-x) 18px;
   border: 1px solid var(--fl-screen-rule);
@@ -1041,8 +1041,8 @@ body {
   color: var(--fl-screen-mute);
 }
 
-/* room key strip (used on detail) */
-.fl-room-tag {
+/* date strip (used on detail) */
+.fl-date-tag {
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--fl-screen-fg);
@@ -1055,7 +1055,7 @@ body {
   color: var(--fl-screen-fg);
   gap: 8px;
 }
-.fl-room-tag small {
+.fl-date-tag small {
   font-family: var(--fl-font-body);
   font-size: 9px;
   letter-spacing: 0.22em;
@@ -2986,31 +2986,6 @@ body {
   background-position: center;
   background-color: #1a1410;
 }
-.fl-match-card__room {
-  position: absolute;
-  top: 8px; left: 8px;
-  z-index: 2;
-  display: inline-flex; flex-direction: column;
-  padding: 4px 6px;
-  background: var(--fl-yellow);
-  color: var(--fl-black);
-  border-radius: 4px 4px 4px 1px;
-  font-family: var(--fl-font-body);
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-.fl-match-card__room small {
-  font-size: 7px;
-  letter-spacing: 0.22em;
-  font-weight: 600;
-  color: rgba(0,0,0,0.6);
-}
-[data-palette="cream"] .fl-match-card__room {
-  background: var(--fl-wine); color: var(--fl-cream);
-}
-[data-palette="cream"] .fl-match-card__room small { color: rgba(241,237,226,0.6); }
 
 .fl-match-card__body {
   padding: 12px 12px 10px;
@@ -3743,60 +3718,6 @@ body {
 }
 [data-palette="cream"] .fl-card-v--stack__bar-date { color: var(--fl-cream); }
 [data-palette="cream"] .fl-card-v--stack__bar-time { color: rgba(241,237,226,0.8); }
-
-/* B · Room Key — Funky Lobby's hotel-key fob motif */
-.fl-card-v--key {
-  border-radius: var(--fl-radius-fob, 18px 18px 18px 4px);
-  background: var(--fl-wine, var(--fl-screen-elev));
-  border-color: var(--fl-wine, var(--fl-screen-rule));
-}
-.fl-card-v--key__header {
-  background: var(--fl-yellow);
-  color: var(--fl-black);
-  display: flex; align-items: baseline; gap: 10px;
-  padding: 8px 14px;
-}
-.fl-card-v--key__label {
-  font-family: var(--fl-font-body);
-  font-weight: 700;
-  font-size: 9px;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-}
-.fl-card-v--key__num {
-  font-family: var(--fl-font-body);
-  font-weight: 700;
-  font-size: 17px;
-  letter-spacing: 0.04em;
-  margin-right: auto;
-}
-.fl-card-v--key__cover {
-  height: 140px;
-}
-.fl-card-v--key__body {
-  background: var(--fl-wine, var(--fl-screen-elev));
-  color: var(--fl-cream, var(--fl-screen-fg));
-}
-.fl-card-v--key__body .fl-card-v__title {
-  color: var(--fl-yellow);
-}
-.fl-card-v--key__body .fl-card-v__sub {
-  color: rgba(241,237,226,0.78);
-}
-.fl-card-v--key__when {
-  font-family: var(--fl-font-body);
-  font-size: 10px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: rgba(241,237,226,0.6);
-  margin: -2px 0 0;
-}
-.fl-card-v--key__body .fl-card-v__foot {
-  border-top-color: rgba(241,237,226,0.15);
-}
-.fl-card-v--key__body .fl-card-v__count {
-  color: rgba(241,237,226,0.55);
-}
 
 /* C · Marquee — fat display-font title between photo and meta */
 .fl-card-v--marquee {

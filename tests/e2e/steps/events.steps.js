@@ -65,7 +65,6 @@ Given(/^有一个活动的日期恰好等于当前时间 "([^"]*)"$/, async (wor
       title: SAME_DAY_TITLE,
       subtitle: '当天活动归属判定用',
       blurb: '日期等于 FL_NOW 的端到端测试活动。',
-      room: 'T002',
       date,
       startTime: '19:00',
       endTime: '21:00',
@@ -522,7 +521,7 @@ Then(/^我应看到票券样式的活动迷你卡（日期、标题、地点、�
   const capTexts = [];
   for (const cap of caps) capTexts.push((await cap.text()).trim());
   assert(capTexts.includes('姓名'), `票券应含「姓名」栏,实际 ${capTexts.join(' | ')}`);
-  await waitForSelector(page, '.fl-reg-grid__no', '票券序号(房号)');
+  await waitForSelector(page, '.fl-reg-grid__no', '票券日期');
 });
 
 Then(/^我应看到微信资料卡与“报名须知”$/, async (world) => {

@@ -85,7 +85,6 @@ const BLANK = {
   favoriteSinger: '',
   photos: [],
   photoTint: 'none',
-  roomNo: '',
   privacy: {
     hideAge: false,
     hideIncomeEducation: false,
@@ -99,7 +98,7 @@ const EDITABLE = [
   'companyName', 'schoolName', 'storeVisitFrequency', 'storeTimeSlots',
   'checkinPhotos', 'smoking', 'drinking', 'fitness', 'pets', 'languages',
   'marriagePlan', 'partnerQualities', 'interestTags', 'bio', 'openers',
-  'favoriteSinger', 'photos', 'photoTint', 'roomNo', 'privacy',
+  'favoriteSinger', 'photos', 'photoTint', 'privacy',
 ];
 
 function copyArray(value) {

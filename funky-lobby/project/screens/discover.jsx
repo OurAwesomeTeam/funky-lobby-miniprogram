@@ -95,7 +95,6 @@ function FL_EventCard({ event: ev, showCheckedIn = false, coverDate = 'pill' }) 
   // Dispatch to a fresh card variant if the user picked one in Tweaks.
   const style = React.useContext(CardStyleContext);
   if (style === 'stack')   return <FL_EventCard_Stack   event={ev} showCheckedIn={showCheckedIn} />;
-  if (style === 'roomkey') return <FL_EventCard_RoomKey event={ev} showCheckedIn={showCheckedIn} />;
   if (style === 'marquee') return <FL_EventCard_Marquee event={ev} showCheckedIn={showCheckedIn} />;
   // overlay (default) — existing implementation
   const nav = window.useNav ? window.useNav() : null;
@@ -248,46 +247,6 @@ function FL_EventCard_Stack({ event: ev, showCheckedIn = false }) {
     </article>);
 }
 
-// B. Room Key — Funky Lobby's hotel-key motif. Yellow header band, photo, body.
-function FL_EventCard_RoomKey({ event: ev, showCheckedIn = false }) {
-  const { openDetail, onRegister, live } = useCardActions(ev);
-  return (
-    <article
-      className="fl-card-v fl-card-v--key"
-      onClick={openDetail}
-      style={live ? { cursor: 'pointer' } : undefined}>
-      <div className="fl-card-v--key__header">
-        <span className="fl-card-v--key__label">ROOM</span>
-        <span className="fl-card-v--key__num">{ev.room}</span>
-        <FL_FlowerGlyph size={14} />
-      </div>
-      <div className="fl-card-v__cover fl-card-v--key__cover">
-        <img src={ev.cover} alt="" />
-        {(showCheckedIn || ev.registered) && <div className="fl-stamp">已报名<br />✻</div>}
-        {!ev.registered && <FL_FavoriteBtn eventId={ev.id} onCover />}
-      </div>
-      <div className="fl-card-v__body fl-card-v--key__body">
-        <h3 className="fl-card-v__title">{ev.title}</h3>
-        <p className="fl-card-v--key__when">
-          {ev.shortDate} · {ev.weekday} · {ev.startTime}–{ev.endTime}
-        </p>
-        <p className="fl-card-v__sub">{ev.subtitle}</p>
-        <div className="fl-card-v__foot">
-          <span className="fl-card-v__price">{ev.price}</span>
-          <span className="fl-card-v__count">
-            <Icon.Users width="11" height="11" /> {ev.going}/{ev.capacity || '∞'}
-          </span>
-          {(showCheckedIn || ev.registered) ?
-          <span className="fl-checked-in"><span className="dot" />已报名</span> :
-          <button type="button" className="fl-card-v__cta" onClick={onRegister}>
-              立即报名 <Icon.ArrowRight width="11" height="11" />
-            </button>
-          }
-        </div>
-      </div>
-    </article>);
-}
-
 // C. Marquee — photo, then a fat yellow display title band, then meta. 80s movie-poster.
 function FL_EventCard_Marquee({ event: ev, showCheckedIn = false }) {
   const { openDetail, onRegister, live } = useCardActions(ev);
@@ -327,4 +286,4 @@ function FL_EventCard_Marquee({ event: ev, showCheckedIn = false }) {
     </article>);
 }
 
-Object.assign(window, { FL_EventCard_Stack, FL_EventCard_RoomKey, FL_EventCard_Marquee });
+Object.assign(window, { FL_EventCard_Stack, FL_EventCard_Marquee });

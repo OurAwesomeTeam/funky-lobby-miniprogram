@@ -219,7 +219,7 @@ function RegisterSuccessScreen({ event }) {
       <div className="fl-confirm__copy">
         <p className="fl-welcome__eyebrow">
           <span className="dot" />
-          Room 1680 · Confirmed
+          Confirmed
         </p>
         <h1 className="fl-display-font fl-confirm__title">FUNKY TIME<br />AWAITS</h1>
         <p className="fl-confirm__sub">

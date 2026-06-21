@@ -292,13 +292,13 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
 .fl-schedule__title { font-family: var(--fl-font-zh-body); font-weight: 600; font-size: 14px; color: var(--fl-screen-fg); }
 .fl-schedule__place { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--fl-screen-mute); }
 
-/* room tag (detail) */
-.fl-room-tag {
+/* date tag (detail) */
+.fl-date-tag {
   display: inline-flex; align-items: center; border: 1px solid var(--fl-screen-fg);
   border-radius: 6px 6px 6px 2px; padding: 8px 12px; font-weight: 700; font-size: 13px;
   letter-spacing: 0.04em; color: var(--fl-screen-fg); gap: 8px;
 }
-.fl-room-tag small { font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); }
+.fl-date-tag small { font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); }
 
 /* detail tags */
 .fl-detail-tags { display: flex; gap: 6px; padding: 0 var(--fl-pad-x) 16px; flex-wrap: wrap; }

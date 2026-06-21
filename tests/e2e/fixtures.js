@@ -61,7 +61,6 @@ const CURRENT_PROFILE = {
     '/images/space_storefront.png',
   ],
   photoTint: 'none',
-  roomNo: 'E2E',
   privacy: {
     hideAge: false,
     hideIncomeEducation: false,

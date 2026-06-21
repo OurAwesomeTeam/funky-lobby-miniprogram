@@ -41,7 +41,7 @@ function FL_DetailScreen({ event }) {
             position: 'absolute', top: 18, right: 22,
             display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end'
           }}>
-            <div className="fl-room-tag">
+            <div className="fl-date-tag">
               <small>{ev.weekday}</small>
               {ev.shortDate.replace('月', '.').replace('日', '')}
             </div>

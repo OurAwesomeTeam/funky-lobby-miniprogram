@@ -27,7 +27,7 @@ function buildPrice(mode, amount) {
 }
 
 const BLANK = {
-  title: '', subtitle: '', blurb: '', room: '',
+  title: '', subtitle: '', blurb: '',
   date: '', startTime: '19:00', endTime: '22:00',
   category: '社交', tags: [], schedule: [], cover: '',
 };
@@ -57,7 +57,7 @@ module.exports = {
           isNew: false, ev,
           form: {
             title: ev.title || '', subtitle: ev.subtitle || '', blurb: ev.blurb || '',
-            room: ev.room || '', date: ev.date || '', startTime: ev.startTime || '',
+            date: ev.date || '', startTime: ev.startTime || '',
             endTime: ev.endTime || '', category: ev.category || '', tags: ev.tags || [],
             schedule: ev.schedule || [], cover: ev.cover || '',
           },
@@ -141,7 +141,7 @@ module.exports = {
     const tags = (this.data.tagsText || '').split(/[\s,，]+/).filter(Boolean);
     const dp = deriveDateParts(f.date);
     return {
-      title: (f.title || '').trim(), subtitle: f.subtitle, blurb: f.blurb, room: f.room,
+      title: (f.title || '').trim(), subtitle: f.subtitle, blurb: f.blurb,
       date: f.date, weekday: dp.weekday, shortDate: dp.shortDate,
       startTime: f.startTime, endTime: f.endTime, category: f.category,
       tags, schedule: f.schedule || [], cover: f.cover || '',

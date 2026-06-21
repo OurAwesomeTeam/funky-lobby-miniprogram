@@ -111,7 +111,6 @@ docs/FEATURE_DESIGN.md（本文件）
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `_id` | string | 沿用现有 `id`（如 `funky-open-night`），或云端自动 |
-| `room` | string | 房号 |
 | `title` / `subtitle` / `blurb` | string | |
 | `date` | string | `YYYY-MM-DD` |
 | `weekday` / `shortDate` | string | 展示用，可由 `date` 派生 |
@@ -170,7 +169,6 @@ docs/FEATURE_DESIGN.md（本文件）
 | `openers` / `favoriteSinger` | array / string | 匹配后开场白、音乐偏好 |
 | `photos` | array | fileID 列表（云存储） |
 | `photoTint` | string | 卡片色调 |
-| `roomNo` | string | |
 | `privacy` | object | `hideAge` / `hideIncomeEducation` / `hideDistrict` |
 | `visible` | bool | 是否对外可见 |
 | `flag` | string\|null | 管理员复核备注 |
@@ -218,7 +216,7 @@ docs/FEATURE_DESIGN.md（本文件）
 
 #### F-E2 新增活动 **[云][UI]**
 - **云**：`event` 云函数 `action:'create'`。校验调用者 `role==='admin'`；写入 `events`，默认 `status='draft'`，`going=0`。
-- **UI**：`admin-events` 增加"+ 新建活动"入口 → 复用 `admin-edit` 页（无 `id` 即新建模式）。`admin-edit` 当前**只有容量加减和价格模式**，需补全表单字段：标题、副标题、简介、日期/时间、分类、标签、房号、封面上传、流程 `schedule` 编辑。
+- **UI**：`admin-events` 增加"+ 新建活动"入口 → 复用 `admin-edit` 页（无 `id` 即新建模式）。`admin-edit` 当前**只有容量加减和价格模式**，需补全表单字段：标题、副标题、简介、日期/时间、分类、标签、封面上传、流程 `schedule` 编辑。
 
 #### F-E3 编辑活动 **[云][UI]**
 - **云**：`event` 云函数 `action:'update'`，按 `_id` 局部更新，校验管理员。

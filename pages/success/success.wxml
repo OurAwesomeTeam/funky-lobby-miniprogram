@@ -12,7 +12,7 @@
   </view>
 
   <view class="fl-confirm__copy">
-    <view class="fl-welcome__eyebrow"><view class="dot"></view>{{ev.room || venue.room}} · Cancelled</view>
+    <view class="fl-welcome__eyebrow"><view class="dot"></view>Cancelled</view>
     <text class="fl-display-font fl-confirm__title">SEE YOU{{'\n'}}NEXT TIME</text>
     <text class="fl-confirm__sub">已取消报名 · {{ev.title}}{{'\n'}}{{ev.shortDate}} · {{ev.weekday}} · {{ev.startTime}}{{'\n'}}名额已释放，随时可以再报名</text>
   </view>

@@ -2,13 +2,10 @@
 // page is bundled via super_inline_html, otherwise returns the path unchanged.
 window.__R = window.__R || function(p){return (window.__resources && window.__resources[p]) || p;};
 // Events — original 3 from the repo + 4 funky additions.
-// Each event gets a "room number" treatment because Funky Lobby's cocktail
-// menu names drinks as rooms; we extend the metaphor to events.
 
 window.FL_EVENTS = [
   {
     id: 'funky-open-night',
-    room: '1680',
     title: 'Funky Open Night',
     subtitle: '轻松认识新朋友的开放社交夜。',
     blurb: '下班后到 Funky Lobby 坐一会儿，通过轻量破冰、自由聊天和小组换桌认识附近的新朋友。',
@@ -32,7 +29,6 @@ window.FL_EVENTS = [
   },
   {
     id: 'screenplay-salon',
-    room: '0619',
     title: 'Screenplay Salon',
     subtitle: '带一个故事点子，现场聊成更清楚的方案。',
     blurb: '适合编剧、导演和内容创作者。每个人带一个故事点子，现场用角色、冲突和场景三个角度梳理。',
@@ -57,7 +53,6 @@ window.FL_EVENTS = [
   },
   {
     id: 'city-night-exhibit',
-    room: '0626',
     title: 'City Night Screening',
     subtitle: '看短片、聊城市生活和影像表达。',
     blurb: '放映几支城市主题短片，现场进行轻量导览和开放讨论，适合喜欢影像、城市观察和创作交流的人。',
@@ -81,7 +76,6 @@ window.FL_EVENTS = [
   },
   {
     id: 'dj-night-1999',
-    room: '1999',
     title: 'DJ Night · 1999',
     subtitle: 'B-side 黑胶到深夜，跳一晚 80s 90s。',
     blurb: '客座 DJ 翻出 80s / 90s 的 B-side 黑胶，灯光打成日落色。带耳机过来不行，得带身体。',
@@ -105,7 +99,6 @@ window.FL_EVENTS = [
   },
   {
     id: 'wine-night-stand-808',
-    room: '0808',
     title: 'Wine Night Stand',
     subtitle: '每杯 38 起，单杯也行，整瓶更好。',
     blurb: '从自然酒到老世界都有，店里的人会站在桌旁聊一会儿，不是品酒会，是夜摊。',
@@ -128,7 +121,6 @@ window.FL_EVENTS = [
   },
   {
     id: 'shisha-late-237',
-    room: '0237',
     title: 'Late Shisha',
     subtitle: '凌晨场。烟、灯、慢话题。',
     blurb: '不是派对、不是社交，是凌晨在一起。带一个不急着回答的问题来。',
@@ -152,7 +144,6 @@ window.FL_EVENTS = [
   },
   {
     id: 'pop-up-404',
-    room: '0404',
     title: 'Pop-Up · Looby Goods',
     subtitle: '一年一次的 Looby 周边市集。',
     blurb: '玩偶、贴纸、明信片、房卡复制品。卖光为止。Looby Lu 本人会出现。',
@@ -190,7 +181,7 @@ window.FL_USER = {
 // 心动的 Lobby — Heart Lobby data
 // Profiles, the logged-in user's own heart profile, and matches.
 // "Photos" reuse warm interior renders + tinted blocks so cards
-// read like Funky Lobby's photographic / room-key aesthetic.
+// read like Funky Lobby's photographic aesthetic.
 // ============================================================
 
 window.FL_HEART_CANDIDATES = [
@@ -207,7 +198,6 @@ window.FL_HEART_CANDIDATES = [
     bio: '住在静安。喜欢看冷门展、独立书店、自然酒、半夜的便利店。讨厌排队，讨厌很吵的局。一周可以有一晚不说话，但希望对方也愿意。',
     photo: __R('assets/heart_portrait_1.jpg'),
     photoTint: 'none',
-    roomNo: '0723',
   },
   {
     id: 'h-kai',
@@ -222,7 +212,6 @@ window.FL_HEART_CANDIDATES = [
     bio: '事务所小合伙人。喜欢老房子、布鲁斯、骑车、爬山。不抽烟，喝一点酒。性格偏闷但不冷，一旦聊到喜欢的东西会停不下来。',
     photo: __R('assets/space_dining_wide.png'),
     photoTint: 'yellow',
-    roomNo: '1102',
   },
   {
     id: 'h-mu',
@@ -237,7 +226,6 @@ window.FL_HEART_CANDIDATES = [
     bio: '做电子音乐，偶尔在小场子演出。养了一只叫"Lobby"的橘猫。喜欢慢慢认识人，不喜欢一上来就问星座、月薪、是不是 P 还是 J。',
     photo: __R('assets/space_night_shisha.png'),
     photoTint: 'wine-deep',
-    roomNo: '0808',
   },
 ];
 
@@ -276,7 +264,6 @@ window.FL_HEART_MATCHES = [
     bio: '事务所小合伙人。喜欢老房子、布鲁斯、骑车、爬山。',
     photo: __R('assets/space_dining_wide.png'),
     photoTint: 'yellow',
-    roomNo: '1102',
     matchedAt: '2 天前',
   },
   {
@@ -289,7 +276,6 @@ window.FL_HEART_MATCHES = [
     bio: '剧场灯光设计，喜欢拍胶片。',
     photo: __R('assets/space_storefront.png'),
     photoTint: 'wine',
-    roomNo: '0511',
     matchedAt: '5 天前',
   },
 ];
