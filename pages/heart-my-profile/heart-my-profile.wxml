@@ -1,8 +1,9 @@
 <view class="screen">
   <fl-topbar logo="{{true}}" caption="Funky Lobby" title="个人资料"></fl-topbar>
 
-  <heart-mine class="fl-mine-host" id="heartMine" data-testid="heart-mine" init-tab="profile" auto="{{true}}"></heart-mine>
+  <heart-mine class="fl-mine-host" id="heartMine" data-testid="heart-mine" init-tab="profile" auto="{{true}}" bind:profilestate="onProfileState"></heart-mine>
 
-  <heart-subnav class="fl-mine-bottom" active="profile"></heart-subnav>
+  <!-- 无资料时隐藏子导航(与心动主视图介绍页一致):showSubnav 由 heart-mine 上抛的资料状态决定。 -->
+  <heart-subnav wx:if="{{showSubnav}}" class="fl-mine-bottom" active="profile"></heart-subnav>
   <fl-tabbar class="fl-mine-bottom" active="heart"></fl-tabbar>
 </view>

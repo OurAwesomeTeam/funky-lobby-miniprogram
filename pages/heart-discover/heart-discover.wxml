@@ -63,6 +63,7 @@
     <view style="height:18px;"></view>
   </scroll-view>
 
-  <heart-subnav active="discover"></heart-subnav>
+  <!-- 无资料时隐藏子导航(与心动主视图介绍页一致)。 -->
+  <heart-subnav wx:if="{{!needsProfile}}" active="discover"></heart-subnav>
   <fl-tabbar active="heart"></fl-tabbar>
 </view>

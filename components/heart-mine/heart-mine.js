@@ -62,6 +62,16 @@ Component({
     genderLabel: '—', genderMark: '',
   },
 
+  // 把"资料是否存在 + 是否加载中"上抛给宿主页(点赞页/我的资料页),宿主据此
+  // 决定是否显示心动子导航:无资料时子导航的其它目的地也都进不去,应一并隐藏。
+  // 带上 loading 是为了让宿主在加载期间先保持子导航可见,避免有资料的用户每次
+  // 进页都闪一下(规则见宿主的 onProfileState:loading || hasProfile 才显示)。
+  observers: {
+    'hasProfile, loading': function observeProfileState(hasProfile, loading) {
+      this.triggerEvent('profilestate', { hasProfile: !!hasProfile, loading: !!loading });
+    },
+  },
+
   lifetimes: {
     attached() {
       const cached = readViewCache(currentOpenid());
@@ -212,8 +222,15 @@ Component({
             .then(() => {
               heartProfileEvents.markChanged();
               relationsStore.reset();
+              // 同步清掉本组件的模块级资料缓存(只存资料半边)。否则同一会话稍后经
+              // deep link 再开"个人资料"页,attached() 会先用旧缓存渲染已删除的资料,
+              // 等请求回来才翻成无资料。等同于原 this.load() 在 no_profile 分支写的缓存。
+              patchViewCache(currentOpenid(), { hasProfile: false, me: null });
               wx.hideLoading();
-              this.load();
+              // 删除资料后离开"个人资料"页,回到心动 Lobby 介绍页:markChanged 已
+              // 让心动主视图在 activate 时重新加载,服务端返回 no_profile → needsProfile,
+              // 介绍页(无子导航)即显示。留在本页只会渲染空资料且子导航仍在。
+              overlayRouter.toHomeView('heart');
             })
             .catch((e) => { wx.hideLoading(); wx.showToast({ title: (e && e.msg) || '删除失败', icon: 'none' }); });
         },

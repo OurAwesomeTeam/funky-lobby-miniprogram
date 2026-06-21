@@ -11,7 +11,9 @@ function currentOpenid() {
 }
 
 module.exports = {
-  data: { people: [], loading: true, error: false },
+  // needsProfile:浏览需要调用者自己的资料,browse 返回 no_profile 时置真,
+  // 据此隐藏子导航(与心动主视图介绍页一致)。网络错误不算无资料,保持为假。
+  data: { people: [], loading: true, error: false, needsProfile: false },
 
   onLoad() { this.load(); },
   onShow() { this.startHeartProfileWatch(); },
@@ -36,7 +38,7 @@ module.exports = {
       .then((list) => {
         browseCache.write(openid, list || []);
         const people = (list || []).map((doc) => heartDetail.decorateProfile(doc));
-        this.setData({ people, loading: false, error: false });
+        this.setData({ people, loading: false, error: false, needsProfile: false });
       })
       .catch((e) => {
         // OpenID-only: browse needs the caller's own profile. no_profile here is
@@ -44,7 +46,7 @@ module.exports = {
         const noProfile = e && e.msg === 'no_profile';
         if (noProfile) {
           browseCache.clear();
-          this.setData({ people: [], loading: false, error: false });
+          this.setData({ people: [], loading: false, error: false, needsProfile: true });
           return;
         }
         // 已经渲染了缓存时,后台刷新失败保持旧列表,不闪错误态。
