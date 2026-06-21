@@ -2,11 +2,6 @@
   <fl-topbar back="{{true}}" caption="Heart Profile" title="{{isNew ? '创建资料' : '编辑资料'}}"></fl-topbar>
 
   <scroll-view class="screen-scroll fl-he-scroll" scroll-y enable-flex="{{true}}">
-    <view class="fl-he-legend">
-      <view class="fl-he-legend__line"><text class="fl-he-legend__req">★ 必填</text> 不填无法保存</view>
-      <view class="fl-he-legend__line"><text class="fl-he-legend__opt">○ 选填</text> 填得越多，曝光越靠前</view>
-    </view>
-
     <view class="fl-he-progress {{completionReady ? 'fl-he-progress--ready' : ''}}">
       <view class="fl-he-progress__head">
         <text>{{completionText}}</text>
@@ -17,20 +12,11 @@
       </view>
     </view>
 
-    <view class="fl-he-grouphead fl-he-grouphead--req">
-      <view class="fl-he-grouphead__row">
-        <text class="fl-he-grouphead__title">必填资料</text>
-        <text class="fl-he-grouphead__status fl-he-grouphead__status--req">本组全部必填</text>
-      </view>
-      <view class="fl-he-grouphead__desc">下列每一项都必须填写，否则无法保存。</view>
-    </view>
-
     <view class="fl-he-block">
       <view class="fl-he-block__head">
         <text class="fl-he-block__kicker">Photos · 照片</text>
         <text class="fl-he-required">★ 必填</text>
       </view>
-      <view class="fl-he-field-badge fl-he-field-badge--req">★ 必填</view>
       <view class="fl-he-help">主头像 1 张，生活照至少 2 张</view>
       <view class="fl-he-photos">
         <view wx:for="{{form.photos}}" wx:key="*this" class="fl-he-photo {{index === 0 ? 'fl-he-photo--primary' : ''}}">
@@ -53,19 +39,19 @@
       </view>
 
       <view class="fl-field">
-        <text class="fl-field__label">昵称 · Name<text class="fl-he-badge fl-he-badge--req">★必填</text></text>
+        <text class="fl-field__label">昵称 · Name</text>
         <input class="fl-input" value="{{form.displayName}}" data-testid="heart-profile-name-input" data-field="displayName" bindinput="onField" placeholder="你的展示昵称" placeholder-class="fl-input__ph" />
       </view>
 
       <view class="fl-he-grid">
         <view class="fl-field">
-          <text class="fl-field__label">出生日期 · Birth<text class="fl-he-badge fl-he-badge--req">★必填</text></text>
+          <text class="fl-field__label">出生日期 · Birth</text>
           <picker mode="date" value="{{form.birthDate}}" bindchange="onDate">
             <view class="fl-input {{form.birthDate ? '' : 'fl-input--empty'}}">{{form.birthDate || '请选择'}}</view>
           </picker>
         </view>
         <view class="fl-field">
-          <text class="fl-field__label">本人性别 · Gender<text class="fl-he-badge fl-he-badge--req">★必填</text></text>
+          <text class="fl-field__label">本人性别 · Gender</text>
           <picker range="{{genders}}" range-key="label" value="{{genderIndex}}" bindchange="onGender">
             <view class="fl-input {{form.gender ? '' : 'fl-input--empty'}}">{{genders[genderIndex].label}}</view>
           </picker>
@@ -73,7 +59,7 @@
       </view>
 
       <view class="fl-field">
-        <text class="fl-field__label">想匹配的对象 · Seeking<text class="fl-he-badge fl-he-badge--req">★必填</text></text>
+        <text class="fl-field__label">想匹配的对象 · Seeking</text>
         <view class="fl-he-chips">
           <view wx:for="{{seeking}}" wx:key="value"
             class="fl-he-chip {{item.checked ? 'fl-he-chip--on' : ''}}"
@@ -83,13 +69,13 @@
 
       <view class="fl-he-grid">
         <view class="fl-field">
-          <text class="fl-field__label">所在地 · Area<text class="fl-he-badge fl-he-badge--req">★必填</text></text>
+          <text class="fl-field__label">所在地 · Area</text>
           <picker range="{{locationOptions}}" value="{{cityIndex}}" data-field="city" bindchange="onPicker">
             <view class="fl-input {{form.city ? '' : 'fl-input--empty'}}">{{locationOptions[cityIndex]}}</view>
           </picker>
         </view>
         <view class="fl-field">
-          <text class="fl-field__label">交友目标 · Goal<text class="fl-he-badge fl-he-badge--req">★必填</text></text>
+          <text class="fl-field__label">交友目标 · Goal</text>
           <picker range="{{datingGoalOptions}}" value="{{datingGoalIndex}}" data-field="datingGoal" bindchange="onPicker">
             <view class="fl-input {{form.datingGoal ? '' : 'fl-input--empty'}}">{{datingGoalOptions[datingGoalIndex]}}</view>
           </picker>
@@ -105,13 +91,13 @@
 
       <view class="fl-he-grid">
         <view class="fl-field">
-          <text class="fl-field__label">最高学历 · Education<text class="fl-he-badge fl-he-badge--req">★必填</text></text>
+          <text class="fl-field__label">最高学历 · Education</text>
           <picker range="{{educationOptions}}" value="{{educationIndex}}" data-field="education" bindchange="onPicker">
             <view class="fl-input {{form.education ? '' : 'fl-input--empty'}}">{{educationOptions[educationIndex]}}</view>
           </picker>
         </view>
         <view class="fl-field">
-          <text class="fl-field__label">当前行业 · Industry<text class="fl-he-badge fl-he-badge--req">★必填</text></text>
+          <text class="fl-field__label">当前行业 · Industry</text>
           <picker range="{{industryOptions}}" value="{{industryIndex}}" data-field="industry" bindchange="onPicker">
             <view class="fl-input {{form.industry ? '' : 'fl-input--empty'}}">{{industryOptions[industryIndex]}}</view>
           </picker>
@@ -120,11 +106,11 @@
 
       <view class="fl-he-grid">
         <view class="fl-field">
-          <text class="fl-field__label">岗位名称 · Role<text class="fl-he-badge fl-he-badge--req">★必填</text></text>
+          <text class="fl-field__label">岗位名称 · Role</text>
           <input class="fl-input" value="{{form.jobTitle}}" data-field="jobTitle" bindinput="onField" placeholder="如 杂志编辑" placeholder-class="fl-input__ph" />
         </view>
         <view class="fl-field">
-          <text class="fl-field__label">MBTI · Personality<text class="fl-he-badge fl-he-badge--req">★必填</text></text>
+          <text class="fl-field__label">MBTI · Personality</text>
           <picker range="{{mbtiOptions}}" value="{{mbtiIndex}}" data-field="mbti" bindchange="onPicker">
             <view class="fl-input {{form.mbti ? '' : 'fl-input--empty'}}">{{mbtiOptions[mbtiIndex]}}</view>
           </picker>
@@ -140,11 +126,11 @@
 
       <view class="fl-he-grid">
         <view class="fl-field">
-          <text class="fl-field__label">身高 · Height<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+          <text class="fl-field__label">身高 · Height</text>
           <input class="fl-input" type="number" value="{{form.heightCm}}" data-field="heightCm" bindinput="onField" placeholder="cm" placeholder-class="fl-input__ph" />
         </view>
         <view class="fl-field">
-          <text class="fl-field__label">户籍地 · Hometown<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+          <text class="fl-field__label">户籍地 · Hometown</text>
           <picker range="{{hometownOptions}}" value="{{hometownIndex}}" data-field="hometown" bindchange="onPicker">
             <view class="fl-input {{form.hometown ? '' : 'fl-input--empty'}}">{{hometownOptions[hometownIndex]}}</view>
           </picker>
@@ -153,13 +139,13 @@
 
       <view class="fl-he-grid">
         <view class="fl-field">
-          <text class="fl-field__label">居住方式 · Living<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+          <text class="fl-field__label">居住方式 · Living</text>
           <picker range="{{livingStyleOptions}}" value="{{livingStyleIndex}}" data-field="livingStyle" bindchange="onPicker">
             <view class="fl-input {{form.livingStyle ? '' : 'fl-input--empty'}}">{{livingStyleOptions[livingStyleIndex]}}</view>
           </picker>
         </view>
         <view class="fl-field">
-          <text class="fl-field__label">婚恋状态 · Status<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+          <text class="fl-field__label">婚恋状态 · Status</text>
           <picker range="{{relationshipStatusOptions}}" value="{{relationshipStatusIndex}}" data-field="relationshipStatus" bindchange="onPicker">
             <view class="fl-input {{form.relationshipStatus ? '' : 'fl-input--empty'}}">{{relationshipStatusOptions[relationshipStatusIndex]}}</view>
           </picker>
@@ -167,7 +153,7 @@
       </view>
 
       <view class="fl-field">
-        <text class="fl-field__label">子女情况 · Children<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">子女情况 · Children</text>
         <picker range="{{childrenStatusOptions}}" value="{{childrenStatusIndex}}" data-field="childrenStatus" bindchange="onPicker">
           <view class="fl-input {{form.childrenStatus ? '' : 'fl-input--empty'}}">{{childrenStatusOptions[childrenStatusIndex]}}</view>
         </picker>
@@ -181,18 +167,18 @@
       </view>
       <view class="fl-he-grid">
         <view class="fl-field">
-          <text class="fl-field__label">税后月收入 · Income<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+          <text class="fl-field__label">税后月收入 · Income</text>
           <picker range="{{incomeOptions}}" value="{{incomeRangeIndex}}" data-field="incomeRange" bindchange="onPicker">
             <view class="fl-input">{{incomeOptions[incomeRangeIndex]}}</view>
           </picker>
         </view>
         <view class="fl-field">
-          <text class="fl-field__label">就职公司 · Company<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+          <text class="fl-field__label">就职公司 · Company</text>
           <input class="fl-input" value="{{form.companyName}}" data-field="companyName" bindinput="onField" placeholder="可留空" placeholder-class="fl-input__ph" />
         </view>
       </view>
       <view class="fl-field">
-        <text class="fl-field__label">毕业院校 · School<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">毕业院校 · School</text>
         <input class="fl-input" value="{{form.schoolName}}" data-field="schoolName" bindinput="onField" placeholder="可留空" placeholder-class="fl-input__ph" />
       </view>
     </view>
@@ -203,19 +189,19 @@
         <text class="fl-he-optional">○ 选填</text>
       </view>
       <view class="fl-field">
-        <text class="fl-field__label">到店频次 · Visit<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">到店频次 · Visit</text>
         <picker range="{{storeVisitOptions}}" value="{{storeVisitFrequencyIndex}}" data-field="storeVisitFrequency" bindchange="onPicker">
           <view class="fl-input {{form.storeVisitFrequency ? '' : 'fl-input--empty'}}">{{storeVisitOptions[storeVisitFrequencyIndex]}}</view>
         </picker>
       </view>
       <view class="fl-field">
-        <text class="fl-field__label">常来时间段 · Time<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">常来时间段 · Time</text>
         <view class="fl-he-chips">
           <view wx:for="{{storeTimeSlotOptions}}" wx:key="value" class="fl-he-chip {{item.checked ? 'fl-he-chip--on' : ''}}" data-field="storeTimeSlots" data-v="{{item.value}}" bindtap="toggleMulti">{{item.label}}</view>
         </view>
       </view>
       <view class="fl-field">
-        <text class="fl-field__label">门店打卡照片 · Check-in<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">门店打卡照片 · Check-in</text>
         <view class="fl-he-help">上传即资料加权，提升曝光。</view>
         <view class="fl-he-photos">
           <view wx:for="{{form.checkinPhotos}}" wx:key="*this" class="fl-he-photo">
@@ -237,32 +223,32 @@
       </view>
       <view class="fl-he-grid">
         <view class="fl-field">
-          <text class="fl-field__label">抽烟习惯 · Smoke<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+          <text class="fl-field__label">抽烟习惯 · Smoke</text>
           <picker range="{{smokingOptions}}" value="{{smokingIndex}}" data-field="smoking" bindchange="onPicker">
             <view class="fl-input {{form.smoking ? '' : 'fl-input--empty'}}">{{smokingOptions[smokingIndex]}}</view>
           </picker>
         </view>
         <view class="fl-field">
-          <text class="fl-field__label">饮酒习惯 · Drink<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+          <text class="fl-field__label">饮酒习惯 · Drink</text>
           <picker range="{{drinkingOptions}}" value="{{drinkingIndex}}" data-field="drinking" bindchange="onPicker">
             <view class="fl-input {{form.drinking ? '' : 'fl-input--empty'}}">{{drinkingOptions[drinkingIndex]}}</view>
           </picker>
         </view>
       </view>
       <view class="fl-field">
-        <text class="fl-field__label">健身频率 · Fitness<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">健身频率 · Fitness</text>
         <picker range="{{fitnessOptions}}" value="{{fitnessIndex}}" data-field="fitness" bindchange="onPicker">
           <view class="fl-input {{form.fitness ? '' : 'fl-input--empty'}}">{{fitnessOptions[fitnessIndex]}}</view>
         </picker>
       </view>
       <view class="fl-field">
-        <text class="fl-field__label">宠物 · Pets<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">宠物 · Pets</text>
         <view class="fl-he-chips">
           <view wx:for="{{petOptions}}" wx:key="value" class="fl-he-chip {{item.checked ? 'fl-he-chip--on' : ''}}" data-field="pets" data-v="{{item.value}}" bindtap="toggleMulti">{{item.label}}</view>
         </view>
       </view>
       <view class="fl-field">
-        <text class="fl-field__label">语言能力 · Languages<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">语言能力 · Languages</text>
         <view class="fl-he-chips">
           <view wx:for="{{languageOptions}}" wx:key="value" class="fl-he-chip {{item.checked ? 'fl-he-chip--on' : ''}}" data-field="languages" data-v="{{item.value}}" bindtap="toggleMulti">{{item.label}}</view>
         </view>
@@ -275,13 +261,13 @@
         <text class="fl-he-optional">○ 选填</text>
       </view>
       <view class="fl-field">
-        <text class="fl-field__label">婚恋规划 · Plan<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">婚恋规划 · Plan</text>
         <picker range="{{marriagePlanOptions}}" value="{{marriagePlanIndex}}" data-field="marriagePlan" bindchange="onPicker">
           <view class="fl-input {{form.marriagePlan ? '' : 'fl-input--empty'}}">{{marriagePlanOptions[marriagePlanIndex]}}</view>
         </picker>
       </view>
       <view class="fl-field">
-        <text class="fl-field__label">看重品质 · Quality（最多 3 项）<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">看重品质 · Quality（最多 3 项）</text>
         <view class="fl-he-chips">
           <view wx:for="{{partnerQualityOptions}}" wx:key="value" class="fl-he-chip {{item.checked ? 'fl-he-chip--on' : ''}}" data-field="partnerQualities" data-v="{{item.value}}" bindtap="toggleMulti">{{item.label}}</view>
         </view>
@@ -294,7 +280,7 @@
         <text class="fl-he-optional">○ 选填</text>
       </view>
       <view class="fl-field">
-        <text class="fl-field__label">兴趣标签 · Tags（最多 8 个）<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">兴趣标签 · Tags（最多 8 个）</text>
         <view wx:for="{{interestGroups}}" wx:key="title" class="fl-he-interest-group">
           <text class="fl-he-interest-group__title">{{item.title}}</text>
           <view class="fl-he-chips">
@@ -304,15 +290,15 @@
       </view>
 
       <view class="fl-field">
-        <text class="fl-field__label">自我介绍 · Bio<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">自我介绍 · Bio</text>
         <textarea class="fl-textarea fl-textarea--bio" maxlength="150" value="{{form.bio}}" data-field="bio" bindinput="onField" placeholder="150 字以内" placeholder-class="fl-input__ph"></textarea>
       </view>
       <view class="fl-field">
-        <text class="fl-field__label">快捷开场白 · Openers<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">快捷开场白 · Openers</text>
         <input wx:for="{{form.openers}}" wx:key="index" class="fl-input fl-he-opener" value="{{item}}" data-i="{{index}}" bindinput="onOpener" placeholder="开场白 {{index + 1}}" placeholder-class="fl-input__ph" />
       </view>
       <view class="fl-field">
-        <text class="fl-field__label">喜欢的歌手 · Music<text class="fl-he-badge fl-he-badge--opt">○选填</text></text>
+        <text class="fl-field__label">喜欢的歌手 · Music</text>
         <input class="fl-input" value="{{form.favoriteSinger}}" data-field="favoriteSinger" bindinput="onField" placeholder="可留空" placeholder-class="fl-input__ph" />
       </view>
     </view>
