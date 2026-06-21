@@ -124,6 +124,15 @@ const VENUE_SETTINGS = {
   latitude: 31.207995,
   longitude: 121.440812,
   booking: {
+    // 这个 fileID 属于 e2e 环境 cloud1 的存储,只是给 e2e 用的占位海报。
+    // 订座弹层是在客户端用 wx.cloud.downloadFile / <image src="cloud://"> 取图的,
+    // 都按小程序初始化时绑定的环境去对应的存储桶取文件;fileID 属于哪个环境,
+    // 就只有连那个环境的设备能渲染出来。所以换一个环境(比如线上 release)首次
+    // 灌种子后,必须把订座海报上传到那个环境自己的存储,再把这里(实际是该环境
+    // settings/venue.booking.qrImage)改成该环境的 fileID,否则真机上图是空白的
+    // (开发者工具里用开发者登录态能跨环境取到,看不出问题)。
+    // 注意 seedSettings 是"没有才插入":venue 文档已存在的环境不会被种子覆盖,
+    // 要改就直接改那个环境的数据库。
     qrImage: 'cloud://cloud1-d5gbek9nyfa557917.636c-cloud1-d5gbek9nyfa557917-1438454485/book/book_poster.jpg',
     qrCaption: '长按图中小程序码 · 打开订座 / 菜单',
     appId: 'wx2c348cf579062e56',
