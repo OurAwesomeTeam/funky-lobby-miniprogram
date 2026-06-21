@@ -35,7 +35,7 @@
 
     <view class="fl-section">
       <view class="fl-section__rule"></view>
-      <view class="fl-section__head">
+      <view class="fl-section__head fl-section__head--workbench">
         <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
         <view class="fl-section__head-col">
           <text class="fl-section__label">Messages · 消息 · {{unread}} 未读</text>
@@ -64,7 +64,7 @@
 
     <view class="fl-section">
       <view class="fl-section__rule"></view>
-      <view class="fl-section__head">
+      <view class="fl-section__head fl-section__head--workbench">
         <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
         <view class="fl-section__head-col">
           <text class="fl-section__label">All Events · 活动列表</text>
