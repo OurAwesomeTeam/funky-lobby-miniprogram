@@ -1,6 +1,6 @@
 <view class="screen">
   <fl-topbar caption="Admin" title="活动管理工作台">
-    <view slot="action" class="fl-topbar__icon-btn">
+    <view slot="action" class="fl-topbar__icon-btn" bindtap="createEvent">
       <fl-icon name="plus" size="14" color="#F2C12E"></fl-icon>
     </view>
   </fl-topbar>
@@ -36,12 +36,16 @@
     <view class="fl-section">
       <view class="fl-section__rule"></view>
       <view class="fl-section__head fl-section__head--workbench">
-        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
         <view class="fl-section__head-col">
-          <text class="fl-section__label">Messages · 消息 · {{unread}} 未读</text>
-          <text class="fl-section__title">最近动态</text>
+          <view class="fl-kicker">
+            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+            <text class="fl-section__label">Messages · 消息 · {{unread}} 未读</text>
+          </view>
+          <view class="fl-headline-row">
+            <text class="fl-section__title">最近动态</text>
+            <view class="fl-link-btn">全部已读</view>
+          </view>
         </view>
-        <view class="fl-link-btn">全部已读</view>
       </view>
     </view>
 
@@ -65,12 +69,16 @@
     <view class="fl-section">
       <view class="fl-section__rule"></view>
       <view class="fl-section__head fl-section__head--workbench">
-        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
         <view class="fl-section__head-col">
-          <text class="fl-section__label">All Events · 活动列表</text>
-          <text class="fl-section__title">{{events.length}} 个活动</text>
+          <view class="fl-kicker">
+            <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+            <text class="fl-section__label">All Events · 活动列表</text>
+          </view>
+          <view class="fl-headline-row">
+            <text class="fl-section__title">{{events.length}} 个活动</text>
+            <view class="fl-link-btn fl-link-btn--accent" bindtap="createEvent">+ 新建</view>
+          </view>
         </view>
-        <view class="fl-link-btn fl-link-btn--accent">+ 新建</view>
       </view>
     </view>
 

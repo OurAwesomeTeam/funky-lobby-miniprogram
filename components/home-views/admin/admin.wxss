@@ -1,13 +1,45 @@
 /* uses global styles */
 
-/* 工作台「最近动态」「活动列表」两个区块表头:
-   - 标题字号从 22px 收到 18px(用户要求缩小)
-   - 眉标与标题行距放宽到 4px,让两行更分明
-   - 表头与下方列表的间距从 14px 收到 4px(用户要求减小)
-   - 花朵图标顶部对齐眉标,右侧链接按钮保持竖直居中
-   选择器带双类,优先级高于 app.wxss 的单类 .fl-section__title,可稳定覆盖 */
-.fl-section__head--workbench { align-items: flex-start; margin-bottom: 4px; }
-.fl-section__head--workbench .fl-icon { margin-top: 1px; }
-.fl-section__head--workbench .fl-section__head-col { gap: 4px; }
+/* 工作台「最近动态」「活动列表」两个区块表头改为两层结构:
+   - 第一层 kicker(.fl-kicker):花朵图标 + 英文小标(eyebrow)同处一行,
+     用 align-items: center 让 12px 图标与小标文字竖直居中、彼此对齐
+     (原先图标作为整块表头的左侧标记、顶部对齐两行文字,12px 图标比小标
+      文字偏高、看上去没对齐;现在两者同一行居中即可对齐)
+   - 第二层 headline(.fl-headline-row):中文标题在左、操作按钮在右,同处一行
+     竖直居中、右边缘对齐,使操作与「N 个活动 / 最近动态」标题直接关联
+   - 标题字号从 22px 收到 18px;表头与下方列表的间距从 14px 收到 4px
+   选择器均为类选择器(组件 wxss 限制),双/三类层叠优先级高于 app.wxss 单类 */
+.fl-section__head--workbench { margin-bottom: 4px; }
+.fl-section__head--workbench .fl-section__head-col { gap: 6px; }
+.fl-section__head--workbench .fl-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .fl-section__head--workbench .fl-section__title { font-size: 18px; line-height: 1.15; }
-.fl-section__head--workbench .fl-link-btn { align-self: center; }
+.fl-section__head--workbench .fl-headline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* 「+ 新建」由纯文字链接(10px、无内边距)改为药丸按钮:
+   - 字号 13px、上下内边距撑出更大的可点区域
+   - 描边 + 淡金底色,读作本区块的主操作;letter-spacing 收窄,避免「新建」二字被拉散
+   仅作用于 --accent(本组件即「新建」按钮),不影响同排「全部已读」文字链接。
+   三类层叠选择器(0,3,0)优先级高于 app.wxss 的 .fl-link-btn / .fl-link-btn--accent。 */
+.fl-section__head--workbench .fl-link-btn--accent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 193, 46, 0.5);
+  background: rgba(242, 193, 46, 0.12);
+  color: var(--fl-screen-fg);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: none;
+  line-height: 1;
+}
