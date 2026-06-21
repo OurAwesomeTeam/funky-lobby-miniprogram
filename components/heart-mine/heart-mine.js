@@ -212,6 +212,10 @@ Component({
             .then(() => {
               heartProfileEvents.markChanged();
               relationsStore.reset();
+              // 同步清掉本组件的模块级资料缓存(只存资料半边)。否则同一会话稍后经
+              // deep link 再开"个人资料"页,attached() 会先用旧缓存渲染已删除的资料,
+              // 等请求回来才翻成无资料。等同于原 this.load() 在 no_profile 分支写的缓存。
+              patchViewCache(currentOpenid(), { hasProfile: false, me: null });
               wx.hideLoading();
               // 删除资料后离开"个人资料"页,回到心动 Lobby 介绍页:markChanged 已
               // 让心动主视图在 activate 时重新加载,服务端返回 no_profile → needsProfile,
