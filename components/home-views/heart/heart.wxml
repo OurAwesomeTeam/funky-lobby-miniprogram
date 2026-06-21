@@ -225,5 +225,8 @@
 
     </view>
 
-  <heart-subnav active="swipe"></heart-subnav>
+  <!-- 子导航只在已创建资料后出现:needsProfile(无资料介绍页)时隐藏,
+       此时唯一动作是「创建资料」,划卡/点赞/个人资料都还无从进入。
+       加载中 needsProfile 仍为 false,子导航照常留在底部(见上方加载分支注释)。 -->
+  <heart-subnav wx:if="{{!needsProfile}}" active="swipe"></heart-subnav>
 </view>

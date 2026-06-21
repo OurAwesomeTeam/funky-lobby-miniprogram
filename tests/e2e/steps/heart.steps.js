@@ -217,6 +217,19 @@ Then(/^我应看到“心动 Lobby 介绍页”，含玩法步骤（点赞 \/ �
   world.page = view;
 });
 
+Then(/^介绍页不应显示底部子导航$/, async (world) => {
+  const view = await heartViewEl(world);
+  await waitForData(view, (d) => d.loading === false && d.needsProfile === true, '介绍页(needsProfile)');
+  // 阳性对照:先确认介绍页的"创建资料"按钮在位,避免"整块都没渲染"被误判为通过。
+  await waitForSelector(view, '[data-testid="heart-create-profile-button"]', '创建资料按钮');
+  assert.strictEqual(await view.$('heart-subnav'), null, '介绍页(无资料)不应渲染心动子导航');
+  assert.strictEqual(
+    await view.$('[data-testid="heart-subnav-swipe"]'),
+    null,
+    '介绍页不应渲染子导航「划卡」选项',
+  );
+});
+
 When(/^我点击进入创建$/, async (world) => {
   const view = await heartViewEl(world);
   await tap(view, '[data-testid="heart-create-profile-button"]');
@@ -1646,6 +1659,16 @@ When(/^我点击 "编辑资料"$/, async (world) => {
   const page = await world.miniProgram.currentPage();
   await mineTap(page, '[data-testid="heart-profile-edit"]');
   await sleep(700);
+});
+
+When(/^我确认删除心动资料$/, async (world) => {
+  const page = await world.miniProgram.currentPage();
+  // 二次确认弹窗设为自动点"删除"(autoConfirmModals 用 confirm:true 接管 wx.showModal)。
+  await autoConfirmModals(world.miniProgram);
+  await mineTap(page, '[data-testid="heart-profile-delete"]');
+  // 删除成功后 markChanged + toHomeView('heart') 切回心动主视图并重新加载;
+  // 落地断言(介绍页 needsProfile + 无子导航)由后续 Then 步骤带超时等待,这里只触发操作。
+  await sleep(800);
 });
 
 Then(/^我应进入“编辑个人资料”页（必填\/选填分组，每项一行）$/, async (world) => {

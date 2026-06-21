@@ -213,7 +213,10 @@ Component({
               heartProfileEvents.markChanged();
               relationsStore.reset();
               wx.hideLoading();
-              this.load();
+              // 删除资料后离开"个人资料"页,回到心动 Lobby 介绍页:markChanged 已
+              // 让心动主视图在 activate 时重新加载,服务端返回 no_profile → needsProfile,
+              // 介绍页(无子导航)即显示。留在本页只会渲染空资料且子导航仍在。
+              overlayRouter.toHomeView('heart');
             })
             .catch((e) => { wx.hideLoading(); wx.showToast({ title: (e && e.msg) || '删除失败', icon: 'none' }); });
         },
