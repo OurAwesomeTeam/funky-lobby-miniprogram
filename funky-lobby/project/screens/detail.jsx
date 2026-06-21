@@ -102,7 +102,6 @@ function FL_DetailScreen({ event }) {
                 <div className="fl-schedule__time">{s.time}</div>
                 <div className="fl-schedule__body">
                   <span className="fl-schedule__title">{s.title}</span>
-                  <span className="fl-schedule__place">{s.place}</span>
                 </div>
               </div>
             )}

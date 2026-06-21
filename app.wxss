@@ -290,7 +290,6 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
 .fl-schedule__time { font-weight: 700; font-size: 15px; color: var(--fl-screen-fg); letter-spacing: 0.02em; }
 .fl-schedule__body { display: flex; flex-direction: column; gap: 2px; }
 .fl-schedule__title { font-family: var(--fl-font-zh-body); font-weight: 600; font-size: 14px; color: var(--fl-screen-fg); }
-.fl-schedule__place { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--fl-screen-mute); }
 
 /* date tag (detail) */
 .fl-date-tag {

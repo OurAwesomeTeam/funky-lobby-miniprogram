@@ -21,9 +21,9 @@ window.FL_EVENTS = [
     going: 21,
     price: 'FREE',
     schedule: [
-      { time: '19:00', title: '签到入场', place: 'Lobby Front Desk' },
-      { time: '19:30', title: '主题破冰', place: 'Yellow Room' },
-      { time: '20:30', title: '自由交流', place: 'Lounge' }
+      { time: '19:00', title: '签到入场' },
+      { time: '19:30', title: '主题破冰' },
+      { time: '20:30', title: '自由交流' }
     ],
     registered: true,
   },
@@ -44,9 +44,9 @@ window.FL_EVENTS = [
     going: 11,
     price: '¥ 88',
     schedule: [
-      { time: '19:00', title: '点子介绍', place: 'Lobby Desk' },
-      { time: '20:00', title: '小组讨论', place: 'Wine Room' },
-      { time: '21:00', title: '反馈整理', place: 'Lounge' }
+      { time: '19:00', title: '点子介绍' },
+      { time: '20:00', title: '小组讨论' },
+      { time: '21:00', title: '反馈整理' }
     ],
     registered: true,
     status: 'completed',
@@ -68,8 +68,8 @@ window.FL_EVENTS = [
     going: 28,
     price: '¥ 60',
     schedule: [
-      { time: '19:00', title: '入场观影', place: 'Black Room' },
-      { time: '20:20', title: '映后交流', place: 'Lobby' }
+      { time: '19:00', title: '入场观影' },
+      { time: '20:20', title: '映后交流' }
     ],
     registered: false,
     status: 'completed',
@@ -91,9 +91,9 @@ window.FL_EVENTS = [
     going: 64,
     price: '¥ 120',
     schedule: [
-      { time: '22:00', title: '开场 Set · Resident', place: 'Lobby Floor' },
-      { time: '23:30', title: '客座 DJ · 王 Eight', place: 'Lobby Floor' },
-      { time: '01:00', title: 'Late Late Set', place: 'Lobby Floor' }
+      { time: '22:00', title: '开场 Set · Resident' },
+      { time: '23:30', title: '客座 DJ · 王 Eight' },
+      { time: '01:00', title: 'Late Late Set' }
     ],
     registered: false,
   },
@@ -114,8 +114,8 @@ window.FL_EVENTS = [
     going: 18,
     price: 'PWYC',
     schedule: [
-      { time: '20:00', title: '开瓶', place: 'Wine Bar' },
-      { time: '21:30', title: '盲品小局', place: 'Wine Bar' }
+      { time: '20:00', title: '开瓶' },
+      { time: '21:30', title: '盲品小局' }
     ],
     registered: false,
   },
@@ -136,8 +136,8 @@ window.FL_EVENTS = [
     going: 14,
     price: '¥ 158',
     schedule: [
-      { time: '23:00', title: '点火', place: 'Red Room' },
-      { time: '00:00', title: '不急着回答', place: 'Red Room' }
+      { time: '23:00', title: '点火' },
+      { time: '00:00', title: '不急着回答' }
     ],
     registered: false,
     draft: false,
@@ -159,8 +159,8 @@ window.FL_EVENTS = [
     going: 0,
     price: 'FREE',
     schedule: [
-      { time: '14:00', title: '开市', place: 'Lobby' },
-      { time: '17:00', title: 'Looby Lu Live', place: 'Lobby' }
+      { time: '14:00', title: '开市' },
+      { time: '17:00', title: 'Looby Lu Live' }
     ],
     registered: false,
     draft: true,

@@ -1033,14 +1033,6 @@ body {
   font-size: 14px;
   color: var(--fl-screen-fg);
 }
-.fl-schedule__place {
-  font-family: var(--fl-font-body);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--fl-screen-mute);
-}
-
 /* date strip (used on detail) */
 .fl-date-tag {
   display: inline-flex;

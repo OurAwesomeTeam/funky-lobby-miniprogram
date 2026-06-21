@@ -123,7 +123,7 @@ docs/FEATURE_DESIGN.md（本文件）
 | `price` | string | `FREE` / `PWYC` / `¥ 88` 等 |
 | `priceMode` | string | `free` \| `pwyc` \| `paid`（编辑页用） |
 | `priceAmount` | string | 金额（paid 时） |
-| `schedule` | array | `[{time,title,place}]` |
+| `schedule` | array | `[{time,title}]` |
 | `status` | string | `'published'` \| `'draft'` \| `'completed'` |
 | `createdAt` / `updatedAt` | date | |
 

@@ -64,7 +64,6 @@
           <view class="fl-schedule__time">{{item.time}}</view>
           <view class="fl-schedule__body">
             <text class="fl-schedule__title">{{item.title}}</text>
-            <text class="fl-schedule__place">{{item.place}}</text>
           </view>
         </view>
       </view>
