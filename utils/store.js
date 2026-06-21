@@ -2,6 +2,7 @@
 
 const APP_MODE_KEY = 'fl:app-mode';
 const ROLE_HINT_KEY = 'fl:role-hint';
+const HEART_PROFILE_HINT_KEY = 'fl:heart-profile-hint';
 const ANON_KEY = 'fl:anon-likes-seen';
 const LEGACY_ADMIN_KEY = 'fl:is-admin';
 const LEGACY_ONBOARD_KEY = 'fl:onboarded';
@@ -50,6 +51,20 @@ function setRoleHint(role) {
   } catch (e) {}
 }
 
+// 心动资料存在性的乐观提示:与 roleHint 同样的契约 —— 不持久化身份,只记「本机
+// 上次用户是否有心动资料」,让心动视图在 browse 云端往返返回前就能决定加载期是否
+// 钉住底部子导航(无资料则不渲染,避免先闪后消)。真实资料状态(browse /
+// myHeartProfile / 删除)学到后即纠正;清除即代表无资料或未知。
+function getHeartProfileHint() {
+  try { return wx.getStorageSync(HEART_PROFILE_HINT_KEY) === true; } catch (e) { return false; }
+}
+function setHeartProfileHint(has) {
+  try {
+    if (has) wx.setStorageSync(HEART_PROFILE_HINT_KEY, true);
+    else wx.removeStorageSync(HEART_PROFILE_HINT_KEY);
+  } catch (e) {}
+}
+
 // ── Anonymous likes "seen" counter (results tab) ──
 function getAnonSeen() { try { return Number(wx.getStorageSync(ANON_KEY)) || 0; } catch (e) { return 0; } }
 function setAnonSeen(n) { try { wx.setStorageSync(ANON_KEY, n); } catch (e) {} }
@@ -62,6 +77,7 @@ function hydrate() {
 
 module.exports = {
   getRoleHint, setRoleHint,
+  getHeartProfileHint, setHeartProfileHint,
   getAppMode, setAppMode,
   APP_MODE_USER, APP_MODE_ADMIN,
   getAnonSeen, setAnonSeen,

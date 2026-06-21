@@ -8,6 +8,7 @@ const overlayRouter = require('../../utils/overlay-router.js');
 const heartDetail = require('../../utils/heart-detail.js');
 const heartProfileEvents = require('../../utils/heart-profile-events.js');
 const liveQuery = require('../../utils/live-query.js');
+const store = require('../../utils/store.js');
 const relationsStore = require('../../utils/heart-relations-store.js').getSharedHeartRelationsStore();
 
 const LOCK_GRID_MAX = 12;
@@ -125,6 +126,8 @@ Component({
         if (this._loadSeq !== seq) return;
         if (!doc) {
           patchViewCache(openid, { hasProfile: false, me: null });
+          // 同步持久化提示,让心动主视图下次进 tab 加载期即按无资料处理(不渲染子导航)。
+          store.setHeartProfileHint(false);
           this.setData({ hasProfile: false, me: null, loading: false });
           return;
         }
@@ -134,6 +137,7 @@ Component({
           genderLabel: me.genderLabel || '—', genderMark: me.genderMark || '',
         };
         patchViewCache(openid, patch);
+        store.setHeartProfileHint(true);
         this.setData(Object.assign({}, patch, { loading: false }));
       }).catch(() => {
         if (this._loadSeq === seq) this.setData({ loading: false });
@@ -226,6 +230,9 @@ Component({
               // deep link 再开"个人资料"页,attached() 会先用旧缓存渲染已删除的资料,
               // 等请求回来才翻成无资料。等同于原 this.load() 在 no_profile 分支写的缓存。
               patchViewCache(currentOpenid(), { hasProfile: false, me: null });
+              // 一并清除持久化提示:否则回到心动 Lobby 加载期会按「有资料」钉住子导航,
+              // 等 browse 返回 no_profile 再卸载,正是要消除的闪现。
+              store.setHeartProfileHint(false);
               wx.hideLoading();
               // 删除资料后离开"个人资料"页,回到心动 Lobby 介绍页:markChanged 已
               // 让心动主视图在 activate 时重新加载,服务端返回 no_profile → needsProfile,

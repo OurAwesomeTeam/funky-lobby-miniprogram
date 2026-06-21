@@ -75,4 +75,21 @@ test('whoami returning a non-admin role downgrades the hint', () => {
   assert.strictEqual(session.isAdmin(), false);
 });
 
+// Heart-profile hint: same optimistic-prefill contract as the role hint, used by
+// the heart Lobby view to decide (synchronously, before the browse round trip)
+// whether to pin the bottom sub-nav during loading — so a no-profile user never
+// sees the sub-nav flash in and out.
+test('heart-profile hint defaults to false when nothing stored', () => {
+  storage.clear();
+  assert.strictEqual(store.getHeartProfileHint(), false);
+});
+
+test('setHeartProfileHint(true) persists, (false) clears it', () => {
+  storage.clear();
+  store.setHeartProfileHint(true);
+  assert.strictEqual(store.getHeartProfileHint(), true);
+  store.setHeartProfileHint(false);
+  assert.strictEqual(store.getHeartProfileHint(), false);
+});
+
 console.log('sessionRoleHint: ' + passed + ' tests passed');

@@ -44,6 +44,7 @@ function createHarness(overrides) {
     matchActionPending: false,
   }, overrides.view || {});
   const calls = [];
+  const hintCalls = [];
   const timers = [];
   const intervals = [];
   // 庆祝层已移到 app 级 heart-match-store;会话只把 Match 喂给它。注入假 store
@@ -65,6 +66,7 @@ function createHarness(overrides) {
     heartProfileEvents: overrides.heartProfileEvents || { currentVersion: () => 1 },
     matchStore,
     getOpenid: overrides.getOpenid || (() => 'openid-me'),
+    setHeartProfileHint(has) { hintCalls.push(has); },
     getViewState: () => view,
     setViewState(patch) {
       calls.push(['setViewState', patch]);
@@ -85,7 +87,7 @@ function createHarness(overrides) {
     clearInterval() {},
   };
   const session = createHeartLobbySession(adapter);
-  return { session, view, calls, timers, intervals, matchCalls, liked };
+  return { session, view, calls, hintCalls, timers, intervals, matchCalls, liked };
 }
 
 function setDeck(session, view, deck, idx) {
@@ -99,7 +101,7 @@ function setDeck(session, view, deck, idx) {
 
 async function testAnonymousLoadShowsDeck() {
   const calls = [];
-  const { session, view } = createHarness({
+  const { session, view, hintCalls } = createHarness({
     api: {
       browseHeartProfiles(limit) {
         calls.push(['browse', limit]);
@@ -114,6 +116,8 @@ async function testAnonymousLoadShowsDeck() {
   assert.strictEqual(view.current.id, 'a');
   assert.strictEqual(view.needsProfile, false);
   assert.strictEqual(view.empty, false);
+  // browse 成功即记下「有资料」提示,供下次进入心动 tab 加载期钉住子导航。
+  assert.strictEqual(hintCalls.includes(true), true);
 }
 
 async function testLikeContinuesAfterLoginWhenProfileExists() {
@@ -386,7 +390,7 @@ async function testBrowseServerErrorShowsLoadError() {
 }
 
 async function testNoProfileErrorShowsGateNotLoadError() {
-  const { session, view } = createHarness({
+  const { session, view, hintCalls } = createHarness({
     api: {
       browseHeartProfiles: () => Promise.reject({ code: 404, msg: 'no_profile' }),
     },
@@ -396,6 +400,8 @@ async function testNoProfileErrorShowsGateNotLoadError() {
   assert.strictEqual(view.needsProfile, true);
   assert.strictEqual(view.loadError, false);
   assert.strictEqual(view.empty, true);
+  // no_profile 即清除「有资料」提示,下次进入心动 tab 加载期不渲染子导航(不闪)。
+  assert.strictEqual(hintCalls.includes(false), true);
 }
 
 async function testSilentRefreshKeepsLoadErrorUntilSuccess() {
