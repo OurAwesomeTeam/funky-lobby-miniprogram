@@ -783,9 +783,11 @@ Given(/^划卡候选正在加载中$/, async (world) => {
     if (heart.stopEmptyDeckRefresh) heart.stopEmptyDeckRefresh();
     if (heart.stopHeartProfileWatch) heart.stopHeartProfileWatch();
     // 置入"加载中"首帧的视图数据:current 尚未就绪、empty 仍是初始的 false。
+    // 该场景语义上是「有资料用户的牌堆正在加载」:knownHasProfile 置 true,子导航在加载
+    // 期仍钉底(无资料用户加载期不渲染子导航,另有专门场景固化)。
     heart.setData({
       loading: true, current: null, next: null, empty: false,
-      needsProfile: false, loadError: false, expanded: false,
+      needsProfile: false, loadError: false, expanded: false, knownHasProfile: true,
     });
   });
   await waitForData(view, (d) => d.loading === true && !d.current && d.empty === false, '划卡候选加载中');
@@ -819,6 +821,39 @@ Then(/^心动子导航应停在页面底部而非页面顶端$/, async (world) =
     `加载中子导航应停在页面下半部,实际 top=${offset.top}、windowHeight=${windowHeight};`
       + '顶到上半部说明 flex:1 占位缺失、子导航被顶回了页面顶端',
   );
+});
+
+// ── 回归防护:无资料用户加载期不渲染底部子导航 ──
+// 无资料用户进入心动 tab,browse 返回 no_profile 前 needsProfile 尚为 false;若此时按
+// 「有资料」钉住子导航,等 no_profile 落地再卸载,就是要消除的「先闪后消」。knownHasProfile
+// 为 false(持久化提示无/未知)时,加载期不渲染子导航。
+Given(/^无资料用户的划卡候选正在加载中$/, async (world) => {
+  const view = await heartViewEl(world);
+  await world.miniProgram.evaluate(() => {
+    const pages = getCurrentPages();
+    const host = pages[pages.length - 1];
+    const heart = host && host.selectComponent && host.selectComponent('#view-heart');
+    if (!heart) return;
+    if (heart.stopEmptyDeckRefresh) heart.stopEmptyDeckRefresh();
+    if (heart.stopHeartProfileWatch) heart.stopHeartProfileWatch();
+    heart.setData({
+      loading: true, current: null, next: null, empty: false,
+      needsProfile: false, loadError: false, expanded: false, knownHasProfile: false,
+    });
+  });
+  await waitForData(
+    view,
+    (d) => d.loading === true && !d.current && d.empty === false && d.knownHasProfile === false,
+    '无资料用户划卡候选加载中',
+  );
+  world.page = view;
+});
+
+Then(/^划卡页不应渲染底部子导航$/, async (world) => {
+  const view = world.page;
+  // 阳性对照:先确认加载占位已渲染(视图确有内容),再断言子导航缺席,避免"整块未渲染"误判通过。
+  await waitForSelector(view, '.fl-heart-empty', '加载占位');
+  assert.strictEqual(await view.$('heart-subnav'), null, '无资料用户加载期不应渲染心动子导航');
 });
 
 // ───────────────────────── It's a Match ─────────────────────────

@@ -41,6 +41,9 @@ function createHeartLobbySession(adapter) {
   const matchStore = adapter.matchStore
     || require('./heart-match-store.js').getSharedHeartMatchStore();
   const getOpenid = adapter.getOpenid || (() => null);
+  // 学到「当前用户是否有心动资料」时回写持久化提示(store.setHeartProfileHint),
+  // 供心动视图下次在 browse 返回前同步决定加载期是否渲染子导航。测试不注入时为空实现。
+  const setProfileHint = adapter.setHeartProfileHint || noop;
   const deckLimit = adapter.deckLimit || DEFAULT_DECK_LIMIT;
   const emptyDeckRefreshMs = adapter.emptyDeckRefreshMs || DEFAULT_EMPTY_DECK_REFRESH_MS;
   const watchRefreshMs = adapter.watchRefreshMs || DEFAULT_WATCH_REFRESH_MS;
@@ -97,6 +100,9 @@ function createHeartLobbySession(adapter) {
   function showProfileRequired() {
     state.deck = [];
     state.idx = 0;
+    // 无资料是「无资料」状态的统一入口(覆盖 browse no_profile、门禁、点赞 no_profile),
+    // 在此清除提示,下次进入心动 tab 加载期即不渲染子导航。
+    setProfileHint(false);
     setViewState({
       current: null,
       seekLabel: '',
@@ -152,6 +158,8 @@ function createHeartLobbySession(adapter) {
       state.deck = deck || [];
       state.idx = 0;
       browseCache.write(getOpenid(), state.deck);
+      // browse 成功即证明当前用户有资料(否则服务端返回 no_profile);记下提示。
+      setProfileHint(true);
       state.profileVersionSeen = heartProfileEvents.currentVersion();
       render();
       setViewState({ loading: false, needsProfile: false, loadError: false });

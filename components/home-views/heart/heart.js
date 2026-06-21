@@ -1,6 +1,7 @@
 const api = require('../../../utils/api.js');
 const liveQuery = require('../../../utils/live-query.js');
 const session = require('../../../utils/session.js');
+const store = require('../../../utils/store.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const heartProfileEvents = require('../../../utils/heart-profile-events.js');
 const matchStore = require('../../../utils/heart-match-store.js').getSharedHeartMatchStore();
@@ -43,6 +44,10 @@ Component({
   data: {
     current: null, next: null, seekLabel: '',
     hasMatch: false, loading: true, empty: false, needsProfile: false, loadError: false,
+    // 「上次是否有心动资料」的乐观提示(store.getHeartProfileHint),仅用于加载期决定
+    // 是否钉住底部子导航:已知有资料才在 loading 帧渲染,未知/无资料则等 browse 确认
+    // 有资料后才出现,避免无资料用户进入心动 tab 时子导航先闪后消。
+    knownHasProfile: false,
     matchActionPending: false,
     // drag gesture state
     // 卡片 transform 的动画模式,wxml 据此选 transition:
@@ -64,6 +69,7 @@ Component({
 
   lifetimes: {
     attached() {
+      this.setData({ knownHasProfile: store.getHeartProfileHint() });
       this.ensureSession();
     },
 
@@ -85,6 +91,7 @@ Component({
         heartProfileEvents,
         matchStore,
         browseCache: heartBrowseCache,
+        setHeartProfileHint: (has) => store.setHeartProfileHint(has),
         getOpenid: () => session.openid(),
         deckLimit: 30,
         emptyDeckRefreshMs: EMPTY_DECK_REFRESH_MS,
@@ -170,7 +177,8 @@ Component({
     activate() {
       const session = this.ensureSession();
       this.settleCard('snap');
-      this.setData({ expanded: false, detailExit: '' });
+      // 进 tab 即在加载首帧前同步刷新提示:删除资料/换账号等场景可能在上次离开后变化。
+      this.setData({ expanded: false, detailExit: '', knownHasProfile: store.getHeartProfileHint() });
       session.activate();
     },
 
