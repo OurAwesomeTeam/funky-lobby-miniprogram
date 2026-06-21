@@ -176,31 +176,44 @@ module.exports = {
 
   addPhoto() {
     const photos = (this.data.form && this.data.form.photos) || [];
-    if (photos.length >= 9) {
+    const remaining = 9 - photos.length;
+    if (remaining <= 0) {
       wx.showToast({ title: '最多 9 张照片', icon: 'none' });
       return;
     }
     wx.chooseMedia({
-      count: 1,
+      count: remaining,
       mediaType: ['image'],
       sizeType: ['compressed'],
       success: (res) => {
-        const fp = res.tempFiles[0].tempFilePath;
-        const ext = (fp.match(/\.\w+$/) || ['.jpg'])[0];
-        wx.showLoading({ title: '上传中', mask: true });
-        wx.cloud.uploadFile({
-          cloudPath: 'heart/' + Date.now() + ext,
-          filePath: fp,
-          success: (u) => {
-            wx.hideLoading();
-            this.patchForm({ 'form.photos': photos.concat(u.fileID) });
-          },
-          fail: () => {
-            wx.hideLoading();
-            wx.showToast({ title: '上传失败', icon: 'none' });
-          },
+        const files = res.tempFiles || [];
+        if (!files.length) return;
+        this.uploadPhotos(files, 'heart/').then((ids) => {
+          if (ids.length) this.patchForm({ 'form.photos': photos.concat(ids) });
+          if (ids.length < files.length) wx.showToast({ title: '部分照片上传失败', icon: 'none' });
         });
       },
+    });
+  },
+
+  // Upload several chosen images in parallel, tolerating individual failures:
+  // resolves with the fileIDs that uploaded successfully (order preserved).
+  uploadPhotos(files, prefix) {
+    wx.showLoading({ title: '上传中', mask: true });
+    const stamp = Date.now();
+    const uploads = files.map((file, i) => new Promise((resolve) => {
+      const fp = file.tempFilePath;
+      const ext = (fp.match(/\.\w+$/) || ['.jpg'])[0];
+      wx.cloud.uploadFile({
+        cloudPath: prefix + stamp + '_' + i + ext,
+        filePath: fp,
+        success: (u) => resolve(u.fileID),
+        fail: () => resolve(null),
+      });
+    }));
+    return Promise.all(uploads).then((ids) => {
+      wx.hideLoading();
+      return ids.filter(Boolean);
     });
   },
 
@@ -213,29 +226,21 @@ module.exports = {
 
   addCheckinPhoto() {
     const photos = (this.data.form && this.data.form.checkinPhotos) || [];
-    if (photos.length >= 3) {
+    const remaining = 3 - photos.length;
+    if (remaining <= 0) {
       wx.showToast({ title: '最多 3 张打卡照片', icon: 'none' });
       return;
     }
     wx.chooseMedia({
-      count: 1,
+      count: remaining,
       mediaType: ['image'],
       sizeType: ['compressed'],
       success: (res) => {
-        const fp = res.tempFiles[0].tempFilePath;
-        const ext = (fp.match(/\.\w+$/) || ['.jpg'])[0];
-        wx.showLoading({ title: '上传中', mask: true });
-        wx.cloud.uploadFile({
-          cloudPath: 'heart-checkin/' + Date.now() + ext,
-          filePath: fp,
-          success: (u) => {
-            wx.hideLoading();
-            this.patchForm({ 'form.checkinPhotos': photos.concat(u.fileID) });
-          },
-          fail: () => {
-            wx.hideLoading();
-            wx.showToast({ title: '上传失败', icon: 'none' });
-          },
+        const files = res.tempFiles || [];
+        if (!files.length) return;
+        this.uploadPhotos(files, 'heart-checkin/').then((ids) => {
+          if (ids.length) this.patchForm({ 'form.checkinPhotos': photos.concat(ids) });
+          if (ids.length < files.length) wx.showToast({ title: '部分照片上传失败', icon: 'none' });
         });
       },
     });

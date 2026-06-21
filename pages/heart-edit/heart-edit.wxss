@@ -193,8 +193,6 @@
   height: 44px;
   min-height: 44px;
   line-height: 44px;
-  display: flex;
-  align-items: center;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -210,6 +208,15 @@
 }
 .fl-input__ph {
   color: var(--fl-screen-mute);
+}
+/* Real <input> elements reuse .fl-input for sizing/border but must NOT clip:
+   the ellipsis trio above is for the <view> picker boxes only. Undo it here so
+   the native input keeps its built-in horizontal auto-scroll and long text
+   follows the cursor instead of being cut off at the right edge. */
+input.fl-input {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
 }
 .fl-textarea {
   width: 100%;
