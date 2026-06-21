@@ -31,7 +31,7 @@
 </template>
 
 <view class="screen fl-heart-screen">
-  <fl-topbar logo="{{true}}"></fl-topbar>
+  <fl-topbar logo="{{true}}" home="{{true}}"></fl-topbar>
 
   <!-- ───────── Heart Intro (no profile yet) ───────── -->
   <block wx:if="{{needsProfile && !loading}}">

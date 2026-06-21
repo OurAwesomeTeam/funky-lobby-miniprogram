@@ -1,5 +1,5 @@
 <view class="screen">
-  <fl-topbar logo="{{true}}">
+  <fl-topbar logo="{{true}}" home="{{true}}">
     <view slot="action" class="fl-topbar__icon-btn">
       <fl-icon name="search" size="15" color="#F2C12E"></fl-icon>
     </view>
