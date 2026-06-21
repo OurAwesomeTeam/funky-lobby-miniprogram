@@ -53,6 +53,9 @@ Component({
 
     openFilter(e) { overlayRouter.open('/pages/admin-events/admin-events?filter=' + e.currentTarget.dataset.filter); },
     openEdit(e) { overlayRouter.open('/pages/admin-edit/admin-edit?id=' + e.currentTarget.dataset.id); },
+    // 无 id 打开编辑页即「新建活动」模式(admin-edit.logic.js loadEvent 无 q.id 走 isNew 分支)。
+    // 顶栏「+」与「活动列表」表头的「+ 新建」共用此入口。
+    createEvent() { overlayRouter.open('/pages/admin-edit/admin-edit'); },
     delMessage(e) {
       const id = e.currentTarget.dataset.id;
       const messages = this.data.messages.filter((m) => m.id !== id);
