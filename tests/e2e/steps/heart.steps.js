@@ -120,9 +120,6 @@ async function positionDeckTo(miniProgram, targetId) {
       current,
       empty: false,
       needsProfile: false,
-      seekLabel: (current.seekingGenders || []).map((value) => (
-        value === 'male' ? '男' : (value === 'female' ? '女' : value)
-      )).join(' · '),
     });
     return {
       currentId: current.id || current._id,
@@ -431,7 +428,7 @@ Then(/^我应看到顶部标题区 "([^"]*)"$/, async (world, title) => {
   throw new Error(`顶部标题应含「${title}」,实际「${actual}」`);
 });
 
-Then(/^当前候选卡片应显示照片、姓名、性别符号、城市 · 职业 · "想认识 …" 与一句话签名$/, async (world) => {
+Then(/^当前候选卡片应显示照片、姓名、性别符号、城市 · 职业 与一句话签名$/, async (world) => {
   const view = await heartViewEl(world);
   const data = await waitForData(view, (d) => d.current && d.current.displayName, '当前候选卡');
   await waitForSelector(view, '[data-testid="heart-current-card"]', '候选卡元素');
@@ -441,7 +438,6 @@ Then(/^当前候选卡片应显示照片、姓名、性别符号、城市 · 职
   assert(c.gender, '候选卡缺少性别');
   assert(c.city, '候选卡缺少城市');
   assert(c.occupation, '候选卡缺少职业');
-  assert(data.seekLabel, '候选卡缺少“想认识 …”');
   assert(c.tagline, '候选卡缺少一句话签名');
 });
 

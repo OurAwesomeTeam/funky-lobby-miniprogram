@@ -35,7 +35,6 @@ function createHarness(overrides) {
   overrides = overrides || {};
   const view = Object.assign({
     current: null,
-    seekLabel: '',
     hasMatch: false,
     loading: true,
     empty: false,

@@ -58,13 +58,11 @@
     </view>
   </view>
 
-  <!-- Sub meta line: city · occupation · 想认识 seeking -->
+  <!-- Sub meta line: city · occupation -->
   <view class="fl-heart-detail__sub" data-testid="candidate-sub">
     <text wx:if="{{profile.city}}">{{profile.city}}</text>
     <text wx:if="{{profile.city && profile.occupation}}">·</text>
     <text wx:if="{{profile.occupation}}">{{profile.occupation}}</text>
-    <text wx:if="{{(profile.city || profile.occupation) && seekLabel}}">·</text>
-    <text wx:if="{{seekLabel}}">想认识 <text class="fl-heart-card__seek">{{seekLabel}}</text></text>
   </view>
 
   <!-- 交友目标 · Looking For -->

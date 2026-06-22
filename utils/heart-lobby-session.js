@@ -1,16 +1,9 @@
-const SEEK_LABELS = { male: '男', female: '女', non_binary_or_other: '非二元' };
-
 const DEFAULT_DECK_LIMIT = 30;
 const DEFAULT_EMPTY_DECK_REFRESH_MS = 5000;
 const DEFAULT_WATCH_REFRESH_MS = 350;
 const DEFAULT_WATCH_RETRY_MS = 1000;
 
 function noop() {}
-
-function seekLabel(card) {
-  if (!card) return '';
-  return (card.seekingGenders || []).map((value) => SEEK_LABELS[value] || value).join(' · ');
-}
 
 function cardId(card) {
   return card && (card.id || card._id);
@@ -89,7 +82,6 @@ function createHeartLobbySession(adapter) {
     setViewState({
       current,
       empty: !current,
-      seekLabel: seekLabel(current),
     }, Object.assign({ afterRender: true }, options || {}));
   }
 
@@ -105,7 +97,6 @@ function createHeartLobbySession(adapter) {
     setProfileHint(false);
     setViewState({
       current: null,
-      seekLabel: '',
       hasMatch: false,
       matchActionPending: false,
       loading: false,
@@ -431,4 +422,4 @@ function createHeartLobbySession(adapter) {
   };
 }
 
-module.exports = { createHeartLobbySession, seekLabel };
+module.exports = { createHeartLobbySession };

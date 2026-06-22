@@ -32,7 +32,6 @@ module.exports = {
     fullscreen: true,
     ageNum: '',
     genderLabel: '',
-    seekLabel: '',
     genderMark: '',
     photoIndex: 0,
   },
@@ -71,7 +70,6 @@ module.exports = {
         relation: this.relation,
         ageNum: ageNumFromRange(c.ageRange),
         genderLabel: c.genderLabel || '—',
-        seekLabel: c.seekingLabel || '',
         genderMark: c.genderMark || '',
         photoIndex: c.photoIndex || 0,
       });
