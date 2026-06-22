@@ -10,7 +10,7 @@ function ageNumFromRange(ageRange) {
 }
 
 module.exports = {
-  data: { c: null, canAdmin: false, ageNum: '', seekLabel: '', photoIndex: 0 },
+  data: { c: null, canAdmin: false, ageNum: '', photoIndex: 0 },
   onLoad(q) {
     q = q || {};
     this.id = q.id;
@@ -29,7 +29,6 @@ module.exports = {
       this.setData({
         c,
         ageNum: ageNumFromRange(c.ageRange),
-        seekLabel: c.seekingLabel || '',
         photoIndex: c.photoIndex || 0,
       });
       this.startHeartProfileWatch();

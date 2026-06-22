@@ -42,7 +42,7 @@ function ageNumFromRange(ageRange) {
 Component({
   options: { styleIsolation: 'apply-shared' },
   data: {
-    current: null, next: null, seekLabel: '',
+    current: null, next: null,
     hasMatch: false, loading: true, empty: false, needsProfile: false, loadError: false,
     // 「上次是否有心动资料」的乐观提示(store.getHeartProfileHint),仅用于加载期决定
     // 是否钉住底部子导航:已知有资料才在 loading 帧渲染,未知/无资料则等 browse 确认
@@ -314,7 +314,6 @@ Component({
         id: card.id || card._id,
         card,
         photoIdx: d.detailPhotoIdx,
-        seekLabel: d.seekLabel,
         like,
         fromX: d.cardDragX,
         fromY: d.cardDragY,
@@ -402,7 +401,7 @@ Component({
 
     showProfileRequired() {
       this.setData({
-        current: null, next: null, seekLabel: '', hasMatch: false,
+        current: null, next: null, hasMatch: false,
         matchActionPending: false,
         loading: false, empty: true, needsProfile: true, loadError: false,
         expanded: false,

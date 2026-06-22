@@ -20,8 +20,6 @@
       <text>{{card.city}}</text>
       <text class="fl-heart-card__meta-dot">·</text>
       <text>{{card.occupation}}</text>
-      <text class="fl-heart-card__meta-dot">·</text>
-      <text class="fl-heart-card__seek">想认识 {{seekLabel}}</text>
     </view>
   </view>
 
@@ -144,7 +142,7 @@
             bindtouchmove="onCardTouchMove"
             bindtouchend="onCardTouchEnd"
             bindtouchcancel="onCardTouchEnd">
-            <template is="heart-card-face" data="{{card: item, photoIdx: detailPhotoIdx, seekLabel: seekLabel, likeOpacity: likeOpacity, skipOpacity: skipOpacity}}" />
+            <template is="heart-card-face" data="{{card: item, photoIdx: detailPhotoIdx, likeOpacity: likeOpacity, skipOpacity: skipOpacity}}" />
           </view>
         </block>
 
@@ -155,7 +153,7 @@
           class="fl-heart-dv__ghost"
           aria-hidden="true"
           style="transform: translate3d({{exitGhost.fromX}}px, {{exitGhost.fromY}}px, 0) rotate({{exitGhost.fromR}}deg); --fly-from-x: {{exitGhost.fromX}}px; --fly-from-y: {{exitGhost.fromY}}px; --fly-from-r: {{exitGhost.fromR}}deg; --fly-to-x: {{exitGhost.toX}}px; --fly-to-y: {{exitGhost.toY}}px; --fly-to-r: {{exitGhost.toR}}deg;">
-          <template is="heart-card-face" data="{{card: exitGhost.card, photoIdx: exitGhost.photoIdx, seekLabel: exitGhost.seekLabel, likeOpacity: exitGhost.like ? 1 : 0, skipOpacity: exitGhost.like ? 0 : 1}}" />
+          <template is="heart-card-face" data="{{card: exitGhost.card, photoIdx: exitGhost.photoIdx, likeOpacity: exitGhost.like ? 1 : 0, skipOpacity: exitGhost.like ? 0 : 1}}" />
         </view>
       </view>
     </view>
@@ -201,7 +199,6 @@
       <profile-detail
         profile="{{current}}"
         relation="none"
-        seek-label="{{seekLabel}}"
         photo-index="{{detailPhotoIdx}}"
         bind:photochange="onDetailPhotoChange"
         bind:block="onDetailBlock"

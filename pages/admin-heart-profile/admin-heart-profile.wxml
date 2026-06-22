@@ -18,7 +18,6 @@
     <profile-detail
       profile="{{c}}"
       relation="none"
-      seek-label="{{seekLabel}}"
       photo-index="{{photoIndex}}"
       show-danger="{{false}}"
       bind:photochange="onDetailPhotoChange"
