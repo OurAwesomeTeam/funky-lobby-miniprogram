@@ -86,7 +86,6 @@
   --fl-radius-lg:    12px;      /* cards */
   --fl-radius-xl:    20px;
   --fl-radius-pill:  999px;
-  --fl-radius-fob:   18px 18px 18px 4px; /* room-key motel fob */
 
   /* ---------- Borders ---------- */
   --fl-border-hair:    1px solid var(--fl-rule);

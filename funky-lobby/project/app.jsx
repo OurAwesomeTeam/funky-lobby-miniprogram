@@ -300,7 +300,6 @@ function App() {
           options={[
             { value: 'overlay', label: 'Overlay · 覆盖' },
             { value: 'stack',   label: 'Stack · 上下' },
-            { value: 'roomkey', label: 'Room Key · 房卡' },
             { value: 'marquee', label: 'Marquee · 招牌' },
           ]}
         />

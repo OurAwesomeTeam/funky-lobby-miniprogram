@@ -1,5 +1,5 @@
 // Screen 8 — 心动的 Lobby / Heart Lobby (swipe deck)
-// Card-first entry. A guest-card / room-key style swipe deck.
+// Card-first entry. A guest-card style swipe deck.
 // Per product doc:
 //   - top: title + edit button + received-like meter (no identity revealed)
 //   - card: photo + name + gender symbol + city · occupation · seeking + tagline

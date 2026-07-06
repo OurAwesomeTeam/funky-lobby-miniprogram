@@ -16,7 +16,7 @@
     <view class="fl-detail-cover">
       <image class="fl-detail-cover__img" src="{{ev.cover}}" mode="aspectFill"></image>
       <view class="fl-detail-cover__chip">
-        <view class="fl-room-tag"><small>{{ev.weekday}}</small>{{dateChip}}</view>
+        <view class="fl-date-tag"><small>{{ev.weekday}}</small>{{dateChip}}</view>
       </view>
       <view class="fl-fav-btn fl-fav-btn--lg {{isFav ? 'fl-fav-btn--on' : ''}}" data-testid="detail-favorite-button" bindtap="toggleFavorite">
         <fl-icon name="{{isFav ? 'bookmark-filled' : 'bookmark'}}" size="18" color="{{isFav ? '#F2C12E' : '#F1EDE2'}}"></fl-icon>
@@ -64,7 +64,6 @@
           <view class="fl-schedule__time">{{item.time}}</view>
           <view class="fl-schedule__body">
             <text class="fl-schedule__title">{{item.title}}</text>
-            <text class="fl-schedule__place">{{item.place}}</text>
           </view>
         </view>
       </view>

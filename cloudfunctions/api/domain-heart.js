@@ -13,7 +13,7 @@ const attitudesCol = () => db.collection(COLLECTIONS.ATTITUDES);
 
 const EDITABLE = [
   'displayName', 'gender', 'seekingGenders', 'city', 'occupation',
-  'incomeRange', 'tagline', 'bio', 'photos', 'photoTint', 'roomNo',
+  'incomeRange', 'tagline', 'bio', 'photos', 'photoTint',
   'birthDate', 'datingGoal', 'education', 'industry', 'jobTitle', 'mbti',
   'heightCm', 'hometown', 'livingStyle', 'relationshipStatus', 'childrenStatus',
   'companyName', 'schoolName', 'storeVisitFrequency', 'storeTimeSlots',
@@ -62,7 +62,7 @@ function normalizeFields(fields) {
     'industry', 'jobTitle', 'mbti', 'heightCm', 'hometown', 'livingStyle',
     'relationshipStatus', 'childrenStatus', 'incomeRange', 'companyName',
     'schoolName', 'storeVisitFrequency', 'smoking', 'drinking', 'fitness',
-    'marriagePlan', 'favoriteSinger', 'tagline', 'bio', 'photoTint', 'roomNo',
+    'marriagePlan', 'favoriteSinger', 'tagline', 'bio', 'photoTint',
   ].forEach((key) => {
     if (next[key] !== undefined) next[key] = cleanString(next[key]);
   });

@@ -11,13 +11,22 @@ const { COLLECTIONS } = require('./lib-schema');
 const events = () => db.collection(COLLECTIONS.EVENTS);
 
 const EDITABLE = [
-  'room', 'title', 'subtitle', 'blurb', 'date', 'weekday', 'shortDate',
+  'title', 'subtitle', 'blurb', 'date', 'weekday', 'shortDate',
   'startTime', 'endTime', 'category', 'tags', 'cover', 'capacity',
   'price', 'priceMode', 'priceAmount', 'schedule',
 ];
 
 function withId(e) {
   return Object.assign({}, e, { id: e._id });
+}
+
+// Venue docs may still carry a legacy `room` field from older seeds; the app no
+// longer has a room concept, so strip it on every read so it is never served.
+function sanitizeVenue(venue) {
+  if (!venue) return venue;
+  const next = Object.assign({}, venue);
+  delete next.room;
+  return next;
 }
 
 async function listEventsByStatus(status) {
@@ -40,7 +49,7 @@ async function getEventTitleMap() {
 async function settingsGet() {
   const res = await db.collection(COLLECTIONS.SETTINGS).doc('venue').get().catch(() => null);
   if (!res || !res.data) return fail(404, 'settings_missing');
-  return ok(res.data);
+  return ok(sanitizeVenue(res.data));
 }
 
 async function list(event, ctx) {
@@ -138,7 +147,7 @@ async function adminDashboard(event, ctx) {
     draftCount: drafts.length,
     completedCount: completed.length,
     totalReg: all.reduce((s, e) => s + (e.going || 0), 0),
-    venue: settings.data,
+    venue: sanitizeVenue(settings.data),
     events: all.map(withId),
     messages: messages.slice(0, 12),
   });

@@ -38,8 +38,8 @@
           <view class="fl-reg-grid__name">{{user.nickName || '—'}}</view>
         </view>
         <view>
-          <view class="fl-reg-grid__cap">活动</view>
-          <view class="fl-reg-grid__no">{{ev.room || venue.room}}</view>
+          <view class="fl-reg-grid__cap">日期</view>
+          <view class="fl-reg-grid__no">{{ev.shortDate}}</view>
         </view>
       </view>
     </view>

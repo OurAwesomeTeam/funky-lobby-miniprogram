@@ -33,14 +33,10 @@
       <view class="fl-field"><text class="fl-field__label">Subtitle · 副标题</text>
         <input class="fl-input" value="{{form.subtitle}}" data-field="subtitle" bindinput="onField" placeholder="一句话副标题" placeholder-class="fl-input__ph" /></view>
 
-      <view style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px;">
-        <view class="fl-field"><text class="fl-field__label">Date · 日期</text>
-          <picker mode="date" value="{{form.date}}" bindchange="onDate">
-          <view class="fl-input {{form.date ? '' : 'fl-input--ph'}}" data-testid="admin-event-date-picker">{{form.date || '选择日期'}}</view>
-          </picker></view>
-        <view class="fl-field"><text class="fl-field__label">Room · 房号</text>
-          <input class="fl-input" value="{{form.room}}" data-field="room" bindinput="onField" placeholder="如 1680" placeholder-class="fl-input__ph" /></view>
-      </view>
+      <view class="fl-field"><text class="fl-field__label">Date · 日期</text>
+        <picker mode="date" value="{{form.date}}" bindchange="onDate">
+        <view class="fl-input {{form.date ? '' : 'fl-input--ph'}}" data-testid="admin-event-date-picker">{{form.date || '选择日期'}}</view>
+        </picker></view>
 
       <view style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px;">
         <view class="fl-field"><text class="fl-field__label">Start · 开始</text>

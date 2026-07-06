@@ -180,6 +180,9 @@ function occupationLabel(profile) {
 function publicProfile(profile) {
   if (!profile) return profile;
   const next = Object.assign({}, profile);
+  // Legacy docs may still carry a per-user roomNo (客房号); the app no longer has
+  // a room concept, so never expose it on public read paths (browse/get).
+  delete next.roomNo;
   const privacy = next.privacy || {};
   next.ageRange = ageLabel(next);
   next.city = publicLocation(next);
