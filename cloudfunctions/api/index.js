@@ -18,6 +18,7 @@ const registry = {
   [DOMAINS.HEART]: require('./domain-heart'),
   [DOMAINS.LIKE]: require('./domain-like'),
   [DOMAINS.REGISTRATION]: require('./domain-registration'),
+  [DOMAINS.ORDER]: require('./domain-order'),
 };
 
 // Single-action domains; allow callers to omit `action`.
@@ -29,6 +30,12 @@ exports.main = async (event) => {
   // keepWarm timer trigger (config.json): keeps an instance resident so the
   // welcome page's whoami does not pay the 1–3s cold start. No-op by design.
   if (event && /^timer$/i.test(event.Type || '')) return { code: 0, data: 'warm' };
+
+  // 微信支付回调:平台以支付结果报文直接调用本函数(无 domain 字段)。
+  // handlePayNotify 内部会向微信侧查单核实,不信任报文本身。
+  if (event && !event.domain && event.outTradeNo && event.returnCode) {
+    return require('./domain-order').handlePayNotify(event);
+  }
 
   const { OPENID } = cloud.getWXContext();
   const domain = event.domain;

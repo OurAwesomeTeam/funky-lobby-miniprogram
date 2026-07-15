@@ -156,6 +156,93 @@ async function testSweepKeepsFreshOrders() {
   assert.strictEqual(db.__store.events[0].going, 1);
 }
 
+function orderDomain() {
+  return require(path.join(ROOT, 'cloudfunctions/api/domain-order.js'));
+}
+
+// 干净的下单起点:只有活动,没有订单/报名。
+function seedEventOnlyDb(evOver) {
+  return createFakeDb({ users: [], events: [paidEvent(evOver)], registrations: [], orders: [] });
+}
+
+async function testOrderCreateHappyPath() {
+  const db = useDb(seedEventOnlyDb(), E2E_ENV);
+  const res = await orderDomain().actions.create(
+    { eventId: 'evt-paid', userSnapshot: { nickName: 'Kai' } }, { OPENID: 'u1' },
+  );
+  assert.strictEqual(res.code, 0, JSON.stringify(res));
+  assert.strictEqual(res.data.amountFen, 8800);
+  assert.strictEqual(res.data.mock, true);
+  assert.strictEqual(res.data.payment.mock, true);
+  assert.strictEqual(db.__store.events[0].going, 2, '下单即占座');
+  assert.strictEqual(db.__store.registrations[0].status, 'pending');
+  assert.strictEqual(db.__store.orders[0].status, 'pending');
+  assert.strictEqual(db.__store.registrations[0].orderId, db.__store.orders[0]._id);
+  assert.ok(db.__store.orders[0].expireAt > new Date(), 'expireAt 应在未来');
+}
+
+async function testOrderCreateReusesPending() {
+  const db = useDb(seedEventOnlyDb(), E2E_ENV);
+  const first = await orderDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+  const second = await orderDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+  assert.strictEqual(second.code, 0);
+  assert.strictEqual(second.data.orderId, first.data.orderId, '未过期 pending 订单应复用');
+  assert.strictEqual(db.__store.events[0].going, 2, '复用不得重复占座');
+}
+
+async function testOrderCreateRejects() {
+  useDb(seedEventOnlyDb({ priceMode: 'free', price: 'FREE', priceAmount: '0' }), E2E_ENV);
+  let res = await orderDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+  assert.strictEqual(res.msg, 'not_payable');
+
+  useDb(seedEventOnlyDb({ priceAmount: 'abc' }), E2E_ENV);
+  res = await orderDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+  assert.strictEqual(res.msg, 'invalid_price');
+
+  useDb(seedEventOnlyDb(), RELEASE_ENV); // disabled 环境
+  res = await orderDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+  assert.strictEqual(res.msg, 'pay_unavailable');
+
+  const db = useDb(seedEventOnlyDb({ capacity: 1, going: 1 }), E2E_ENV); // 满员
+  res = await orderDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+  assert.strictEqual(res.msg, 'full');
+  assert.strictEqual(db.__store.orders.length, 0, '满员不得残留订单');
+}
+
+async function testMockPayThenIdempotentConfirm() {
+  const db = useDb(seedEventOnlyDb(), E2E_ENV);
+  const created = await orderDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+  const payRes = await orderDomain().actions.mockPay({ orderId: created.data.orderId }, { OPENID: 'u1' });
+  assert.strictEqual(payRes.code, 0);
+  assert.strictEqual(db.__store.orders[0].status, 'paid');
+  assert.strictEqual(db.__store.registrations[0].status, 'active');
+  // confirmPaid 在已支付订单上幂等成功(mock 的 queryOrder 以订单状态为准)。
+  const confirm = await orderDomain().actions.confirmPaid({ orderId: created.data.orderId }, { OPENID: 'u1' });
+  assert.strictEqual(confirm.code, 0);
+  // 他人的订单不可操作。
+  const stranger = await orderDomain().actions.mockPay({ orderId: created.data.orderId }, { OPENID: 'u2' });
+  assert.strictEqual(stranger.msg, 'order_not_found');
+}
+
+async function testOrderCancelReleases() {
+  const db = useDb(seedEventOnlyDb(), E2E_ENV);
+  const created = await orderDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+  const res = await orderDomain().actions.cancel({ orderId: created.data.orderId }, { OPENID: 'u1' });
+  assert.strictEqual(res.code, 0);
+  assert.strictEqual(db.__store.orders[0].status, 'cancelled');
+  assert.strictEqual(db.__store.registrations[0].status, 'cancelled');
+  assert.strictEqual(db.__store.registrations[0].cancelReason, 'user_abandoned');
+  assert.strictEqual(db.__store.events[0].going, 1, '占座应释放');
+}
+
+async function testPayNotifySpoofProof() {
+  const db = useDb(seedPaidFlowDb(), E2E_ENV);
+  // 伪造回调:订单未支付,mock 的 queryOrder 核实为未支付 → 状态不得被推动。
+  await orderDomain().handlePayNotify({ outTradeNo: 'FL1', returnCode: 'SUCCESS', resultCode: 'SUCCESS' });
+  assert.strictEqual(db.__store.orders[0].status, 'pending', '未经核实的回调不得 finalize');
+  assert.strictEqual(db.__store.registrations[0].status, 'pending');
+}
+
 (async () => {
   await test('契约镜像一致且含 ORDER domain 与 orders 集合', testContractMirror);
   await test('金额换算:元字符串→分,非法输入返回 null', testToFen);
@@ -165,6 +252,12 @@ async function testSweepKeepsFreshOrders() {
   await test('finalize:退款失败后的重试结果一致并补做退款', testFinalizeReleasedRefundRetry);
   await test('过期清理:订单 expired、报名释放、going 回落,幂等', testSweepExpired);
   await test('过期清理不动未超时订单', testSweepKeepsFreshOrders);
+  await test('order.create:占座+pending 订单+mock 支付参数', testOrderCreateHappyPath);
+  await test('order.create:未过期 pending 订单复用,不重复占座', testOrderCreateReusesPending);
+  await test('order.create:not_payable/invalid_price/pay_unavailable/full', testOrderCreateRejects);
+  await test('mockPay finalize 后 confirmPaid 幂等;他人订单不可操作', testMockPayThenIdempotentConfirm);
+  await test('order.cancel 释放占座并关单', testOrderCancelReleases);
+  await test('支付回调防伪造:未经 provider 核实不 finalize', testPayNotifySpoofProof);
   console.log('\npayment: ' + passed + ' passed');
 })().catch((err) => {
   console.error(err);
