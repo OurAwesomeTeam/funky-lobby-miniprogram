@@ -107,9 +107,13 @@ module.exports = {
   cancelRegister() {
     const ev = this.data.ev;
     if (!ev) return;
+    // payable 且已报名 ⇒ 本次报名经微信支付完成,取消将自动全额退款。
+    const paid = !!(ev.payable && ev.registered);
     wx.showModal({
       title: '取消报名',
-      content: '确定要取消「' + ev.title + '」的报名吗？',
+      content: paid
+        ? '取消后票款将原路退回，确定要取消「' + ev.title + '」的报名吗？'
+        : '确定要取消「' + ev.title + '」的报名吗？',
       confirmText: '取消报名', confirmColor: '#d9534f', cancelText: '再想想',
       success: (r) => {
         if (!r.confirm) return;
@@ -120,7 +124,12 @@ module.exports = {
             wx.hideLoading();
             overlayRouter.replace('/pages/success/success?id=' + ev.id + '&mode=cancel');
           })
-          .catch((e) => { wx.hideLoading(); wx.showToast({ title: (e && e.msg) || '取消失败', icon: 'none' }); });
+          .catch((e) => {
+            wx.hideLoading();
+            const msg = e && e.msg;
+            const text = msg === 'refund_failed' ? '退款失败，请稍后重试或联系主办方' : (msg || '取消失败');
+            wx.showToast({ title: text, icon: 'none' });
+          });
       },
     });
   },

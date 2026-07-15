@@ -62,15 +62,17 @@ module.exports = {
     // https URL prefilled from whoami) is what renders in-session; the server
     // gets the uploaded cloud fileID.
     const displayAvatar = this.data.user.avatar || null;
+    const payable = !!this.data.ev.payable;
     this.setData({ submitting: true });
     this.stopEventWatch();
-    wx.showLoading({ title: '报名中', mask: true });
+    wx.showLoading({ title: payable ? '正在下单' : '报名中', mask: true });
     this._uploadAvatar(displayAvatar)
-      .then((avatar) => api.registerEvent(this.data.ev.id, { nickName, avatar }))
+      .then((avatar) => (payable
+        ? api.createOrder(this.data.ev.id, { nickName, avatar }).then((order) => this._payOrder(order))
+        : api.registerEvent(this.data.ev.id, { nickName, avatar })))
       .then(() => {
-        // registration.create persisted this profile to the users record; mirror
-        // it into the session so the profile header and the next registration
-        // prefill reflect it without waiting for the next whoami (ADR 0001).
+        // registration/order 已把资料持久化到 users;镜像进 session 让个人中心与
+        // 下次报名预填立即反映(ADR 0001)。
         session.setDisplayProfile({ nickName, avatar: displayAvatar });
         wx.hideLoading();
         overlayRouter.replace('/pages/success/success?id=' + this.data.ev.id);
@@ -82,9 +84,27 @@ module.exports = {
         const text = msg === 'full' ? '名额已满'
           : msg === 'already_registered' ? '你已报名该活动'
             : msg === 'not_open' ? '活动未开放报名'
-              : '报名失败，请重试';
+              : msg === 'pay_cancelled' ? '未完成支付，报名未生效'
+                : msg === 'paid_but_released' ? '名额已被释放，票款将原路退回'
+                  : msg === 'pay_unavailable' ? '支付暂不可用，请稍后再试'
+                    : msg === 'invalid_price' ? '活动价格配置有误'
+                      : payable ? '支付失败，请重试' : '报名失败，请重试';
         wx.showToast({ title: text, icon: 'none' });
       });
+  },
+
+  // 付费下单后的支付环节。mock 环境(e2e/开发)直接走模拟支付;真实环境拉起微信
+  // 支付,成功后由服务端向微信侧核实(confirmPaid)。用户取消/失败则关单释放占座。
+  _payOrder(order) {
+    if (order.mock) return api.mockPayOrder(order.orderId);
+    return new Promise((resolve, reject) => {
+      wx.requestPayment(Object.assign({}, order.payment, { success: resolve, fail: reject }));
+    }).then(
+      () => api.confirmOrderPaid(order.orderId),
+      () => api.cancelOrder(order.orderId)
+        .catch(() => null)
+        .then(() => { throw { msg: 'pay_cancelled' }; }),
+    );
   },
 
   // chooseAvatar 给的是本地临时路径,上传成 cloud fileID 后服务端才会把头像

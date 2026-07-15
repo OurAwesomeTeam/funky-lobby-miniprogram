@@ -75,6 +75,14 @@ function listRegistrations(eventId) {
   return cloud.callFn('registration', { action: 'listByEvent', eventId });
 }
 
+// ── Orders(付费报名)──
+function createOrder(eventId, userSnapshot) {
+  return cloud.callFn('order', { action: 'create', eventId, userSnapshot: userSnapshot || {} });
+}
+function confirmOrderPaid(orderId) { return cloud.callFn('order', { action: 'confirmPaid', orderId }); }
+function mockPayOrder(orderId) { return cloud.callFn('order', { action: 'mockPay', orderId }); }
+function cancelOrder(orderId) { return cloud.callFn('order', { action: 'cancel', orderId }); }
+
 // ── Heart profiles ──
 
 function myHeartProfile() {
@@ -129,6 +137,7 @@ module.exports = {
   listEvents, getEvent, createEvent, updateEvent, deleteEvent, setEventStatus,
   listFavorites, listFavoriteEvents, toggleFavorite, getVenueSettings, adminDashboard,
   registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,
+  createOrder, confirmOrderPaid, mockPayOrder, cancelOrder,
   myHeartProfile, upsertHeartProfile, bindHeartPhone, deleteHeartProfile, setHeartVisibility,
   browseHeartProfiles, getHeartProfile, adminListHeartProfiles, adminUpdateHeartProfile,
   likeHeartUser, blockHeartUser, cancelHeartUserLike, heartReceivedCount, myMatches, myLikes,
