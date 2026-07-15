@@ -243,6 +243,62 @@ async function testPayNotifySpoofProof() {
   assert.strictEqual(db.__store.registrations[0].status, 'pending');
 }
 
+function regDomain() {
+  return require(path.join(ROOT, 'cloudfunctions/api/domain-registration.js'));
+}
+
+async function testRegistrationCreateBlocksPayable() {
+  useDb(seedEventOnlyDb(), E2E_ENV); // mock provider 可用 → 必须走支付
+  const res = await regDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+  assert.strictEqual(res.msg, 'payment_required');
+
+  const db = useDb(seedEventOnlyDb(), RELEASE_ENV); // provider disabled → 保持现状
+  const okRes = await regDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+  assert.strictEqual(okRes.code, 0, 'disabled 环境付费活动应仍可直接报名(现状)');
+  assert.strictEqual(db.__store.registrations[0].status, 'active');
+}
+
+async function testRegistrationCancelRefunds() {
+  const db = useDb(seedPaidFlowDb(), E2E_ENV);
+  db.__store.orders[0].status = 'paid';
+  db.__store.registrations[0].status = 'active';
+  const res = await regDomain().actions.cancel({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+  assert.strictEqual(res.code, 0);
+  assert.strictEqual(db.__store.orders[0].status, 'refunded');
+  assert.strictEqual(db.__store.registrations[0].status, 'cancelled');
+  assert.strictEqual(db.__store.events[0].going, 0);
+}
+
+async function testRegistrationCancelRefundFailureKeepsActive() {
+  const db = useDb(seedPaidFlowDb(), E2E_ENV);
+  db.__store.orders[0].status = 'paid';
+  db.__store.registrations[0].status = 'active';
+  // 经 require cache 暂时替换 provider,模拟退款失败。
+  const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
+  const orig = pay.getProvider;
+  pay.getProvider = () => ({ name: 'mock', refund: async () => false, closeOrder: async () => {} });
+  try {
+    const res = await regDomain().actions.cancel({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+    assert.strictEqual(res.msg, 'refund_failed');
+    assert.strictEqual(db.__store.registrations[0].status, 'active', '退款失败必须保持报名生效');
+    assert.strictEqual(db.__store.orders[0].status, 'paid');
+    assert.strictEqual(db.__store.events[0].going, 1, '退款失败不得释放名额');
+  } finally {
+    pay.getProvider = orig;
+  }
+}
+
+async function testRegistrationCancelFreePathUnchanged() {
+  const db = useDb(createFakeDb({
+    events: [paidEvent({ _id: 'evt-free', priceMode: 'free', price: 'FREE', priceAmount: '0' })],
+    registrations: [{ _id: 'reg1', _openid: 'u1', eventId: 'evt-free', status: 'active' }],
+    orders: [],
+  }), E2E_ENV);
+  const res = await regDomain().actions.cancel({ eventId: 'evt-free' }, { OPENID: 'u1' });
+  assert.strictEqual(res.code, 0);
+  assert.strictEqual(db.__store.registrations[0].status, 'cancelled');
+}
+
 (async () => {
   await test('契约镜像一致且含 ORDER domain 与 orders 集合', testContractMirror);
   await test('金额换算:元字符串→分,非法输入返回 null', testToFen);
@@ -258,6 +314,10 @@ async function testPayNotifySpoofProof() {
   await test('mockPay finalize 后 confirmPaid 幂等;他人订单不可操作', testMockPayThenIdempotentConfirm);
   await test('order.cancel 释放占座并关单', testOrderCancelReleases);
   await test('支付回调防伪造:未经 provider 核实不 finalize', testPayNotifySpoofProof);
+  await test('registration.create:payable 活动拒绝免密报名;disabled 环境保持现状', testRegistrationCreateBlocksPayable);
+  await test('registration.cancel:已支付报名先退款再释放', testRegistrationCancelRefunds);
+  await test('registration.cancel:退款失败保持 active 不释放名额', testRegistrationCancelRefundFailureKeepsActive);
+  await test('registration.cancel:免费报名路径不变', testRegistrationCancelFreePathUnchanged);
   console.log('\npayment: ' + passed + ' passed');
 })().catch((err) => {
   console.error(err);

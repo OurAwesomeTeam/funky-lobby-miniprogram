@@ -6,6 +6,7 @@ const { ok, fail } = require('./lib-respond');
 const { requireAdmin } = require('./lib-auth');
 const { ensureUser } = require('./lib-users');
 const { COLLECTIONS } = require('./lib-schema');
+const pay = require('./lib-pay');
 
 const regs = () => db.collection(COLLECTIONS.REGISTRATIONS);
 
@@ -14,6 +15,7 @@ async function create(event, ctx) {
   if (!eventId) return fail(400, 'missing_eventId');
   const dup = await regs().where({ _openid: ctx.OPENID, eventId, status: 'active' }).count();
   if (dup.total > 0) return fail(409, 'already_registered');
+  const payRequired = !!pay.getProvider();
 
   // Persist the supplied display profile onto the users record so the next
   // 报名 prefills and the 个人中心 header shows it. Avatar only when it is a
@@ -31,6 +33,8 @@ async function create(event, ctx) {
       const ev = evDoc.data;
       if (!ev) throw 'not_found';
       if (ev.status !== 'published') throw 'not_open';
+      // 付费活动在支付可用的环境必须走 order.create;这里封住绕过支付的直接报名。
+      if (ev.priceMode === 'paid' && payRequired) throw 'payment_required';
       const cap = ev.capacity || 0;
       const going = ev.going || 0;
       if (cap > 0 && going >= cap) throw 'full';
@@ -50,6 +54,7 @@ async function create(event, ctx) {
     if (reason === 'full') return fail(409, 'full');
     if (reason === 'not_open') return fail(409, 'not_open');
     if (reason === 'not_found') return fail(404, 'not_found');
+    if (reason === 'payment_required') return fail(409, 'payment_required');
     throw err;
   }
 }
@@ -58,9 +63,24 @@ async function cancel(event, ctx) {
   const eventId = event.eventId;
   const found = await regs().where({ _openid: ctx.OPENID, eventId, status: 'active' }).get();
   if (!found.data.length) return fail(404, 'not_registered');
-  const regId = found.data[0]._id;
+  const reg = found.data[0];
+
+  // 已支付的报名先退款,退款成功才释放名额;失败保持 active,让用户重试或找主办方。
+  if (reg.orderId) {
+    const orderDoc = await db.collection(COLLECTIONS.ORDERS).doc(reg.orderId).get().catch(() => null);
+    const order = orderDoc && orderDoc.data;
+    if (order && order.status === 'paid') {
+      const provider = pay.getProvider();
+      const refunded = provider ? await provider.refund(order).catch(() => false) : false;
+      if (!refunded) return fail(502, 'refund_failed');
+      await db.collection(COLLECTIONS.ORDERS).doc(reg.orderId).update({
+        data: { status: 'refunded', refundedAt: db.serverDate() },
+      });
+    }
+  }
+
   await db.runTransaction(async (t) => {
-    await t.collection(COLLECTIONS.REGISTRATIONS).doc(regId).update({ data: { status: 'cancelled', cancelledAt: db.serverDate() } });
+    await t.collection(COLLECTIONS.REGISTRATIONS).doc(reg._id).update({ data: { status: 'cancelled', cancelledAt: db.serverDate() } });
     await t.collection(COLLECTIONS.EVENTS).doc(eventId).update({ data: { going: _.inc(-1) } });
   });
   return ok({ eventId });
