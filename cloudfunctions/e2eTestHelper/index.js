@@ -12,7 +12,7 @@ const _ = db.command;
 
 const PROD_ENV = 'funky-lobby-release-env-d3a9637e';
 const E2E_CLOUD_ENV = 'cloud1-d5gbek9nyfa557917';
-const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'attitudes', 'settings'];
+const COLLECTIONS = ['users', 'events', 'registrations', 'orders', 'heartProfiles', 'attitudes', 'settings'];
 const EVENT_ID = 'e2e-main-event';
 const PAST_REGISTERED_ONLY = 'e2e-past-registered';
 const PAST_FAVORITE_ONLY = 'e2e-past-favorite';
@@ -542,6 +542,7 @@ async function snapshot() {
   const users = await db.collection('users').limit(100).get();
   const events = await db.collection('events').limit(100).get();
   const registrations = await db.collection('registrations').limit(100).get();
+  const orders = await db.collection('orders').limit(100).get();
   const heartProfiles = await db.collection('heartProfiles').limit(100).get();
   const attitudes = await db.collection('attitudes').limit(100).get();
   return ok({
@@ -550,6 +551,7 @@ async function snapshot() {
     users: users.data || [],
     events: events.data || [],
     registrations: registrations.data || [],
+    orders: orders.data || [],
     heartProfiles: heartProfiles.data || [],
     attitudes: attitudes.data || [],
   });
@@ -598,6 +600,17 @@ async function updateHeartProfile(event) {
   return ok({ profileId: event.profileId });
 }
 
+// 把所有 pending 订单的 expireAt 改到过去 —— 供「未支付订单超时释放」场景把
+// 15 分钟窗口压缩成立即过期,再由业务侧的惰性清理(order.create/event.get)收割。
+async function expireOrders() {
+  const found = await db.collection('orders').where({ status: 'pending' }).get();
+  const past = new Date(Date.now() - 60 * 1000);
+  for (const row of found.data || []) {
+    await db.collection('orders').doc(row._id).update({ data: { expireAt: past } });
+  }
+  return ok({ expired: (found.data || []).length });
+}
+
 exports.main = async (event) => {
   const blocked = guard(event || {});
   if (blocked) return blocked;
@@ -614,6 +627,7 @@ exports.main = async (event) => {
     if (action === 'clearMyLike') return await clearMyLike(event);
     if (action === 'markMyProfilesSeen') return await markMyProfilesSeen(event);
     if (action === 'updateHeartProfile') return await updateHeartProfile(event);
+    if (action === 'expireOrders') return await expireOrders();
     return fail(400, 'unknown_action');
   } catch (e) {
     return fail(500, e.message || 'e2e_helper_failed');
