@@ -63,10 +63,83 @@ async function testProviderByEnv() {
   assert.strictEqual(pay.getProvider(), null, '未知环境必须视为 disabled');
 }
 
+function paidEvent(over) {
+  return Object.assign({
+    _id: 'evt-paid', title: 'Paid Night', status: 'published',
+    capacity: 3, going: 1, price: '¥ 88', priceMode: 'paid', priceAmount: '88',
+  }, over);
+}
+
+// 一单占座中的标准场景:pending 订单 ord1 + pending 报名 reg1,going 已含占座。
+function seedPaidFlowDb(over) {
+  return createFakeDb(Object.assign({
+    users: [],
+    events: [paidEvent()],
+    registrations: [{
+      _id: 'reg1', _openid: 'u1', eventId: 'evt-paid', status: 'pending', orderId: 'ord1',
+    }],
+    orders: [{
+      _id: 'ord1', _openid: 'u1', eventId: 'evt-paid', regId: 'reg1', outTradeNo: 'FL1',
+      amountFen: 8800, status: 'pending', provider: 'mock', payment: null,
+      expireAt: new Date(Date.now() + 60000),
+    }],
+  }, over));
+}
+
+async function testFinalizePaid() {
+  const { finalizeOrder } = require(path.join(ROOT, 'cloudfunctions/api/lib-orders.js'));
+  const db = useDb(seedPaidFlowDb(), E2E_ENV);
+  const outcome = await finalizeOrder('ord1', 'TX1');
+  assert.strictEqual(outcome, 'paid');
+  assert.strictEqual(db.__store.orders[0].status, 'paid');
+  assert.strictEqual(db.__store.orders[0].transactionId, 'TX1');
+  assert.strictEqual(db.__store.registrations[0].status, 'active');
+  // 幂等:重复 finalize 结果一致、不重复改状态。
+  assert.strictEqual(await finalizeOrder('ord1', 'TX1'), 'paid');
+  assert.strictEqual(db.__store.registrations[0].status, 'active');
+}
+
+async function testFinalizeReleased() {
+  const { finalizeOrder } = require(path.join(ROOT, 'cloudfunctions/api/lib-orders.js'));
+  const db = useDb(seedPaidFlowDb(), E2E_ENV);
+  // 名额已被过期清理释放(报名 cancelled),支付才到账 → 自动退款。
+  db.__store.registrations[0].status = 'cancelled';
+  const outcome = await finalizeOrder('ord1', 'TX1');
+  assert.strictEqual(outcome, 'paid_but_released');
+  assert.strictEqual(db.__store.orders[0].status, 'refunded');
+  assert.strictEqual(db.__store.registrations[0].status, 'cancelled');
+}
+
+async function testSweepExpired() {
+  const { sweepExpiredForEvent } = require(path.join(ROOT, 'cloudfunctions/api/lib-orders.js'));
+  const db = useDb(seedPaidFlowDb(), E2E_ENV);
+  db.__store.orders[0].expireAt = new Date(Date.now() - 1000); // 已超时
+  await sweepExpiredForEvent('evt-paid');
+  assert.strictEqual(db.__store.orders[0].status, 'expired');
+  assert.strictEqual(db.__store.registrations[0].status, 'cancelled');
+  assert.strictEqual(db.__store.registrations[0].cancelReason, 'payment_timeout');
+  assert.strictEqual(db.__store.events[0].going, 0, '占座应释放');
+  // 幂等:再扫一遍不重复扣 going。
+  await sweepExpiredForEvent('evt-paid');
+  assert.strictEqual(db.__store.events[0].going, 0);
+}
+
+async function testSweepKeepsFreshOrders() {
+  const { sweepExpiredForEvent } = require(path.join(ROOT, 'cloudfunctions/api/lib-orders.js'));
+  const db = useDb(seedPaidFlowDb(), E2E_ENV);
+  await sweepExpiredForEvent('evt-paid'); // 未超时,不应动
+  assert.strictEqual(db.__store.orders[0].status, 'pending');
+  assert.strictEqual(db.__store.events[0].going, 1);
+}
+
 (async () => {
   await test('契约镜像一致且含 ORDER domain 与 orders 集合', testContractMirror);
   await test('金额换算:元字符串→分,非法输入返回 null', testToFen);
   await test('provider 按环境选择:cloud1=mock,release/未知=disabled', testProviderByEnv);
+  await test('finalize:订单转 paid、报名转 active,幂等', testFinalizePaid);
+  await test('finalize:名额已释放则自动退款(paid_but_released)', testFinalizeReleased);
+  await test('过期清理:订单 expired、报名释放、going 回落,幂等', testSweepExpired);
+  await test('过期清理不动未超时订单', testSweepKeepsFreshOrders);
   console.log('\npayment: ' + passed + ' passed');
 })().catch((err) => {
   console.error(err);
