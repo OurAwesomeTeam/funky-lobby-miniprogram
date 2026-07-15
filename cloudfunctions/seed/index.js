@@ -9,7 +9,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
 const seed = require('./seedData.js');
 
-const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'attitudes', 'settings'];
+const COLLECTIONS = ['users', 'events', 'registrations', 'orders', 'heartProfiles', 'attitudes', 'settings'];
 
 // Create the collections if they don't exist yet. createCollection throws
 // when the collection already exists (error -501007 / ResourceUnavailable);

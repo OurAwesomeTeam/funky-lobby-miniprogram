@@ -59,6 +59,9 @@ const cloud = {
   // the prod adapter is lazily initialized and the test adapter (createFakeCloud)
   // can inject a recording fake via setCloud({ openapi: ... }).
   get openapi() { return currentCloud().openapi; },
+  // 微信支付云调用(unifiedOrder/queryOrder/refund/closeOrder)。getter 同 openapi:
+  // 生产 adapter 懒初始化,测试 adapter 可经 setCloud({ cloudPay: ... }) 注入。
+  get cloudPay() { return currentCloud().cloudPay; },
 };
 
 // 测试侧入口:注入替代 adapter。传 null 可还原为「下次访问时懒初始化生产 adapter」。

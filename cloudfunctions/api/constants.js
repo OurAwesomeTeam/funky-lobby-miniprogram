@@ -14,6 +14,7 @@ const DOMAINS = {
   HEART: 'heart',
   LIKE: 'like',
   REGISTRATION: 'registration',
+  ORDER: 'order',
 };
 
 // Legacy cloud-function name → gateway domain. Callers keep using the old
@@ -27,6 +28,7 @@ const DOMAIN_OF = {
   heartProfile: DOMAINS.HEART,
   like: DOMAINS.LIKE,
   registration: DOMAINS.REGISTRATION,
+  order: DOMAINS.ORDER,
 };
 
 module.exports = { DOMAINS, DOMAIN_OF };
