@@ -40,8 +40,33 @@ async function testContractMirror() {
   assert.strictEqual(COLLECTIONS.ORDERS, 'orders');
 }
 
+async function testToFen() {
+  const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
+  assert.strictEqual(pay.toFen('88'), 8800);
+  assert.strictEqual(pay.toFen('88.5'), 8850);
+  assert.strictEqual(pay.toFen('88.55'), 8855);
+  assert.strictEqual(pay.toFen('0'), null);
+  assert.strictEqual(pay.toFen('-1'), null);
+  assert.strictEqual(pay.toFen('abc'), null);
+  assert.strictEqual(pay.toFen(''), null);
+  assert.strictEqual(pay.toFen('88.555'), null);
+  assert.strictEqual(pay.toFen(null), null);
+}
+
+async function testProviderByEnv() {
+  const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
+  useDb(createFakeDb({}), E2E_ENV);
+  assert.strictEqual(pay.getProvider().name, 'mock');
+  useDb(createFakeDb({}), RELEASE_ENV);
+  assert.strictEqual(pay.getProvider(), null, 'release 商户号开通前 provider 应为 disabled(null)');
+  useDb(createFakeDb({}), 'unknown-env');
+  assert.strictEqual(pay.getProvider(), null, '未知环境必须视为 disabled');
+}
+
 (async () => {
   await test('契约镜像一致且含 ORDER domain 与 orders 集合', testContractMirror);
+  await test('金额换算:元字符串→分,非法输入返回 null', testToFen);
+  await test('provider 按环境选择:cloud1=mock,release/未知=disabled', testProviderByEnv);
   console.log('\npayment: ' + passed + ' passed');
 })().catch((err) => {
   console.error(err);
