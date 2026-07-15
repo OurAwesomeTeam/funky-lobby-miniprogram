@@ -110,6 +110,30 @@ async function testFinalizeReleased() {
   assert.strictEqual(db.__store.registrations[0].status, 'cancelled');
 }
 
+async function testFinalizeReleasedRefundRetry() {
+  const db = useDb(seedPaidFlowDb(), E2E_ENV);
+  db.__store.registrations[0].status = 'cancelled';
+  const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
+  const orig = pay.getProvider;
+  let refundOk = false;
+  pay.getProvider = () => ({ name: 'mock', refund: async () => refundOk, closeOrder: async () => {} });
+  try {
+    const { finalizeOrder } = require(path.join(ROOT, 'cloudfunctions/api/lib-orders.js'));
+    // 第一次:退款失败 → 订单停在 paid,结果是 paid_but_released
+    assert.strictEqual(await finalizeOrder('ord1', 'TX1'), 'paid_but_released');
+    assert.strictEqual(db.__store.orders[0].status, 'paid');
+    // 重试(退款仍失败):结果必须一致,不得谎报 paid
+    assert.strictEqual(await finalizeOrder('ord1', 'TX1'), 'paid_but_released');
+    assert.strictEqual(db.__store.orders[0].status, 'paid');
+    // 退款恢复:重试补做退款
+    refundOk = true;
+    assert.strictEqual(await finalizeOrder('ord1', 'TX1'), 'paid_but_released');
+    assert.strictEqual(db.__store.orders[0].status, 'refunded');
+  } finally {
+    pay.getProvider = orig;
+  }
+}
+
 async function testSweepExpired() {
   const { sweepExpiredForEvent } = require(path.join(ROOT, 'cloudfunctions/api/lib-orders.js'));
   const db = useDb(seedPaidFlowDb(), E2E_ENV);
@@ -138,6 +162,7 @@ async function testSweepKeepsFreshOrders() {
   await test('provider 按环境选择:cloud1=mock,release/未知=disabled', testProviderByEnv);
   await test('finalize:订单转 paid、报名转 active,幂等', testFinalizePaid);
   await test('finalize:名额已释放则自动退款(paid_but_released)', testFinalizeReleased);
+  await test('finalize:退款失败后的重试结果一致并补做退款', testFinalizeReleasedRefundRetry);
   await test('过期清理:订单 expired、报名释放、going 回落,幂等', testSweepExpired);
   await test('过期清理不动未超时订单', testSweepKeepsFreshOrders);
   console.log('\npayment: ' + passed + ' passed');

@@ -1,4 +1,4 @@
-// 订单状态机的共享收敛点:支付成功 finalize 与超时占座的惰性清理。
+// 订单状态机的共同入口:支付成功 finalize 与超时占座的惰性清理。
 // domain-order / domain-event / domain-registration 共用。两个函数都幂等:
 // 回调、confirmPaid、mockPay、清理以任意顺序重复触达,结果一致。
 const { db, _ } = require('./lib-db');
@@ -13,16 +13,21 @@ function newOutTradeNo() {
   return 'FL' + Date.now() + Math.random().toString(36).slice(2, 8).toUpperCase();
 }
 
-// 支付成功的唯一收敛点。返回:
+// 支付成功的唯一处理入口。返回:
 //   'paid'              订单已(或本次)确认支付,报名转 active
-//   'paid_but_released' 支付到账但名额已被释放,已自动退款(退款失败时订单停在
-//                       paid + 报名 cancelled,人工可从订单记录追查)
+//   'paid_but_released' 支付到账但名额已被释放;本次已尝试退款,退款失败时订单
+//                       停在 paid + 报名 cancelled,下次调用会重新尝试退款
 async function finalizeOrder(orderId, transactionId) {
   const outcome = await db.runTransaction(async (t) => {
     const order = (await t.collection(COLLECTIONS.ORDERS).doc(orderId).get()).data;
     if (!order) throw 'order_not_found';
-    if (order.status === 'paid') return 'already_paid';
     if (order.status === 'refunded') return 'already_refunded';
+    if (order.status === 'paid') {
+      // 订单已是 paid:可能是正常重复调用,也可能是上次自动退款失败后的重试——
+      // 后者必须重新走 released_needs_refund,不能谎报 already_paid。
+      const reg = (await t.collection(COLLECTIONS.REGISTRATIONS).doc(order.regId).get()).data;
+      return reg && reg.status === 'active' ? 'already_paid' : 'released_needs_refund';
+    }
     const reg = (await t.collection(COLLECTIONS.REGISTRATIONS).doc(order.regId).get()).data;
     await t.collection(COLLECTIONS.ORDERS).doc(orderId).update({
       data: { status: 'paid', transactionId: transactionId || '', paidAt: db.serverDate() },
