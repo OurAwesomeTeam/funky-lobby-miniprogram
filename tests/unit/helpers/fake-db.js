@@ -6,7 +6,10 @@
 //   serverDate / runTransaction(直通执行,无原子性与回滚) / command 操作符
 // 与真实 sdk 的已知差异:doc().get() 对不存在的文档 resolve { data: null } 而非
 // reject —— 仓库内所有调用方都以 `.catch(() => null)` + 判空处理,两种形状均兼容。
-const OPS = ['eq', 'neq', 'in', 'nin', 'gt', 'gte', 'lt', 'lte', 'exists', 'inc'];
+// 另模拟了 CloudBase update 的一处合并语义:普通嵌套对象值会被展开成点路径写入,
+// 若目标字段现有值恰好是 null,真实 sdk 会报错(不能在 null 上创建子字段)——
+// applyPatch 对这种情况同样抛错,逼迫调用方改用 _.set() 做整体替换。
+const OPS = ['eq', 'neq', 'in', 'nin', 'gt', 'gte', 'lt', 'lte', 'exists', 'inc', 'set'];
 
 function createFakeDb(seed) {
   const store = {};
@@ -49,6 +52,13 @@ function createFakeDb(seed) {
       const value = data[key];
       if (value && typeof value === 'object' && value.__op === 'inc') {
         doc[key] = (doc[key] || 0) + value.value;
+      } else if (value && typeof value === 'object' && value.__op === 'set') {
+        doc[key] = value.value;
+      } else if (value && typeof value === 'object' && !value.__op && doc[key] === null) {
+        throw new Error(
+          "fake-db: Cannot create field in element {" + key + ": null} — " +
+          'CloudBase update 会把嵌套对象展开成点路径,写在 null 上会失败,请用 _.set 整体替换'
+        );
       } else {
         doc[key] = value;
       }

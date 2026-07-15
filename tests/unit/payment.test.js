@@ -177,6 +177,7 @@ async function testOrderCreateHappyPath() {
   assert.strictEqual(db.__store.events[0].going, 2, '下单即占座');
   assert.strictEqual(db.__store.registrations[0].status, 'pending');
   assert.strictEqual(db.__store.orders[0].status, 'pending');
+  assert.strictEqual(db.__store.orders[0].payment.mock, true, '支付参数应整体写回订单文档');
   assert.strictEqual(db.__store.registrations[0].orderId, db.__store.orders[0]._id);
   assert.ok(db.__store.orders[0].expireAt > new Date(), 'expireAt 应在未来');
 }

@@ -100,7 +100,7 @@ async function create(event, ctx) {
     await releaseCreated(created, eventId);
     return fail(502, 'pay_create_failed');
   }
-  await orders().doc(created.orderId).update({ data: { payment } });
+  await orders().doc(created.orderId).update({ data: { payment: _.set(payment) } });
   return ok({ orderId: created.orderId, regId: created.regId, amountFen, payment, mock: provider.name === 'mock' });
 }
 
