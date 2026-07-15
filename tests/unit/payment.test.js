@@ -247,6 +247,10 @@ function regDomain() {
   return require(path.join(ROOT, 'cloudfunctions/api/domain-registration.js'));
 }
 
+function eventDomain() {
+  return require(path.join(ROOT, 'cloudfunctions/api/domain-event.js'));
+}
+
 async function testRegistrationCreateBlocksPayable() {
   useDb(seedEventOnlyDb(), E2E_ENV); // mock provider 可用 → 必须走支付
   const res = await regDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
@@ -299,6 +303,32 @@ async function testRegistrationCancelFreePathUnchanged() {
   assert.strictEqual(db.__store.registrations[0].status, 'cancelled');
 }
 
+async function testEventPayableFlag() {
+  useDb(createFakeDb({
+    users: [],
+    events: [paidEvent(), paidEvent({ _id: 'evt-free', priceMode: 'free', price: 'FREE', priceAmount: '0' })],
+  }), E2E_ENV);
+  let res = await eventDomain().actions.get({ id: 'evt-paid' });
+  assert.strictEqual(res.data.payable, true);
+  res = await eventDomain().actions.get({ id: 'evt-free' });
+  assert.strictEqual(res.data.payable, false);
+  const list = await eventDomain().actions.list({}, { OPENID: 'u1' });
+  assert.ok(list.data.every((e) => typeof e.payable === 'boolean'), 'list 每条都应带 payable');
+
+  useDb(createFakeDb({ users: [], events: [paidEvent()] }), RELEASE_ENV);
+  res = await eventDomain().actions.get({ id: 'evt-paid' });
+  assert.strictEqual(res.data.payable, false, 'disabled 环境 payable 恒为 false');
+}
+
+async function testEventGetSweepsExpired() {
+  const db = useDb(seedPaidFlowDb(), E2E_ENV);
+  db.__store.orders[0].expireAt = new Date(Date.now() - 1000);
+  const res = await eventDomain().actions.get({ id: 'evt-paid' });
+  assert.strictEqual(res.code, 0);
+  assert.strictEqual(res.data.going, 0, 'get 返回的 going 应是清理后的值');
+  assert.strictEqual(db.__store.orders[0].status, 'expired');
+}
+
 (async () => {
   await test('契约镜像一致且含 ORDER domain 与 orders 集合', testContractMirror);
   await test('金额换算:元字符串→分,非法输入返回 null', testToFen);
@@ -318,6 +348,8 @@ async function testRegistrationCancelFreePathUnchanged() {
   await test('registration.cancel:已支付报名先退款再释放', testRegistrationCancelRefunds);
   await test('registration.cancel:退款失败保持 active 不释放名额', testRegistrationCancelRefundFailureKeepsActive);
   await test('registration.cancel:免费报名路径不变', testRegistrationCancelFreePathUnchanged);
+  await test('event.get/list 附带 payable 计算字段', testEventPayableFlag);
+  await test('event.get 触发该活动的惰性过期清理', testEventGetSweepsExpired);
   console.log('\npayment: ' + passed + ' passed');
 })().catch((err) => {
   console.error(err);
