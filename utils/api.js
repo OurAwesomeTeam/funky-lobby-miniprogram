@@ -71,6 +71,12 @@ function listMyEvents() {
 function isRegistered(eventId) {
   return cloud.callFn('registration', { action: 'isRegistered', eventId }).then((d) => !!(d && d.registered));
 }
+// 完整状态(是否已报名 + 该报名是否关联已支付订单),供取消弹层判定退款提示用;
+// isRegistered 的布尔简化版保留给不关心付款状态的调用方。
+function registrationStatus(eventId) {
+  return cloud.callFn('registration', { action: 'isRegistered', eventId })
+    .then((d) => d || { registered: false, paidOrder: false });
+}
 function listRegistrations(eventId) {
   return cloud.callFn('registration', { action: 'listByEvent', eventId });
 }
@@ -136,7 +142,7 @@ module.exports = {
   statusOf,
   listEvents, getEvent, createEvent, updateEvent, deleteEvent, setEventStatus,
   listFavorites, listFavoriteEvents, toggleFavorite, getVenueSettings, adminDashboard,
-  registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,
+  registerEvent, cancelRegistration, listMyEvents, isRegistered, registrationStatus, listRegistrations,
   createOrder, confirmOrderPaid, mockPayOrder, cancelOrder,
   myHeartProfile, upsertHeartProfile, bindHeartPhone, deleteHeartProfile, setHeartVisibility,
   browseHeartProfiles, getHeartProfile, adminListHeartProfiles, adminUpdateHeartProfile,

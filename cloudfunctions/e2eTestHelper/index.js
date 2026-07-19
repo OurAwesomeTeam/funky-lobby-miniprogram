@@ -601,7 +601,7 @@ async function updateHeartProfile(event) {
 }
 
 // 把所有 pending 订单的 expireAt 改到过去 —— 供「未支付订单超时释放」场景把
-// 15 分钟窗口压缩成立即过期,再由业务侧的惰性清理(order.create/event.get)收割。
+// 15 分钟窗口压缩成立即过期,再由业务侧的惰性清理(order.create/event.get)处理。
 async function expireOrders() {
   const found = await db.collection('orders').where({ status: 'pending' }).get();
   const past = new Date(Date.now() - 60 * 1000);

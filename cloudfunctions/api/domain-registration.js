@@ -95,8 +95,11 @@ async function listMine(event, ctx) {
 }
 
 async function isRegistered(event, ctx) {
-  const c = await regs().where({ _openid: ctx.OPENID, eventId: event.eventId, status: 'active' }).count();
-  return ok({ registered: c.total > 0 });
+  // 取回记录本身(而非 count)以便同时判断这次报名是否关联已支付订单——详情页
+  // 取消弹层的退款提示按此判定,不能用「活动当前是否 payable」代替(活动上线后
+  // 从免费/PWYC 切到付费,老报名没有 orderId,会被误判为已支付)。
+  const found = await regs().where({ _openid: ctx.OPENID, eventId: event.eventId, status: 'active' }).limit(1).get();
+  return ok({ registered: found.data.length > 0, paidOrder: !!(found.data[0] && found.data[0].orderId) });
 }
 
 async function listByEvent(event, ctx) {

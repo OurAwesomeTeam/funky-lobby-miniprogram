@@ -88,7 +88,10 @@ module.exports = {
                 : msg === 'paid_but_released' ? '名额已被释放，票款将原路退回'
                   : msg === 'pay_unavailable' ? '支付暂不可用，请稍后再试'
                     : msg === 'invalid_price' ? '活动价格配置有误'
-                      : payable ? '支付失败，请重试' : '报名失败，请重试';
+                      : msg === 'not_payable' ? '该活动无需支付'
+                        : msg === 'payment_required' ? '该活动需要支付后报名'
+                          : msg === 'order_closed' ? '订单已失效，请重新报名'
+                            : payable ? '支付失败，请重试' : '报名失败，请重试';
         wx.showToast({ title: text, icon: 'none' });
       });
   },

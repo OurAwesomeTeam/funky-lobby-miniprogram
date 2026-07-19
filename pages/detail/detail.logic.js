@@ -60,10 +60,12 @@ module.exports = {
     const eventReq = api.getEvent(this.eventId);
     const favsReq = api.listFavorites();
     const venueReq = api.getVenueSettings();
-    const registeredReq = api.isRegistered(this.eventId).catch(() => false);
-    Promise.all([eventReq, favsReq, venueReq, registeredReq]).then(([ev, favs, venue, registered]) => {
+    const registeredReq = api.registrationStatus(this.eventId).catch(() => ({ registered: false }));
+    Promise.all([eventReq, favsReq, venueReq, registeredReq]).then(([ev, favs, venue, status]) => {
       if (!ev) return;
-      ev = Object.assign({}, ev, { registered: !!registered });
+      const s = status || {};
+      ev = Object.assign({}, ev, { registered: !!s.registered });
+      this._paidReg = !!s.paidOrder;
       const dateChip = (ev.shortDate || '').replace('月', '.').replace('日', '');
       const priceSub = ev.price === 'FREE' ? '免费入场' : (ev.price === 'PWYC' ? 'Pay What You Can' : '门票');
       // 已结束活动(状态 completed 或日期早于今天)不可报名:底部 CTA 切换为禁用的"已结束"。
@@ -107,8 +109,9 @@ module.exports = {
   cancelRegister() {
     const ev = this.data.ev;
     if (!ev) return;
-    // payable 且已报名 ⇒ 本次报名经微信支付完成,取消将自动全额退款。
-    const paid = !!(ev.payable && ev.registered);
+    // 退款提示按这次报名是否关联已支付订单判定(而非活动当前是否 payable):
+    // 活动上线后从免费/PWYC 切到付费,老报名没有 orderId,不该被误判为已支付。
+    const paid = !!this._paidReg;
     wx.showModal({
       title: '取消报名',
       content: paid

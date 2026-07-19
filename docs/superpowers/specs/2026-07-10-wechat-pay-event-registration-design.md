@@ -95,7 +95,7 @@ pending ──支付成功──▶ paid ──取消报名并退款成功──
 - **`mockPay`**：仅 provider 为 `mock` 时允许（否则 403），直接走 finalize。供 e2e 与开发模拟支付成功。
 - **`cancel`**：用户放弃支付。校验订单属于本人且 `pending`，事务里订单 `cancelled`、报名 `cancelled`、`going` −1，再调 provider `closeOrder`（失败不影响本地状态，closeOrder 发现已支付时转 finalize）。
 
-### 4.3 finalize（支付成功的唯一收敛点）
+### 4.3 finalize（支付成功的唯一处理入口）
 
 幂等函数，供 `confirmPaid`、`mockPay`、支付回调三个入口共用：
 
@@ -113,7 +113,7 @@ release 环境的云函数触发器现状为空，新建 cron 计费且需另行
 
 - 触发点：`order.create`（下单前，清理同一活动）与 `event.get`（读详情时，清理该活动）。
 - 动作：查该活动 `status === 'pending'` 且 `expireAt < now` 的订单，逐单事务处理：订单转 `expired`、报名转 `cancelled`、`going` −1；然后调 provider `closeOrder` 防迟到支付（wxpay 下 closeOrder 报「已支付」时转 finalize 走 4.3 第 3 条）。
-- 竞态收敛：清理刚释放名额而支付恰好到账的情形，由 finalize 第 3 条自动退款处理。
+- 竞态的最终处理：清理刚释放名额而支付恰好到账的情形，由 finalize 第 3 条自动退款处理。
 
 ### 4.6 退款（`registration.cancel` 扩展）
 

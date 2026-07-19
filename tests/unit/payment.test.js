@@ -53,6 +53,19 @@ async function testToFen() {
   assert.strictEqual(pay.toFen(null), null);
 }
 
+async function testTruncateBytesLimitsByUtf8Length() {
+  const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
+  // 中文字符在 UTF-8 下通常占 3 字节;微信支付 body 上限是 128 字节,按字符数
+  // slice(0, 60) 对纯中文标题仍可能超限,必须按字节数截断且不能切碎多字节字符。
+  const zh = '中'.repeat(50); // 150 字节
+  const cut = pay.truncateBytes(zh, 120);
+  assert.strictEqual(cut, '中'.repeat(40), '应精确截到 40 个中文字符(120 字节),不切半个字');
+  assert.strictEqual(Buffer.byteLength(cut, 'utf8'), 120);
+
+  const ascii = 'DJ Night 1999';
+  assert.strictEqual(pay.truncateBytes(ascii, 120), ascii, '未超限的短字符串应原样返回');
+}
+
 async function testProviderByEnv() {
   const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
   useDb(createFakeDb({}), E2E_ENV);
@@ -244,6 +257,38 @@ async function testPayNotifySpoofProof() {
   assert.strictEqual(db.__store.registrations[0].status, 'pending');
 }
 
+async function testLatePaymentAfterExpiryRefunds() {
+  const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
+  const orig = pay.getProvider;
+  pay.getProvider = () => ({
+    name: 'mock',
+    queryOrder: async () => ({ paid: true, transactionId: 'TX-LATE' }),
+    refund: async () => true,
+    closeOrder: async () => {},
+  });
+  try {
+    // 场景:过期清理已把订单标 expired、报名标 cancelled 之后,用户仍在微信侧完成
+    // 了支付(prepay 参数 2 小时有效,远长于 15 分钟占座窗口)。迟到的支付回调必须
+    // 向 provider 查单核实、finalize 后自动退款,而不是被旧的 status !== 'pending'
+    // 闸拦住,变成钱到账但订单永远停在 expired 的孤儿订单。
+    let db = useDb(seedPaidFlowDb(), E2E_ENV);
+    db.__store.orders[0].status = 'expired';
+    db.__store.registrations[0].status = 'cancelled';
+    await orderDomain().handlePayNotify({ outTradeNo: 'FL1', returnCode: 'SUCCESS' });
+    assert.strictEqual(db.__store.orders[0].status, 'refunded', '迟到支付经回调应自动退款');
+
+    // confirmPaid 同理:过期/取消的订单不能直接短路 order_closed,必须先查单核实。
+    db = useDb(seedPaidFlowDb(), E2E_ENV);
+    db.__store.orders[0].status = 'expired';
+    db.__store.registrations[0].status = 'cancelled';
+    const res = await orderDomain().actions.confirmPaid({ orderId: 'ord1' }, { OPENID: 'u1' });
+    assert.strictEqual(res.msg, 'paid_but_released');
+    assert.strictEqual(db.__store.orders[0].status, 'refunded');
+  } finally {
+    pay.getProvider = orig;
+  }
+}
+
 function regDomain() {
   return require(path.join(ROOT, 'cloudfunctions/api/domain-registration.js'));
 }
@@ -304,6 +349,30 @@ async function testRegistrationCancelFreePathUnchanged() {
   assert.strictEqual(db.__store.registrations[0].status, 'cancelled');
 }
 
+async function testIsRegisteredReportsPaidOrder() {
+  // 已支付的报名带 orderId → paidOrder 应为 true(取消弹层据此判定退款提示,
+  // 不能再用「活动是否 payable」代替——活动上线后从免费/PWYC 切到付费,老报名
+  // 没有 orderId,不该被误判为已支付)。
+  useDb(createFakeDb({
+    events: [paidEvent()],
+    registrations: [{ _id: 'reg1', _openid: 'u1', eventId: 'evt-paid', status: 'active', orderId: 'ord1' }],
+    orders: [{ _id: 'ord1', _openid: 'u1', eventId: 'evt-paid', regId: 'reg1', status: 'paid' }],
+  }), E2E_ENV);
+  let res = await regDomain().actions.isRegistered({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+  assert.strictEqual(res.data.registered, true);
+  assert.strictEqual(res.data.paidOrder, true);
+
+  // 免费报名没有 orderId → paidOrder 应为 false。
+  useDb(createFakeDb({
+    events: [paidEvent({ _id: 'evt-free', priceMode: 'free', price: 'FREE', priceAmount: '0' })],
+    registrations: [{ _id: 'reg2', _openid: 'u1', eventId: 'evt-free', status: 'active' }],
+    orders: [],
+  }), E2E_ENV);
+  res = await regDomain().actions.isRegistered({ eventId: 'evt-free' }, { OPENID: 'u1' });
+  assert.strictEqual(res.data.registered, true);
+  assert.strictEqual(res.data.paidOrder, false);
+}
+
 async function testEventPayableFlag() {
   useDb(createFakeDb({
     users: [],
@@ -333,6 +402,7 @@ async function testEventGetSweepsExpired() {
 (async () => {
   await test('契约镜像一致且含 ORDER domain 与 orders 集合', testContractMirror);
   await test('金额换算:元字符串→分,非法输入返回 null', testToFen);
+  await test('truncateBytes:按 UTF-8 字节数截断,不切碎多字节字符', testTruncateBytesLimitsByUtf8Length);
   await test('provider 按环境选择:cloud1=mock,release/未知=disabled', testProviderByEnv);
   await test('finalize:订单转 paid、报名转 active,幂等', testFinalizePaid);
   await test('finalize:名额已释放则自动退款(paid_but_released)', testFinalizeReleased);
@@ -345,10 +415,12 @@ async function testEventGetSweepsExpired() {
   await test('mockPay finalize 后 confirmPaid 幂等;他人订单不可操作', testMockPayThenIdempotentConfirm);
   await test('order.cancel 释放占座并关单', testOrderCancelReleases);
   await test('支付回调防伪造:未经 provider 核实不 finalize', testPayNotifySpoofProof);
+  await test('迟到支付:过期/取消后回调与 confirmPaid 查单核实并自动退款', testLatePaymentAfterExpiryRefunds);
   await test('registration.create:payable 活动拒绝免密报名;disabled 环境保持现状', testRegistrationCreateBlocksPayable);
   await test('registration.cancel:已支付报名先退款再释放', testRegistrationCancelRefunds);
   await test('registration.cancel:退款失败保持 active 不释放名额', testRegistrationCancelRefundFailureKeepsActive);
   await test('registration.cancel:免费报名路径不变', testRegistrationCancelFreePathUnchanged);
+  await test('registration.isRegistered:附带该报名是否关联已支付订单', testIsRegisteredReportsPaidOrder);
   await test('event.get/list 附带 payable 计算字段', testEventPayableFlag);
   await test('event.get 触发该活动的惰性过期清理', testEventGetSweepsExpired);
   console.log('\npayment: ' + passed + ' passed');

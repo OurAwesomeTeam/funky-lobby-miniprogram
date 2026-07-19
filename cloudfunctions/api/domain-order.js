@@ -39,6 +39,9 @@ async function create(event, ctx) {
   const dup = await regs().where({ _openid: ctx.OPENID, eventId, status: 'active' }).count();
   if (dup.total > 0) return fail(409, 'already_registered');
 
+  // 已知的宽松点:下面的复用检查在事务外,同一用户极端并发下单可能短暂占两个
+  // 名额;多余的占座由 15 分钟过期清理释放(客户端 submitting 闸挡住常见情形)。
+
   // 同 registration.create:把资料卡上的昵称/头像持久化到 users(预填与个人中心)。
   const snap = event.userSnapshot || {};
   if (snap.nickName) {
@@ -119,8 +122,15 @@ async function confirmPaid(event, ctx) {
   const order = await myOrder(event.orderId, ctx.OPENID);
   if (!order) return fail(404, 'order_not_found');
   if (order.status === 'refunded') return fail(409, 'paid_but_released');
-  if (order.status === 'cancelled' || order.status === 'expired') return fail(409, 'order_closed');
   const q = await provider.queryOrder(order);
+  if (order.status === 'cancelled' || order.status === 'expired') {
+    // 占座已释放不代表支付一定没到账:prepay 参数 2 小时有效,用户可能在 15 分钟
+    // 占座窗口关闭后才完成支付。这里向 provider 查单核实,迟到支付走 finalize
+    // 的自动退款分支,不能直接拒绝、留下钱到账但订单永远停在 expired 的孤儿订单。
+    if (!q.paid) return fail(409, 'order_closed');
+    await finalizeOrder(order._id, q.transactionId);
+    return fail(409, 'paid_but_released');
+  }
   if (order.status !== 'paid' && !q.paid) return fail(409, 'not_paid');
   const outcome = await finalizeOrder(order._id, q.transactionId);
   if (outcome === 'paid_but_released') return fail(409, 'paid_but_released');
@@ -133,6 +143,8 @@ async function mockPay(event, ctx) {
   if (!provider || provider.name !== 'mock') return fail(403, 'mock_forbidden');
   const order = await myOrder(event.orderId, ctx.OPENID);
   if (!order) return fail(404, 'order_not_found');
+  // mock provider 没有真实网关,不会产生「窗口关闭后才到账」的迟到支付,这里维持
+  // 原样拒绝;迟到支付的查单核实与自动退款在 confirmPaid / handlePayNotify 处理。
   if (order.status === 'cancelled' || order.status === 'expired') return fail(409, 'order_closed');
   const outcome = await finalizeOrder(order._id, 'MOCK-' + order.outTradeNo);
   if (outcome === 'paid_but_released') return fail(409, 'paid_but_released');
@@ -171,7 +183,9 @@ async function handlePayNotify(event) {
     const found = await orders().where({ outTradeNo }).get().catch(() => ({ data: [] }));
     const order = found.data[0];
     const provider = pay.getProvider();
-    if (order && provider && order.status === 'pending') {
+    // 除已退款外一律查单核实:订单可能在占座窗口关闭后才收到迟到支付,finalize
+    // 对 expired/cancelled 的报名会自动转入退款分支,不会误发免费名额。
+    if (order && provider && order.status !== 'refunded') {
       const q = await provider.queryOrder(order).catch(() => ({ paid: false }));
       if (q.paid) await finalizeOrder(order._id, q.transactionId);
     }

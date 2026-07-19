@@ -4,7 +4,7 @@
 
 **Goal:** `priceMode === 'paid'` 的活动在报名时必须通过微信支付完成缴费；下单即占座（15 分钟超时释放）、取消自动全额退款；free/pwyc 报名路径零改动。
 
-**Architecture:** 云开发「云调用支付」（`cloudPay.*`）+ 支付 provider seam（`wxpay`/`mock`/`disabled`，按 envId 选择）+ 新 `orders` 集合 + `registrations` 增加 `pending` 状态占座 + 惰性过期清理（挂在 `order.create` 与 `event.get` 上，不建定时触发器）。支付成功的唯一收敛点是幂等的 `finalizeOrder`，回调/客户端确认/mock 三个入口共用。设计文档：`docs/superpowers/specs/2026-07-10-wechat-pay-event-registration-design.md`。
+**Architecture:** 云开发「云调用支付」（`cloudPay.*`）+ 支付 provider seam（`wxpay`/`mock`/`disabled`，按 envId 选择）+ 新 `orders` 集合 + `registrations` 增加 `pending` 状态占座 + 惰性过期清理（挂在 `order.create` 与 `event.get` 上，不建定时触发器）。支付成功的唯一处理入口是幂等的 `finalizeOrder`，回调/客户端确认/mock 三个入口共用。设计文档：`docs/superpowers/specs/2026-07-10-wechat-pay-event-registration-design.md`。
 
 **Tech Stack:** 微信小程序原生 + CloudBase 云函数（`api` 网关，`{domain, action}` 分发）+ wx-server-sdk 云调用支付；单元测试是裸 node 脚本（`tests/unit/*.test.js`，非 jest）经 `lib-db` seam 注入内存假数据库；e2e 是 Jest+Gherkin（`docs/BDD/features` 驱动，cloud1 环境）。
 
@@ -441,7 +441,7 @@ Expected: FAIL with `Cannot find module '.../lib-orders.js'`
 - [ ] **Step 3: 实现 `cloudfunctions/api/lib-orders.js`**
 
 ```js
-// 订单状态机的共享收敛点:支付成功 finalize 与超时占座的惰性清理。
+// 订单状态机的共同入口:支付成功 finalize 与超时占座的惰性清理。
 // domain-order / domain-event / domain-registration 共用。两个函数都幂等:
 // 回调、confirmPaid、mockPay、清理以任意顺序重复触达,结果一致。
 const { db, _ } = require('./lib-db');
@@ -456,7 +456,7 @@ function newOutTradeNo() {
   return 'FL' + Date.now() + Math.random().toString(36).slice(2, 8).toUpperCase();
 }
 
-// 支付成功的唯一收敛点。返回:
+// 支付成功的唯一处理入口。返回:
 //   'paid'              订单已(或本次)确认支付,报名转 active
 //   'paid_but_released' 支付到账但名额已被释放,已自动退款(退款失败时订单停在
 //                       paid + 报名 cancelled,人工可从订单记录追查)

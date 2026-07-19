@@ -27,6 +27,22 @@ function currentEnv() {
   return ctx.ENV || '';
 }
 
+// 按 UTF-8 字节数截断到 maxBytes 以内(微信支付 body 字段上限 128 字节;中文
+// 字符在 UTF-8 下通常占 3 字节,原来按字符数 slice(0, 60) 对较长的中文活动标题
+// 仍可能超限导致下单失败)。逐字符累加字节数,避免把多字节字符从中间切断。
+function truncateBytes(s, maxBytes) {
+  const str = String(s == null ? '' : s);
+  let out = '';
+  let bytes = 0;
+  for (const ch of str) {
+    const chBytes = Buffer.byteLength(ch, 'utf8');
+    if (bytes + chBytes > maxBytes) break;
+    out += ch;
+    bytes += chBytes;
+  }
+  return out;
+}
+
 // 真实支付。参数与响应字段按微信支付云调用文档编写;商户号开通后的首次真机验证
 // 必须逐一核对(unifiedOrder 参数是 camelCase,query/refund/close 是 snake_case,
 // 这是官方接口的历史差异)。
@@ -34,7 +50,7 @@ const wxpayProvider = {
   name: 'wxpay',
   async unifiedOrder(order, ev) {
     const res = await cloud.cloudPay.unifiedOrder({
-      body: ((ev && ev.title) || '活动报名').slice(0, 60),
+      body: truncateBytes((ev && ev.title) || '活动报名', 120),
       outTradeNo: order.outTradeNo,
       spbillCreateIp: '127.0.0.1',
       subMchId: SUB_MCH_ID,
@@ -92,4 +108,4 @@ function getProvider() {
   return null;
 }
 
-module.exports = { toFen, getProvider };
+module.exports = { toFen, getProvider, truncateBytes };
