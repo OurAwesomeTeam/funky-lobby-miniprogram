@@ -73,12 +73,14 @@ async function testProviderByEnv() {
   // release 映射到 wxpay,但 subMchId 未配置时必须等同 disabled——配置缺失不能把
   // 线上推进半启用状态。
   useDb(createFakeDb({}), RELEASE_ENV);
-  assert.strictEqual(pay.getProvider(), null, 'subMchId 未配置时 release 应等同 disabled');
-  pay.config.subMchId = '1900009231';
+  const origSubMchId = pay.config.subMchId;
   try {
+    pay.config.subMchId = '';
+    assert.strictEqual(pay.getProvider(), null, 'subMchId 未配置时 release 应等同 disabled');
+    pay.config.subMchId = '1900009231';
     assert.strictEqual(pay.getProvider().name, 'wxpay', 'subMchId 配好后 release 走真实支付');
   } finally {
-    pay.config.subMchId = '';
+    pay.config.subMchId = origSubMchId;
   }
   useDb(createFakeDb({}), 'unknown-env');
   assert.strictEqual(pay.getProvider(), null, '未知环境必须视为 disabled');
@@ -101,6 +103,7 @@ async function testWxpayProviderApiShapes() {
     getWXContext: () => ({ OPENID: 'u1', ENV: RELEASE_ENV }),
     cloudPay: fakeCloudPay,
   }));
+  const origSubMchId2 = pay.config.subMchId;
   pay.config.subMchId = '1900009231';
   try {
     const provider = pay.getProvider();
@@ -135,7 +138,7 @@ async function testWxpayProviderApiShapes() {
     assert.ok(calls.closeOrder.nonce_str, 'closeOrder 必须带 nonce_str');
     assert.strictEqual(calls.closeOrder.out_trade_no, 'FLTEST1');
   } finally {
-    pay.config.subMchId = '';
+    pay.config.subMchId = origSubMchId2;
   }
 }
 

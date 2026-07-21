@@ -8,7 +8,7 @@ const { cloud } = require('./lib-db');
 
 // 运行配置。subMchId 是公众平台绑定的微信支付子商户号;单测经 config 注入。
 const config = {
-  subMchId: '',
+  subMchId: '1114310964', // 阔即(上海)餐饮管理有限公司 · Funky Lobby(公众平台已关联)
   providerByEnv: {
     'cloud1-d5gbek9nyfa557917': 'mock', // e2e 测试环境
     'funky-lobby-release-env-d3a9637e': 'wxpay',
