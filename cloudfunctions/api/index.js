@@ -32,9 +32,11 @@ exports.main = async (event) => {
   // welcome page's whoami does not pay the 1–3s cold start. No-op by design.
   if (event && /^timer$/i.test(event.Type || '')) return { code: 0, data: 'warm' };
 
-  // 微信支付回调:平台以支付结果报文直接调用本函数(无 domain 字段)。
+  // 微信支付回调:平台以支付/退款结果报文直接调用本函数(无 domain 字段)。
+  // 支付结果带 outTradeNo;退款结果的订单号在加密的 reqInfo 里,只需应答 errcode:0
+  // 防重复投递(退款状态由 registration.cancel/finalizeOrder 同步维护)。
   // handlePayNotify 内部会向微信侧查单核实,不信任报文本身。
-  if (event && !event.domain && event.outTradeNo && event.returnCode) {
+  if (event && !event.domain && event.returnCode && (event.outTradeNo || event.reqInfo || event.req_info)) {
     return require('./domain-order').handlePayNotify(event);
   }
 

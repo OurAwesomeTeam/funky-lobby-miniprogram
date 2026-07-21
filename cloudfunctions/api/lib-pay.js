@@ -1,17 +1,18 @@
 // 支付 provider seam — 微信支付「云调用」的统一出入口。三种 provider:
-//   wxpay    真实支付(cloudPay 云调用),商户号开通并绑定后才可用
+//   wxpay    真实支付(cloudPay 云调用),需要 config.subMchId 已配置
 //   mock     e2e/开发环境的内存模拟,不出网
-//   disabled 未开通支付的环境:事件的 payable 恒为 false,order.create 直接拒绝
-// 按运行环境(getWXContext().ENV)选择;把 release 切到真实支付只改 PROVIDER_BY_ENV
-// 一行 + 填 SUB_MCH_ID,再重新部署。
+//   disabled 未启用支付的环境:事件的 payable 恒为 false,order.create 直接拒绝
+// 按运行环境(getWXContext().ENV)选择。release 已映射到 wxpay,但 subMchId 未
+// 配置时等同 disabled——配置缺失不能把线上推进半启用状态。
 const { cloud } = require('./lib-db');
 
-// 商户号开通后填写(公众平台绑定的微信支付子商户号)。
-const SUB_MCH_ID = '';
-
-const PROVIDER_BY_ENV = {
-  'cloud1-d5gbek9nyfa557917': 'mock', // e2e 测试环境
-  'funky-lobby-release-env-d3a9637e': 'disabled', // 商户号开通后改 'wxpay'
+// 运行配置。subMchId 是公众平台绑定的微信支付子商户号;单测经 config 注入。
+const config = {
+  subMchId: '',
+  providerByEnv: {
+    'cloud1-d5gbek9nyfa557917': 'mock', // e2e 测试环境
+    'funky-lobby-release-env-d3a9637e': 'wxpay',
+  },
 };
 
 // priceAmount 字符串(元)→ 分。要求正数、最多两位小数;不合法返回 null。
@@ -25,6 +26,13 @@ function toFen(priceAmount) {
 function currentEnv() {
   const ctx = cloud.getWXContext() || {};
   return ctx.ENV || '';
+}
+
+// 云调用各接口必填的随机串(32 位)。
+function nonceStr() {
+  let s = '';
+  while (s.length < 32) s += Math.random().toString(36).slice(2);
+  return s.slice(0, 32).toUpperCase();
 }
 
 // 按 UTF-8 字节数截断到 maxBytes 以内(微信支付 body 字段上限 128 字节;中文
@@ -43,9 +51,11 @@ function truncateBytes(s, maxBytes) {
   return out;
 }
 
-// 真实支付。参数与响应字段按微信支付云调用文档编写;商户号开通后的首次真机验证
-// 必须逐一核对(unifiedOrder 参数是 camelCase,query/refund/close 是 snake_case,
-// 这是官方接口的历史差异)。
+// 真实支付。参数与响应字段已逐字核对官方文档(2026-07):unifiedOrder 入参为
+// camelCase 且 nonceStr/tradeType 必填;queryOrder/refund/closeOrder 入参为
+// snake_case 且 nonce_str 必填;refund 还必须带退款结果回调的 functionName/envId。
+// 响应字段大小写在文档中混用(returnCode 与 result_code/trade_state 并存),
+// 读取时两种拼写都认,防 SDK 版本差异。
 const wxpayProvider = {
   name: 'wxpay',
   async unifiedOrder(order, ev) {
@@ -53,34 +63,50 @@ const wxpayProvider = {
       body: truncateBytes((ev && ev.title) || '活动报名', 120),
       outTradeNo: order.outTradeNo,
       spbillCreateIp: '127.0.0.1',
-      subMchId: SUB_MCH_ID,
+      subMchId: config.subMchId,
       totalFee: order.amountFen,
       envId: currentEnv(),
       functionName: 'api', // 支付结果回调投递回网关,index.js 识别后路由到 handlePayNotify
+      nonceStr: nonceStr(),
+      tradeType: 'JSAPI',
     });
     if (!res || !res.payment) throw new Error('unified_order_failed');
     return { payment: res.payment };
   },
   async queryOrder(order) {
     const res = await cloud.cloudPay.queryOrder({
-      sub_mch_id: SUB_MCH_ID,
+      sub_mch_id: config.subMchId,
       out_trade_no: order.outTradeNo,
+      nonce_str: nonceStr(),
     });
-    const paid = !!res && res.returnCode === 'SUCCESS' && res.tradeState === 'SUCCESS';
-    return { paid, transactionId: (res && res.transactionId) || '' };
+    const okComm = !!res && (res.returnCode || res.return_code) === 'SUCCESS';
+    const state = res && (res.tradeState || res.trade_state);
+    return {
+      paid: okComm && state === 'SUCCESS',
+      transactionId: (res && (res.transactionId || res.transaction_id)) || '',
+    };
   },
   async refund(order) {
     const res = await cloud.cloudPay.refund({
-      sub_mch_id: SUB_MCH_ID,
+      sub_mch_id: config.subMchId,
+      nonce_str: nonceStr(),
       out_trade_no: order.outTradeNo,
       out_refund_no: order.outTradeNo + '-R1',
       total_fee: order.amountFen,
       refund_fee: order.amountFen,
+      envId: currentEnv(),
+      functionName: 'api', // 退款结果回调同样投递回网关(handlePayNotify 幂等消化)
     });
-    return !!res && res.returnCode === 'SUCCESS' && res.resultCode === 'SUCCESS';
+    return !!res
+      && (res.returnCode || res.return_code) === 'SUCCESS'
+      && (res.resultCode || res.result_code) === 'SUCCESS';
   },
   async closeOrder(order) {
-    await cloud.cloudPay.closeOrder({ sub_mch_id: SUB_MCH_ID, out_trade_no: order.outTradeNo });
+    await cloud.cloudPay.closeOrder({
+      sub_mch_id: config.subMchId,
+      out_trade_no: order.outTradeNo,
+      nonce_str: nonceStr(),
+    });
   },
 };
 
@@ -102,10 +128,11 @@ const mockProvider = {
 };
 
 function getProvider() {
-  const name = PROVIDER_BY_ENV[currentEnv()] || 'disabled';
+  const name = config.providerByEnv[currentEnv()] || 'disabled';
   if (name === 'mock') return mockProvider;
-  if (name === 'wxpay') return wxpayProvider;
+  // subMchId 未配置时 wxpay 等同 disabled,防止配置缺失下的半启用。
+  if (name === 'wxpay') return config.subMchId ? wxpayProvider : null;
   return null;
 }
 
-module.exports = { toFen, getProvider, truncateBytes };
+module.exports = { toFen, getProvider, truncateBytes, config };
