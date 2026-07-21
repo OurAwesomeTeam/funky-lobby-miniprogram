@@ -70,10 +70,73 @@ async function testProviderByEnv() {
   const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
   useDb(createFakeDb({}), E2E_ENV);
   assert.strictEqual(pay.getProvider().name, 'mock');
+  // release 映射到 wxpay,但 subMchId 未配置时必须等同 disabled——配置缺失不能把
+  // 线上推进半启用状态。
   useDb(createFakeDb({}), RELEASE_ENV);
-  assert.strictEqual(pay.getProvider(), null, 'release 商户号开通前 provider 应为 disabled(null)');
+  assert.strictEqual(pay.getProvider(), null, 'subMchId 未配置时 release 应等同 disabled');
+  pay.config.subMchId = '1900009231';
+  try {
+    assert.strictEqual(pay.getProvider().name, 'wxpay', 'subMchId 配好后 release 走真实支付');
+  } finally {
+    pay.config.subMchId = '';
+  }
   useDb(createFakeDb({}), 'unknown-env');
   assert.strictEqual(pay.getProvider(), null, '未知环境必须视为 disabled');
+}
+
+// 逐字段核对 wxpay provider 对云调用四个接口的参数形状(官方文档口径:
+// unifiedOrder 为 camelCase 且必填 nonceStr/tradeType;query/refund/close 为
+// snake_case 且必填 nonce_str;refund 还必须带退款回调 functionName/envId)。
+async function testWxpayProviderApiShapes() {
+  const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
+  const calls = {};
+  const fakeCloudPay = {
+    unifiedOrder: async (p) => { calls.unifiedOrder = p; return { returnCode: 'SUCCESS', payment: { prepay_id: 'p1' } }; },
+    queryOrder: async (p) => { calls.queryOrder = p; return { returnCode: 'SUCCESS', trade_state: 'SUCCESS', transaction_id: 'TX9' }; },
+    refund: async (p) => { calls.refund = p; return { returnCode: 'SUCCESS', result_code: 'SUCCESS' }; },
+    closeOrder: async (p) => { calls.closeOrder = p; return { returnCode: 'SUCCESS' }; },
+  };
+  libDb.setDatabase(createFakeDb({}));
+  libDb.setCloud(createFakeCloud({
+    getWXContext: () => ({ OPENID: 'u1', ENV: RELEASE_ENV }),
+    cloudPay: fakeCloudPay,
+  }));
+  pay.config.subMchId = '1900009231';
+  try {
+    const provider = pay.getProvider();
+    assert.strictEqual(provider.name, 'wxpay');
+    const order = { outTradeNo: 'FLTEST1', amountFen: 12000, status: 'pending' };
+
+    const uo = await provider.unifiedOrder(order, { title: 'DJ Night · 1999' });
+    assert.strictEqual(uo.payment.prepay_id, 'p1');
+    assert.strictEqual(calls.unifiedOrder.subMchId, '1900009231');
+    assert.strictEqual(calls.unifiedOrder.tradeType, 'JSAPI');
+    assert.strictEqual(calls.unifiedOrder.totalFee, 12000);
+    assert.ok(/^[A-Z0-9]{32}$/.test(calls.unifiedOrder.nonceStr), 'nonceStr 应为 32 位随机串');
+    assert.strictEqual(calls.unifiedOrder.envId, RELEASE_ENV);
+    assert.strictEqual(calls.unifiedOrder.functionName, 'api');
+
+    const q = await provider.queryOrder(order);
+    assert.strictEqual(q.paid, true);
+    assert.strictEqual(q.transactionId, 'TX9');
+    assert.strictEqual(calls.queryOrder.sub_mch_id, '1900009231');
+    assert.strictEqual(calls.queryOrder.out_trade_no, 'FLTEST1');
+    assert.ok(calls.queryOrder.nonce_str, 'queryOrder 必须带 nonce_str');
+
+    assert.strictEqual(await provider.refund(order), true);
+    assert.strictEqual(calls.refund.out_refund_no, 'FLTEST1-R1');
+    assert.strictEqual(calls.refund.total_fee, 12000);
+    assert.strictEqual(calls.refund.refund_fee, 12000);
+    assert.ok(calls.refund.nonce_str, 'refund 必须带 nonce_str');
+    assert.strictEqual(calls.refund.functionName, 'api');
+    assert.strictEqual(calls.refund.envId, RELEASE_ENV);
+
+    await provider.closeOrder(order);
+    assert.ok(calls.closeOrder.nonce_str, 'closeOrder 必须带 nonce_str');
+    assert.strictEqual(calls.closeOrder.out_trade_no, 'FLTEST1');
+  } finally {
+    pay.config.subMchId = '';
+  }
 }
 
 function paidEvent(over) {
@@ -403,7 +466,8 @@ async function testEventGetSweepsExpired() {
   await test('契约镜像一致且含 ORDER domain 与 orders 集合', testContractMirror);
   await test('金额换算:元字符串→分,非法输入返回 null', testToFen);
   await test('truncateBytes:按 UTF-8 字节数截断,不切碎多字节字符', testTruncateBytesLimitsByUtf8Length);
-  await test('provider 按环境选择:cloud1=mock,release/未知=disabled', testProviderByEnv);
+  await test('provider 按环境选择:cloud1=mock,release=wxpay(需 subMchId),未知=disabled', testProviderByEnv);
+  await test('wxpay provider 四接口参数形状与官方文档一致', testWxpayProviderApiShapes);
   await test('finalize:订单转 paid、报名转 active,幂等', testFinalizePaid);
   await test('finalize:名额已释放则自动退款(paid_but_released)', testFinalizeReleased);
   await test('finalize:退款失败后的重试结果一致并补做退款', testFinalizeReleasedRefundRetry);
