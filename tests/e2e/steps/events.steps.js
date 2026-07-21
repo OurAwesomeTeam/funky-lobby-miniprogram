@@ -10,6 +10,7 @@ const {
   tap,
   callCloudRaw,
   autoConfirmModals,
+  helper,
 } = require('../harness');
 const { gotoScreen } = require('./common.steps');
 const { waitForSelector, waitForOverlay, parseTitleList } = require('./support');
@@ -726,4 +727,90 @@ Then(/^我应看到空状态 "([^"]*)"$/, async (world, text) => {
 
 Then(/^我应看到按钮 "去发现"$/, async (world) => {
   await waitForSelector(world.page, '.fl-empty .fl-cta', '「去发现」按钮');
+});
+
+// ───────────────────────── 活动付费报名 ─────────────────────────
+
+Then(/^报名确认按钮应显示 "([^"]*)"$/, async (world, label) => {
+  const el = await waitForSelector(world.page, '[data-testid="register-confirm-button"]', '报名确认按钮');
+  const text = (await el.text()).replace(/\s+/g, '');
+  assert(text.indexOf(label.replace(/\s+/g, '')) !== -1, `确认按钮应含「${label}」,实际「${text}」`);
+});
+
+Given(/^我为 "([^"]*)" 创建了一笔未支付订单$/, async (world, title) => {
+  // 'bare':同一份 7 活动数据集但不预置任何报名,占座数学干净。
+  if (world.seed.designFixture === undefined) world.mergeSeed({ designFixture: 'bare' });
+  await world.ensureSeeded();
+  const snap = await snapshot(world.miniProgram, world.envId);
+  const event = eventByTitle(snap, title);
+  const res = await callCloudRaw(world.miniProgram, 'order', {
+    action: 'create', eventId: event._id, userSnapshot: { nickName: 'Kai 凯' },
+  });
+  assert(res && res.code === 0, `下单失败:${JSON.stringify(res)}`);
+  world.vars.order = res.data;
+  world.vars.detailEvent = event;
+  world.vars.goingBefore = event.going;
+});
+
+When(/^我取消该笔订单$/, async (world) => {
+  assert(world.vars.order, '缺少订单上下文');
+  const res = await callCloudRaw(world.miniProgram, 'order', { action: 'cancel', orderId: world.vars.order.orderId });
+  assert(res && res.code === 0, `取消订单失败:${JSON.stringify(res)}`);
+});
+
+When(/^该订单超时后有人再次查询活动详情$/, async (world) => {
+  await helper(world.miniProgram, world.envId, 'expireOrders');
+  const res = await callCloudRaw(world.miniProgram, 'event', { action: 'get', id: world.vars.detailEvent._id });
+  assert(res && res.code === 0, `event.get 失败:${JSON.stringify(res)}`);
+});
+
+Then(/^数据库中该订单应为(已取消|已过期)且无占座报名残留$/, async (world, stateZh) => {
+  const expected = stateZh === '已取消' ? 'cancelled' : 'expired';
+  const snap = await snapshot(world.miniProgram, world.envId);
+  const order = (snap.orders || []).find((o) => o._id === world.vars.order.orderId);
+  assert(order, '快照中找不到该订单');
+  assert.strictEqual(order.status, expected, `订单状态应为 ${expected},实际 ${order.status}`);
+  const eventId = world.vars.detailEvent._id;
+  assert(
+    !(snap.registrations || []).some((r) => r.eventId === eventId && (r.status === 'pending' || r.status === 'active')),
+    '仍有占座/生效的报名残留',
+  );
+  const ev = (snap.events || []).find((e) => e._id === eventId);
+  assert.strictEqual(ev.going, world.vars.goingBefore, `going 应回落到 ${world.vars.goingBefore},实际 ${ev.going}`);
+});
+
+Then(/^数据库中该活动应有我的已支付订单与生效报名$/, async (world) => {
+  const eventId = world.vars.detailEvent && world.vars.detailEvent._id;
+  assert(eventId, '缺少活动上下文(须先经"我在 X 的报名页")');
+  const snap = await snapshot(world.miniProgram, world.envId);
+  const order = (snap.orders || []).find((o) => o.eventId === eventId && o.status === 'paid');
+  assert(order, '应存在已支付订单');
+  assert.strictEqual(order.provider, 'mock', 'cloud1 应走 mock provider');
+  const reg = (snap.registrations || []).find((r) => r.eventId === eventId && r.status === 'active');
+  assert(reg, '应存在 active 报名');
+  assert.strictEqual(reg.orderId, order._id, '报名应关联该订单');
+  world.vars.paidOrderId = order._id;
+  world.vars.registeredEventId = eventId;
+});
+
+When(/^我从详情页取消该活动的报名$/, async (world) => {
+  const eventId = world.vars.registeredEventId;
+  assert(eventId, '缺少已报名活动上下文');
+  const page = await relaunch(world.miniProgram, `/pages/detail/detail?id=${eventId}`);
+  await waitForData(page, (d) => d.ev && d.ev.registered === true, '详情页已报名状态');
+  await autoConfirmModals(world.miniProgram);
+  await tap(page, '[data-testid="detail-cancel-button"]');
+  await waitForRoute(world.miniProgram, '/pages/success/success', 15000);
+  world.page = page;
+});
+
+Then(/^数据库中该订单应为已退款且报名已取消$/, async (world) => {
+  const snap = await snapshot(world.miniProgram, world.envId);
+  const order = (snap.orders || []).find((o) => o._id === world.vars.paidOrderId);
+  assert(order, '快照中找不到已支付订单');
+  assert.strictEqual(order.status, 'refunded', `订单状态应为 refunded,实际 ${order.status}`);
+  assert(
+    !(snap.registrations || []).some((r) => r.eventId === world.vars.registeredEventId && r.status === 'active'),
+    '仍有 active 报名',
+  );
 });

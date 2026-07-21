@@ -42,7 +42,7 @@
 
 ### 2.3 暂不在本期范围
 - 实时聊天 / IM（匹配后聊天）。
-- 支付（付费活动目前只展示价格文案）。
+- 支付的 release 启用（商户号开通、provider 切 `wxpay`）——链路已实现，见 `docs/superpowers/specs/2026-07-10-wechat-pay-event-registration-design.md`。
 - 消息推送 / 订阅消息（当前后台消息为云端聚合，不做推送）。
 - 复杂的内容审核机器流程（保留管理员手动 `flag` 字段）。
 
@@ -372,7 +372,7 @@ function callFn(name, payload) {
 
 ## 9. 待产品确认的问题
 
-1. **付费活动**：`price` 含 `¥88`/`PWYC`——本期是否接入微信支付，还是仅展示？（建议本期仅展示）
+1. **付费活动**：`price` 含 `¥88`/`PWYC`——本期是否接入微信支付，还是仅展示？（已决策：接入，本期完成；详见设计文档 `docs/superpowers/specs/2026-07-10-wechat-pay-event-registration-design.md`（部署与启用清单在其第 8 节））
 2. **收到的喜欢是否露出来源**：匿名计数 vs 可见"谁喜欢我"。影响 F-L2 与隐私。
 3. **每人是否只能一份心动资料**：当前假设一人一份（按 `_openid` upsert）。
 4. **活动删除策略**：硬删 vs 软删（有 active 报名时禁止硬删？）。

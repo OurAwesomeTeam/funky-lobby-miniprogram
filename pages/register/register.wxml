@@ -72,7 +72,7 @@
 
   <view class="fl-cta-bar">
     <view class="fl-cta" style="height:62px;font-size:16px;letter-spacing:0.22em;" data-testid="register-confirm-button" bindtap="confirm">
-      确认报名 · Confirm <fl-icon name="flower" size="14" color="#000000"></fl-icon>
+      {{ev.payable ? '支付并报名 ¥' + ev.priceAmount : '确认报名 · Confirm'}} <fl-icon name="flower" size="14" color="#000000"></fl-icon>
     </view>
   </view>
 

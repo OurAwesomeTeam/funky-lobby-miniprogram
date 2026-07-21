@@ -60,10 +60,12 @@ module.exports = {
     const eventReq = api.getEvent(this.eventId);
     const favsReq = api.listFavorites();
     const venueReq = api.getVenueSettings();
-    const registeredReq = api.isRegistered(this.eventId).catch(() => false);
-    Promise.all([eventReq, favsReq, venueReq, registeredReq]).then(([ev, favs, venue, registered]) => {
+    const registeredReq = api.registrationStatus(this.eventId).catch(() => ({ registered: false }));
+    Promise.all([eventReq, favsReq, venueReq, registeredReq]).then(([ev, favs, venue, status]) => {
       if (!ev) return;
-      ev = Object.assign({}, ev, { registered: !!registered });
+      const s = status || {};
+      ev = Object.assign({}, ev, { registered: !!s.registered });
+      this._paidReg = !!s.paidOrder;
       const dateChip = (ev.shortDate || '').replace('月', '.').replace('日', '');
       const priceSub = ev.price === 'FREE' ? '免费入场' : (ev.price === 'PWYC' ? 'Pay What You Can' : '门票');
       // 已结束活动(状态 completed 或日期早于今天)不可报名:底部 CTA 切换为禁用的"已结束"。
@@ -107,9 +109,14 @@ module.exports = {
   cancelRegister() {
     const ev = this.data.ev;
     if (!ev) return;
+    // 退款提示按这次报名是否关联已支付订单判定(而非活动当前是否 payable):
+    // 活动上线后从免费/PWYC 切到付费,老报名没有 orderId,不该被误判为已支付。
+    const paid = !!this._paidReg;
     wx.showModal({
       title: '取消报名',
-      content: '确定要取消「' + ev.title + '」的报名吗？',
+      content: paid
+        ? '取消后票款将原路退回，确定要取消「' + ev.title + '」的报名吗？'
+        : '确定要取消「' + ev.title + '」的报名吗？',
       confirmText: '取消报名', confirmColor: '#d9534f', cancelText: '再想想',
       success: (r) => {
         if (!r.confirm) return;
@@ -120,7 +127,12 @@ module.exports = {
             wx.hideLoading();
             overlayRouter.replace('/pages/success/success?id=' + ev.id + '&mode=cancel');
           })
-          .catch((e) => { wx.hideLoading(); wx.showToast({ title: (e && e.msg) || '取消失败', icon: 'none' }); });
+          .catch((e) => {
+            wx.hideLoading();
+            const msg = e && e.msg;
+            const text = msg === 'refund_failed' ? '退款失败，请稍后重试或联系主办方' : (msg || '取消失败');
+            wx.showToast({ title: text, icon: 'none' });
+          });
       },
     });
   },
