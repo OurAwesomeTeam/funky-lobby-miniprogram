@@ -295,9 +295,17 @@ async function testOrderCreateRejects() {
   res = await orderDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
   assert.strictEqual(res.msg, 'invalid_price');
 
-  useDb(seedEventOnlyDb(), RELEASE_ENV); // disabled 环境
-  res = await orderDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
-  assert.strictEqual(res.msg, 'pay_unavailable');
+  // disabled 场景:release 已映射 wxpay,显式清空 subMchId 构造「未配置=等同 disabled」。
+  const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
+  const origSubMchId = pay.config.subMchId;
+  useDb(seedEventOnlyDb(), RELEASE_ENV);
+  pay.config.subMchId = '';
+  try {
+    res = await orderDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+    assert.strictEqual(res.msg, 'pay_unavailable');
+  } finally {
+    pay.config.subMchId = origSubMchId;
+  }
 
   const db = useDb(seedEventOnlyDb({ capacity: 1, going: 1 }), E2E_ENV); // 满员
   res = await orderDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
@@ -384,10 +392,18 @@ async function testRegistrationCreateBlocksPayable() {
   const res = await regDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
   assert.strictEqual(res.msg, 'payment_required');
 
-  const db = useDb(seedEventOnlyDb(), RELEASE_ENV); // provider disabled → 保持现状
-  const okRes = await regDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
-  assert.strictEqual(okRes.code, 0, 'disabled 环境付费活动应仍可直接报名(现状)');
-  assert.strictEqual(db.__store.registrations[0].status, 'active');
+  // disabled 场景:显式清空 subMchId(release 已映射 wxpay)→ 保持免密报名现状。
+  const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
+  const origSubMchId = pay.config.subMchId;
+  const db = useDb(seedEventOnlyDb(), RELEASE_ENV);
+  pay.config.subMchId = '';
+  try {
+    const okRes = await regDomain().actions.create({ eventId: 'evt-paid' }, { OPENID: 'u1' });
+    assert.strictEqual(okRes.code, 0, 'disabled 环境付费活动应仍可直接报名(现状)');
+    assert.strictEqual(db.__store.registrations[0].status, 'active');
+  } finally {
+    pay.config.subMchId = origSubMchId;
+  }
 }
 
 async function testRegistrationCancelRefunds() {
@@ -467,9 +483,17 @@ async function testEventPayableFlag() {
   const list = await eventDomain().actions.list({}, { OPENID: 'u1' });
   assert.ok(list.data.every((e) => typeof e.payable === 'boolean'), 'list 每条都应带 payable');
 
+  // disabled 场景:显式清空 subMchId(release 已映射 wxpay)→ payable 恒 false。
+  const pay2 = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
+  const origSubMchId2 = pay2.config.subMchId;
   useDb(createFakeDb({ users: [], events: [paidEvent()] }), RELEASE_ENV);
-  res = await eventDomain().actions.get({ id: 'evt-paid' });
-  assert.strictEqual(res.data.payable, false, 'disabled 环境 payable 恒为 false');
+  pay2.config.subMchId = '';
+  try {
+    res = await eventDomain().actions.get({ id: 'evt-paid' });
+    assert.strictEqual(res.data.payable, false, 'disabled 环境 payable 恒为 false');
+  } finally {
+    pay2.config.subMchId = origSubMchId2;
+  }
 }
 
 async function testEventGetSweepsExpired() {
