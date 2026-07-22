@@ -109,7 +109,7 @@ async function testWxpayProviderApiShapes() {
   const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
   const calls = {};
   const fakeCloudPay = {
-    unifiedOrder: async (p) => { calls.unifiedOrder = p; return { returnCode: 'SUCCESS', payment: { prepay_id: 'p1' } }; },
+    unifiedOrder: async (p) => { calls.unifiedOrder = p; return { returnCode: 'SUCCESS', payment: { appId: 'wxapp', timeStamp: '1', nonceStr: 'N', package: 'prepay_id=wx123', signType: 'MD5', paySign: 'S' } }; },
     queryOrder: async (p) => { calls.queryOrder = p; return { returnCode: 'SUCCESS', trade_state: 'SUCCESS', transaction_id: 'TX9' }; },
     refund: async (p) => { calls.refund = p; return { returnCode: 'SUCCESS', result_code: 'SUCCESS' }; },
     closeOrder: async (p) => { calls.closeOrder = p; return { returnCode: 'SUCCESS' }; },
@@ -127,7 +127,7 @@ async function testWxpayProviderApiShapes() {
     const order = { outTradeNo: 'FLTEST1', amountFen: 12000, status: 'pending' };
 
     const uo = await provider.unifiedOrder(order, { title: 'DJ Night · 1999' });
-    assert.strictEqual(uo.payment.prepay_id, 'p1');
+    assert.strictEqual(uo.payment.package, 'prepay_id=wx123');
     assert.strictEqual(calls.unifiedOrder.subMchId, '1900009231');
     assert.strictEqual(calls.unifiedOrder.tradeType, 'JSAPI');
     assert.strictEqual(calls.unifiedOrder.totalFee, 12000);
@@ -155,6 +155,38 @@ async function testWxpayProviderApiShapes() {
     assert.strictEqual(calls.closeOrder.out_trade_no, 'FLTEST1');
   } finally {
     pay.config.subMchId = origSubMchId2;
+  }
+}
+
+// unifiedOrder 通信成功但业务失败时,SDK 仍会拼出 package 为空 prepay 的 payment
+// (真机已复现:JSAPI 收到空 package 报「缺少参数: total_fee」)。provider 必须把它
+// 判为失败并把 err_code/err_code_des 抛出来,而不是把空参数放给客户端。
+async function testWxpayUnifiedOrderRejectsEmptyPrepay() {
+  const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
+  libDb.setDatabase(createFakeDb({}));
+  libDb.setCloud(createFakeCloud({
+    getWXContext: () => ({ OPENID: 'u1', ENV: RELEASE_ENV }),
+    cloudPay: {
+      unifiedOrder: async () => ({
+        returnCode: 'SUCCESS',
+        payment: {
+          appId: 'wxapp', timeStamp: '1', nonceStr: 'N', package: 'prepay_id=',
+          signType: 'MD5', paySign: 'S', result_code: 'FAIL',
+          err_code: 'NOAUTH', err_code_des: '商户无此接口权限',
+        },
+      }),
+    },
+  }));
+  const origSub = pay.config.subMchId;
+  pay.config.subMchId = '1900009231';
+  try {
+    await assert.rejects(
+      () => pay.getProvider().unifiedOrder({ outTradeNo: 'FLX', amountFen: 10 }, { title: 'T' }),
+      (e) => /unified_order_failed/.test(e.message) && /NOAUTH/.test(e.message) && /商户无此接口权限/.test(e.message),
+      '空 prepay 必须抛错并带业务错误码',
+    );
+  } finally {
+    pay.config.subMchId = origSub;
   }
 }
 
@@ -512,6 +544,7 @@ async function testEventGetSweepsExpired() {
   await test('provider 按环境选择:cloud1=mock,release=wxpay(需 subMchId),未知=disabled', testProviderByEnv);
   await test('wxpay provider 四接口参数形状与官方文档一致', testWxpayProviderApiShapes);
   await test('回调场景无 WX 上下文时 provider 按 TCB_ENV 回退选择', testProviderEnvFallbackForCallbacks);
+  await test('unifiedOrder 空 prepay 判为业务失败并抛出错误码', testWxpayUnifiedOrderRejectsEmptyPrepay);
   await test('finalize:订单转 paid、报名转 active,幂等', testFinalizePaid);
   await test('finalize:名额已释放则自动退款(paid_but_released)', testFinalizeReleased);
   await test('finalize:退款失败后的重试结果一致并补做退款', testFinalizeReleasedRefundRetry);

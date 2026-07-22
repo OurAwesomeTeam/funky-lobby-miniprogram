@@ -72,8 +72,23 @@ const wxpayProvider = {
       nonceStr: nonceStr(),
       tradeType: 'JSAPI',
     });
-    if (!res || !res.payment) throw new Error('unified_order_failed');
-    return { payment: res.payment };
+    // 通信成功但业务失败时,SDK 仍会拼出 package 为空 prepay 的 payment 对象;
+    // 空 package 传给 wx.requestPayment 会报误导性的「缺少参数: total_fee」。
+    // 这里以「package 含非空 prepay_id」为成功判据,失败时把业务错误码抛出来
+    // (console.error 落函数日志,供排查商户配置类问题)。
+    const payment = res && res.payment;
+    const prepayOk = !!payment && /^prepay_id=.+/.test(String(payment.package || ''));
+    if (!prepayOk) {
+      const detail = JSON.stringify({
+        returnCode: res && (res.returnCode || res.return_code),
+        resultCode: (res && (res.resultCode || res.result_code)) || (payment && (payment.resultCode || payment.result_code)),
+        errCode: (res && (res.errCode || res.err_code)) || (payment && (payment.errCode || payment.err_code)),
+        errCodeDes: (res && (res.errCodeDes || res.err_code_des)) || (payment && (payment.errCodeDes || payment.err_code_des)),
+      });
+      console.error('[pay] unifiedOrder 业务失败:', detail);
+      throw new Error('unified_order_failed: ' + detail);
+    }
+    return { payment };
   },
   async queryOrder(order) {
     const res = await cloud.cloudPay.queryOrder({
