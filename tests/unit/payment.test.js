@@ -86,6 +86,22 @@ async function testProviderByEnv() {
   assert.strictEqual(pay.getProvider(), null, '未知环境必须视为 disabled');
 }
 
+// 支付回调/控制台调用没有微信调用方上下文,getWXContext().ENV 为空;provider 选择
+// 必须回退到 SCF 注入的环境变量(TCB_ENV/SCF_NAMESPACE),否则回调里选不到 provider、
+// 迟到支付对账失效。
+async function testProviderEnvFallbackForCallbacks() {
+  const pay = require(path.join(ROOT, 'cloudfunctions/api/lib-pay.js'));
+  libDb.setDatabase(createFakeDb({}));
+  libDb.setCloud(createFakeCloud({ getWXContext: () => ({}) })); // 无 ENV(回调场景)
+  const origTcb = process.env.TCB_ENV;
+  try {
+    process.env.TCB_ENV = E2E_ENV;
+    assert.strictEqual(pay.getProvider().name, 'mock', '无 WX 上下文时应回退 TCB_ENV 选 provider');
+  } finally {
+    if (origTcb === undefined) delete process.env.TCB_ENV; else process.env.TCB_ENV = origTcb;
+  }
+}
+
 // 逐字段核对 wxpay provider 对云调用四个接口的参数形状(官方文档口径:
 // unifiedOrder 为 camelCase 且必填 nonceStr/tradeType;query/refund/close 为
 // snake_case 且必填 nonce_str;refund 还必须带退款回调 functionName/envId)。
@@ -471,6 +487,7 @@ async function testEventGetSweepsExpired() {
   await test('truncateBytes:按 UTF-8 字节数截断,不切碎多字节字符', testTruncateBytesLimitsByUtf8Length);
   await test('provider 按环境选择:cloud1=mock,release=wxpay(需 subMchId),未知=disabled', testProviderByEnv);
   await test('wxpay provider 四接口参数形状与官方文档一致', testWxpayProviderApiShapes);
+  await test('回调场景无 WX 上下文时 provider 按 TCB_ENV 回退选择', testProviderEnvFallbackForCallbacks);
   await test('finalize:订单转 paid、报名转 active,幂等', testFinalizePaid);
   await test('finalize:名额已释放则自动退款(paid_but_released)', testFinalizeReleased);
   await test('finalize:退款失败后的重试结果一致并补做退款', testFinalizeReleasedRefundRetry);

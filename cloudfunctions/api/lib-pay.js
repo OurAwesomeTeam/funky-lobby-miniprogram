@@ -24,8 +24,10 @@ function toFen(priceAmount) {
 }
 
 function currentEnv() {
+  // getWXContext().ENV 只在小程序客户端调用时存在;支付/退款回调与控制台调用没有
+  // 微信调用方上下文,必须回退到 SCF 注入的环境变量,否则回调里选不到 provider。
   const ctx = cloud.getWXContext() || {};
-  return ctx.ENV || '';
+  return ctx.ENV || process.env.TCB_ENV || process.env.SCF_NAMESPACE || '';
 }
 
 // 云调用各接口必填的随机串(32 位)。
