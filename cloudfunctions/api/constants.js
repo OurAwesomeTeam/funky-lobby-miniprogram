@@ -14,6 +14,7 @@ const DOMAINS = {
   HEART: 'heart',
   LIKE: 'like',
   REGISTRATION: 'registration',
+  INVITE: 'invite',
   ORDER: 'order',
 };
 
@@ -28,6 +29,7 @@ const DOMAIN_OF = {
   heartProfile: DOMAINS.HEART,
   like: DOMAINS.LIKE,
   registration: DOMAINS.REGISTRATION,
+  invite: DOMAINS.INVITE,
   order: DOMAINS.ORDER,
 };
 

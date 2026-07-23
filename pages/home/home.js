@@ -16,6 +16,8 @@ const session = require('../../utils/session.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 // App 级庆祝层 store:home 全程挂载,激活它让"对方回赞"的检测在任何界面都常驻。
 const matchStore = require('../../utils/heart-match-store.js').getSharedHeartMatchStore();
+// App 级约会邀约 store:home 挂载后执行每次启动一次的邀约检查(决议 10,拉取式)。
+const inviteStore = require('../../utils/date-invite-store.js').getSharedDateInviteStore();
 const OVERLAY_DURATION = 260;
 // 左缘右滑返回:松手时向右拖动达到该距离(px)才提交返回,否则回弹。
 const OVERLAY_EDGE_COMMIT_PX = 70;
@@ -62,6 +64,9 @@ Page({
       this.activateCurrent();
       // openid 就绪后激活 app 级庆祝层检测(attitudes watch 全程常驻)。
       this.activateMatchStore();
+      // 启动检查(每次启动一次,app.bootstrap 重置):待回应邀约弹 respond、
+      // 已确认未看过弹约成页,多条改开邀请列表(决议 10)。
+      inviteStore.launchCheck();
     });
   },
 
@@ -72,6 +77,7 @@ Page({
       this.syncAccessView();
       this.activateCurrent();
       this.activateMatchStore();
+      inviteStore.launchCheck();
     }
   },
 

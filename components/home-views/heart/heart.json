@@ -4,7 +4,6 @@
   "usingComponents": {
     "fl-icon": "/components/icon/icon",
     "fl-topbar": "/components/topbar/topbar",
-    "heart-subnav": "/components/heart-subnav/heart-subnav",
     "profile-detail": "/components/profile-detail/profile-detail"
   }
 }

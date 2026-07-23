@@ -3,6 +3,7 @@ require('./common.steps');
 require('./events.steps');
 require('./profile.steps');
 require('./heart.steps');
+require('./invites.steps');
 require('./admin.steps');
 require('./ui.steps');
 require('./visual.steps');

@@ -8,8 +8,8 @@
 
     <view class="fl-metric-grid fl-metric-grid--quad fl-metric-grid--3up">
       <view class="fl-metric"><text class="fl-metric__num">{{profiles.length}}</text><text class="fl-metric__label">Profiles</text><text class="fl-metric__sub">用户资料</text></view>
-      <view class="fl-metric"><text class="fl-metric__num">{{totalLikes}}</text><text class="fl-metric__label">Likes</text><text class="fl-metric__sub">当前有效喜欢</text></view>
-      <view class="fl-metric fl-metric--clickable"><text class="fl-metric__num">{{totalMatches}}</text><text class="fl-metric__label">Matches</text><text class="fl-metric__sub">明细 ↓</text></view>
+      <view class="fl-metric"><text class="fl-metric__num">{{todayLikes}}</text><text class="fl-metric__label">Likes</text><text class="fl-metric__sub">今日心动</text></view>
+      <view class="fl-metric fl-metric--clickable"><text class="fl-metric__num">{{totalMatches}}</text><text class="fl-metric__label">Matches</text><text class="fl-metric__sub">互相心动 · 明细 ↓</text></view>
     </view>
 
     <view class="fl-section">

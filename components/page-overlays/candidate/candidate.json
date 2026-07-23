@@ -2,6 +2,7 @@
   "component": true,
   "usingComponents": {
     "fl-icon": "/components/icon/icon",
-    "profile-detail": "/components/profile-detail/profile-detail"
+    "profile-detail": "/components/profile-detail/profile-detail",
+    "date-overlay": "/components/date-overlay/date-overlay"
   }
 }

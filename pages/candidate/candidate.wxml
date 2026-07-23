@@ -24,9 +24,24 @@
     <view style="height:140px;"></view>
   </scroll-view>
 
-  <!-- Floating bottom bar — same yellow 返回 pill as the deck's matched detail -->
+  <!-- Floating bottom bar. 2026-07 设计更新(Phase 3 邀约):matched 为双 pill
+       (返回 + 邀请约会/查看约会,右 pill 文案随是否有进行中邀约切换);
+       liked 仍是单个黄色返回 pill。 -->
   <view
-    wx:if="{{relation === 'matched' || relation === 'liked'}}"
+    wx:if="{{relation === 'matched'}}"
+    class="fl-heart-float-actions fl-heart-float-actions--trio fl-heart-float-actions--matched-detail fl-heart-float-actions--pair"
+  >
+    <view class="fl-heart-pill fl-heart-pill--back" data-testid="candidate-back-pill" bindtap="backFromDetail">
+      <fl-icon name="back" size="18" color="#F2C12E" stroke-width="1.8"></fl-icon>
+      <text>返回</text>
+    </view>
+    <view class="fl-heart-pill fl-heart-pill--mutual" data-testid="candidate-date-pill" bindtap="onDatePill">
+      <fl-icon name="calendar" size="18" color="#000000" stroke-width="1.8"></fl-icon>
+      <text>{{datePillLabel}}</text>
+    </view>
+  </view>
+  <view
+    wx:elif="{{relation === 'liked'}}"
     class="fl-heart-float-actions fl-heart-float-actions--trio fl-heart-float-actions--matched-detail fl-heart-float-actions--pair"
   >
     <view class="fl-heart-pill fl-heart-pill--mutual" data-testid="candidate-back-pill" bindtap="backFromDetail">
@@ -42,4 +57,7 @@
       <fl-icon name="heart-filled" size="26" color="#000000"></fl-icon>
     </view>
   </view>
+
+  <!-- 约会邀约浮层(z-950):candidate 可作为独立路由打开,自带宿主。 -->
+  <date-overlay id="date-overlay"></date-overlay>
 </view>

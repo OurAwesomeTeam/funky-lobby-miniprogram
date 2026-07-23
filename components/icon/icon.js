@@ -34,6 +34,7 @@ const STROKE = {
   'gender-non-binary': '<circle cx="11" cy="11.2" r="3.6"/><path d="M13.5 8.7l4.3-4.3M15.5 4.4h2.3v2.3M11 14.8v5M8.4 17.3h5.2"/>',
   edit: '<path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
   sparkle: '<path d="M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8L12 3z"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
   trash: '<path d="M4.5 7h15M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5"/>',
   bookmark: '<path d="M6 4h12v17l-6-4-6 4V4z"/>',
   eye: '<path d="M2.5 12s3.5-7 9.5-7 9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/>',

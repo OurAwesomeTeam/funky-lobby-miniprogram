@@ -6,6 +6,7 @@ const { ok, fail } = require('./lib-respond');
 const { requireAdmin } = require('./lib-auth');
 const { ensureUser } = require('./lib-users');
 const { COLLECTIONS } = require('./lib-schema');
+const { serverToday } = require('./lib-now');
 const pay = require('./lib-pay');
 
 const regs = () => db.collection(COLLECTIONS.REGISTRATIONS);
@@ -27,12 +28,17 @@ async function create(event, ctx) {
     await ensureUser(ctx.OPENID, { profile }).catch(() => null);
   }
 
+  // ADR 0003 废除手动 complete 后活动永远停在 published,「已结束不可报名」必须有
+  // 服务端闸门(客户端只是藏入口,直调云函数仍可达):活动日已过即拒绝。
+  const today = await serverToday();
+
   try {
     const res = await db.runTransaction(async (t) => {
       const evDoc = await t.collection(COLLECTIONS.EVENTS).doc(eventId).get();
       const ev = evDoc.data;
       if (!ev) throw 'not_found';
       if (ev.status !== 'published') throw 'not_open';
+      if (ev.date && ev.date < today) throw 'event_ended';
       // 付费活动在支付可用的环境必须走 order.create;这里封住绕过支付的直接报名。
       if (ev.priceMode === 'paid' && payRequired) throw 'payment_required';
       const cap = ev.capacity || 0;
@@ -53,6 +59,7 @@ async function create(event, ctx) {
     const reason = typeof err === 'string' ? err : (err && err.message);
     if (reason === 'full') return fail(409, 'full');
     if (reason === 'not_open') return fail(409, 'not_open');
+    if (reason === 'event_ended') return fail(409, 'event_ended');
     if (reason === 'not_found') return fail(404, 'not_found');
     if (reason === 'payment_required') return fail(409, 'payment_required');
     throw err;

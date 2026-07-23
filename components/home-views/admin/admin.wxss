@@ -43,3 +43,41 @@
   text-transform: none;
   line-height: 1;
 }
+
+/* ── Command Desk hero(设计 fl-admin-hero,40px display 大标题 + 右上日期) ── */
+.fl-admin-hero { padding: 18px var(--fl-pad-x) 14px; }
+.fl-admin-hero .fl-hero__eyebrow { margin-bottom: 12px; }
+.fl-admin-hero__date { margin-left: auto; font-size: 10px; letter-spacing: 0.22em; color: var(--fl-screen-soft); }
+.fl-admin-hero__display { font-family: var(--fl-font-display); font-size: 40px; line-height: 0.92; letter-spacing: 0.01em; color: var(--fl-screen-fg); margin-bottom: 4px; }
+.fl-admin-hero__zh { font-family: var(--fl-font-zh); font-size: 16px; letter-spacing: 0.06em; color: var(--fl-screen-soft); }
+
+/* ── Up Next 焦点卡(设计 fl-spotlight,房卡造型 18/18/18/4 圆角;
+      color-mix 渐变降级为等值 rgba,与遗留样式的降级惯例一致) ── */
+.fl-spotlight {
+  display: block;
+  margin: 16px var(--fl-pad-x) 4px;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--fl-screen-rule);
+  border-radius: 18px 18px 18px 4px;
+  background: linear-gradient(155deg, rgba(242, 193, 46, 0.14), transparent 62%), var(--fl-screen-elev);
+  color: var(--fl-screen-fg);
+  position: relative;
+  overflow: hidden;
+}
+.fl-spotlight__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.fl-spotlight__eyebrow { font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--fl-yellow); }
+.fl-spotlight__title { font-family: var(--fl-font-display); font-size: 26px; line-height: 1.02; letter-spacing: 0.01em; color: var(--fl-screen-fg); margin-bottom: 6px; }
+.fl-spotlight__when { font-family: var(--fl-font-zh-body); font-size: 12px; letter-spacing: 0.04em; color: var(--fl-screen-soft); margin-bottom: 14px; }
+.fl-spotlight__cap { display: flex; align-items: center; gap: 12px; }
+.fl-spotlight__bar { flex: 1; height: 6px; border-radius: 999px; background: var(--fl-screen-faint); overflow: hidden; }
+.fl-spotlight__bar-fill { display: block; height: 100%; border-radius: 999px; background: var(--fl-yellow); transition: width 0.4s ease-out; }
+.fl-spotlight__capnum { flex-shrink: 0; font-weight: 700; font-size: 13px; letter-spacing: 0.02em; color: var(--fl-screen-fg); }
+.fl-spotlight__capnum-total { color: var(--fl-screen-mute); font-weight: 600; }
+
+/* ── 全宽新建 CTA(设计 fl-admin-newcta / fl-cta--new) ── */
+.fl-admin-newcta { padding: 4px var(--fl-pad-x) 14px; }
+.fl-cta--new { height: 56px; font-size: 15px; border-radius: 14px; }
+
+/* 「活动列表」表头的「+ 新建」放大(设计把它从 10px 提到 22px)。
+   双类选择器压过同文件 .fl-section__head--workbench .fl-link-btn 的 10px 规则。 */
+.fl-section__head--workbench .fl-link-btn--newbig { font-size: 22px; letter-spacing: 0.04em; text-transform: none; }

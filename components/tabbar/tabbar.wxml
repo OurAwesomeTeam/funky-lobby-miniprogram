@@ -4,6 +4,7 @@
     wx:key="id"
     class="fl-tabbar__item {{item.id === active ? 'fl-tabbar__item--active' : ''}}"
     data-id="{{item.id}}"
+    data-testid="tabbar-{{item.id}}"
     bindtap="onTap">
     <fl-icon name="{{item.icon}}" size="{{item.size}}" color="#F2C12E"></fl-icon>
   </view>

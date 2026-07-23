@@ -166,10 +166,26 @@ async function adminProfileStats(event, ctx) {
   });
 }
 
+// 「今日」按 Asia/Shanghai 历法日划界,用真实时钟:attitudes 的 updatedAt 是写入时的
+// serverDate(真实时间),e2e 种子也在运行当天写入,两边的"今天"天然一致——这里不读
+// config.TEST_NOW(那只钉住活动日期的推导,见 ADR 0003)。
+function startOfTodayShanghai() {
+  const shifted = new Date(Date.now() + 8 * 3600 * 1000);
+  return new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()) - 8 * 3600 * 1000);
+}
+
 async function adminRecent(event, ctx) {
   const denied = await requireAdmin(ctx.OPENID);
   if (denied) return denied;
   const allLikes = await allLikesAmongHeartUsers();
+  // 2026-07 设计更新:工作台 Likes 指标从「当前有效喜欢」改为「今日心动」(按天统计)。
+  const dayStart = startOfTodayShanghai();
+  // 首次点赞只写 createdAt(writeAttitude 的 add 分支),改写态度才有 updatedAt——
+  // 计数取两者中较新的一个,否则当天的首赞永远数不进来。
+  const todayLikes = allLikes.filter((a) => {
+    const ts = a.updatedAt || a.createdAt;
+    return ts && new Date(ts) >= dayStart;
+  }).length;
   const pairs = mutualPairsFromAttitudes(allLikes);
   const top = pairs.slice(0, 20);
   const ids = [];
@@ -192,7 +208,7 @@ async function adminRecent(event, ctx) {
       b: { profileId: sb.profileId, name: sb.displayName, gender: sb.gender, photo: sb.photo },
     };
   });
-  return ok({ totalLikes: allLikes.length, totalMatches: pairs.length, matchPairs });
+  return ok({ totalLikes: allLikes.length, todayLikes, totalMatches: pairs.length, matchPairs });
 }
 
 async function adminSeedLike(event, ctx) {

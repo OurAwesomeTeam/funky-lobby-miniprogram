@@ -3,10 +3,10 @@
 
   <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <view class="fl-status-strip">
-      <view class="fl-status-strip__pip {{(ev.status !== 'published') ? 'fl-status-strip__pip--draft' : ''}}"></view>
+      <view class="fl-status-strip__pip {{(evStatus !== 'published') ? 'fl-status-strip__pip--draft' : ''}}"></view>
       <view class="fl-status-strip__text">
-        {{ev.status === 'published' ? '已发布 · 用户端可见' : (ev.status === 'completed' ? '已结束' : '草稿 · 仅工作台可见')}}
-        <text style="display:block;font-size:9px;letter-spacing:0.22em;text-transform:uppercase;color:var(--fl-screen-mute);margin-top:2px;">{{ev.status === 'published' ? 'Live · Public' : 'Draft · Admin Only'}}</text>
+        {{evStatus === 'published' ? '已发布 · 用户端可见' : (evStatus === 'completed' ? '已结束 · 归入过往活动' : '草稿 · 仅工作台可见')}}
+        <text style="display:block;font-size:9px;letter-spacing:0.22em;text-transform:uppercase;color:var(--fl-screen-mute);margin-top:2px;">{{evStatus === 'published' ? 'Live · Public' : (evStatus === 'completed' ? 'Ended · Derived from date' : 'Draft · Admin Only')}}</text>
       </view>
     </view>
 
@@ -132,7 +132,7 @@
   <view class="fl-admin-actions">
     <view class="fl-admin-actions__row">
       <view class="fl-cta fl-cta--outline" style="height:44px;font-size:12px;" data-testid="admin-event-save-draft" bindtap="saveDraft">{{isNew ? '存为草稿' : '保存'}}</view>
-      <view class="fl-cta" style="height:44px;font-size:12px;" data-testid="admin-event-publish" bindtap="savePublish">{{ev.status === 'published' ? '保存并更新' : '发布'}}</view>
+      <view class="fl-cta" style="height:44px;font-size:12px;" data-testid="admin-event-publish" bindtap="savePublish">{{evStatus === 'draft' ? '发布' : '保存并更新'}}</view>
     </view>
     <view wx:if="{{!isNew}}" class="fl-admin-actions__danger" data-testid="admin-event-delete" bindtap="remove">Delete Event · 删除活动</view>
   </view>

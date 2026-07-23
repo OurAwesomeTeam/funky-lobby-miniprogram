@@ -24,9 +24,11 @@
         <image wx:if="{{mePhoto}}" class="fl-fill-img" src="{{mePhoto}}" mode="aspectFill"></image>
       </view>
     </view>
+    <!-- 2026-07 设计更新(Phase 3 邀约):三按钮 —— 去约会(主)/ 查看 TA 的资料(金描边)/ 返回上一页。 -->
     <view class="fl-match-full__actions">
-      <view class="fl-match-full__btn fl-match-full__btn--primary" data-testid="match-takeover-detail-button" catchtap="openMatched">查看 TA 的资料</view>
-      <view class="fl-match-full__btn fl-match-full__btn--ghost" data-testid="match-takeover-continue-button" catchtap="onContinue">继续</view>
+      <view class="fl-match-full__btn fl-match-full__btn--primary" data-testid="match-takeover-date-button" catchtap="onDate"><fl-icon name="calendar" size="{{16}}" color="#000000"></fl-icon>去约会</view>
+      <view class="fl-match-full__btn fl-match-full__btn--date" data-testid="match-takeover-detail-button" catchtap="openMatched">查看 TA 的资料</view>
+      <view class="fl-match-full__btn fl-match-full__btn--ghost" data-testid="match-takeover-continue-button" catchtap="onContinue">返回上一页</view>
     </view>
     <view class="fl-match-full__foot">在 Funky Lobby，你们找到了彼此 ✻</view>
   </view>

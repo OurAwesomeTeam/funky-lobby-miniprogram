@@ -1,0 +1,271 @@
+<!-- 约会邀约全屏浮层(pick/sent/respond/done)。fl-date-* 样式来自全局
+     styles/screens.wxss(app.wxss 已 @import)。头像一律 <image> 渲染
+     (CSS background-image 不支持 cloud fileID),换人时按 URL 键控重建。 -->
+<view
+  wx:if="{{open}}"
+  class="fl-date-scrim {{stage === 'done' ? 'fl-date-scrim--done' : ''}}"
+  data-testid="date-overlay"
+  data-stage="{{stage}}"
+  catchtouchmove="noop">
+
+  <!-- ── pick:选场次,发出邀约(counter = 换我提议) ── -->
+  <block wx:if="{{stage === 'pick'}}">
+    <view class="fl-date-head" data-testid="date-pick-view">
+      <view class="fl-date-head__top">
+        <view class="fl-date-head__eyebrow"><view class="fl-date-head__dot"></view><text>Plan a Date · 去约会</text></view>
+        <view class="fl-date-head__close" data-testid="date-overlay-close" catchtap="onClose"><fl-icon name="x" size="{{18}}" color="#F1EDE2"></fl-icon></view>
+      </view>
+      <view class="fl-date-head__title">{{isCounter ? '换你提议，选几场给 TA' : '选 1–3 场活动，向 TA 发出邀约'}}</view>
+      <view class="fl-date-partner {{selCount > 0 ? 'fl-date-partner--ready' : ''}}">
+        <view class="fl-date-ava">
+          <block wx:for="{{targetPhoto ? [targetPhoto] : []}}" wx:key="*this">
+            <image class="fl-fill-img" src="{{item}}" mode="aspectFill"></image>
+          </block>
+        </view>
+        <view class="fl-date-partner__text">
+          <text class="fl-date-partner__name">{{targetName}}</text>
+          <text class="fl-date-partner__status">{{isCounter ? '你的提议会替换 TA 的邀约' : '异步邀约 · TA 有空时确认任一场即约成'}}</text>
+        </view>
+        <text class="fl-date-partner__badge">{{selCount > 0 ? '已选 ' + selCount + '/3' : '未选'}}</text>
+      </view>
+    </view>
+
+    <scroll-view scroll-y class="fl-date-list">
+      <view class="fl-date-list__inner">
+        <view
+          wx:for="{{pickCards}}"
+          wx:key="id"
+          class="fl-date-card {{item.on ? 'fl-date-card--mine' : ''}}"
+          data-id="{{item.id}}"
+          data-testid="date-pick-card"
+          catchtap="onTogglePick">
+          <view class="fl-date-card__when"><fl-icon name="calendar" size="{{14}}"></fl-icon><text>{{item.when}}</text></view>
+          <view class="fl-date-card__title">{{item.title}}</view>
+          <view class="fl-date-card__tags">
+            <text wx:for="{{item.tags}}" wx:for-item="t" wx:key="*this" class="fl-date-card__tag">{{t}}</text>
+          </view>
+          <view wx:if="{{item.on}}" class="fl-date-card__avas">
+            <view class="fl-date-chip fl-date-chip--me">
+              <view class="fl-date-ava fl-date-ava--xs">
+                <block wx:for="{{mePhoto ? [mePhoto] : []}}" wx:key="*this">
+                  <image class="fl-fill-img" src="{{item}}" mode="aspectFill"></image>
+                </block>
+              </view>
+              <text>候选</text>
+            </view>
+          </view>
+          <view wx:if="{{item.on}}" class="fl-date-card__tick"><fl-icon name="check" size="{{14}}" color="#4A1622"></fl-icon></view>
+        </view>
+
+        <view class="fl-date-msgs">
+          <text class="fl-date-msgs__cap">带一句话（可选）</text>
+          <view class="fl-date-msgs__row">
+            <view
+              wx:for="{{msgs}}"
+              wx:key="*this"
+              class="fl-date-msg {{msgIdx === index ? 'fl-date-msg--on' : ''}}"
+              data-idx="{{index}}"
+              data-testid="date-msg-chip"
+              catchtap="onPickMsg">{{item}}</view>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="fl-date-foot">
+      <view class="fl-date-btn fl-date-btn--ghost" data-testid="date-pick-cancel" catchtap="onClose">取消</view>
+      <view
+        class="fl-date-btn fl-date-btn--primary {{selCount === 0 || busy ? 'fl-date-btn--disabled' : ''}}"
+        data-testid="date-send-button"
+        catchtap="onSend">{{selCount === 0 ? '先选至少一场' : '发送邀约 · ' + selCount + ' 场候选'}}</view>
+    </view>
+  </block>
+
+  <!-- ── sent:邀约已发出,等待回应 ── -->
+  <block wx:if="{{stage === 'sent'}}">
+    <view class="fl-date-head" data-testid="date-sent-view">
+      <view class="fl-date-head__top">
+        <view class="fl-date-head__eyebrow"><view class="fl-date-head__dot"></view><text>Date Invite · 已发送</text></view>
+        <view class="fl-date-head__close" data-testid="date-overlay-close" catchtap="onClose"><fl-icon name="x" size="{{18}}" color="#F1EDE2"></fl-icon></view>
+      </view>
+      <view class="fl-date-head__title">邀约已发出，等 {{targetName}} 确认</view>
+      <view class="fl-date-partner">
+        <view class="fl-date-ava">
+          <block wx:for="{{targetPhoto ? [targetPhoto] : []}}" wx:key="*this">
+            <image class="fl-fill-img" src="{{item}}" mode="aspectFill"></image>
+          </block>
+        </view>
+        <view class="fl-date-partner__text">
+          <text class="fl-date-partner__name">{{targetName}}</text>
+          <text class="fl-date-partner__status">TA 确认任一场即约成</text>
+        </view>
+        <text class="fl-date-partner__badge">等待回应</text>
+      </view>
+    </view>
+
+    <scroll-view scroll-y class="fl-date-list">
+      <view class="fl-date-list__inner">
+        <view class="fl-date-wait">
+          <view class="fl-date-wait__dots">
+            <view class="fl-date-wait__dot"></view>
+            <view class="fl-date-wait__dot"></view>
+            <view class="fl-date-wait__dot"></view>
+          </view>
+          <text>{{waitText}}</text>
+        </view>
+        <view wx:for="{{sentCards}}" wx:key="id" class="fl-date-card fl-date-card--mine" data-testid="date-sent-card">
+          <view class="fl-date-card__when"><fl-icon name="calendar" size="{{14}}"></fl-icon><text>{{item.when}}</text></view>
+          <view class="fl-date-card__title">{{item.title}}</view>
+          <view class="fl-date-card__avas">
+            <view class="fl-date-chip fl-date-chip--me">
+              <view class="fl-date-ava fl-date-ava--xs">
+                <block wx:for="{{mePhoto ? [mePhoto] : []}}" wx:key="*this">
+                  <image class="fl-fill-img" src="{{item}}" mode="aspectFill"></image>
+                </block>
+              </view>
+              <text>你的候选</text>
+            </view>
+          </view>
+        </view>
+        <view wx:if="{{sentQuote}}" class="fl-date-quote fl-date-quote--mine" data-testid="date-sent-quote">你的留言 · 「{{sentQuote}}」</view>
+      </view>
+    </scroll-view>
+
+    <view class="fl-date-foot">
+      <view class="fl-date-btn fl-date-btn--ghost {{busy ? 'fl-date-btn--disabled' : ''}}" data-testid="date-withdraw-button" catchtap="onWithdraw">撤回邀约</view>
+      <view class="fl-date-btn fl-date-btn--primary" data-testid="date-sent-done" catchtap="onSentDone">完成</view>
+    </view>
+  </block>
+
+  <!-- ── respond:收到邀约,从 TA 的候选里确认一场 ── -->
+  <block wx:if="{{stage === 'respond'}}">
+    <view class="fl-date-head" data-testid="date-respond-view">
+      <view class="fl-date-head__top">
+        <view class="fl-date-head__eyebrow"><view class="fl-date-head__dot"></view><text>Date Invite · 收到邀约</text></view>
+        <view class="fl-date-head__close" data-testid="date-overlay-close" catchtap="onClose"><fl-icon name="x" size="{{18}}" color="#F1EDE2"></fl-icon></view>
+      </view>
+      <view class="fl-date-head__title">{{targetName}} 邀你约会</view>
+      <view class="fl-date-partner fl-date-partner--ready">
+        <view class="fl-date-ava">
+          <block wx:for="{{targetPhoto ? [targetPhoto] : []}}" wx:key="*this">
+            <image class="fl-fill-img" src="{{item}}" mode="aspectFill"></image>
+          </block>
+        </view>
+        <view class="fl-date-partner__text">
+          <text class="fl-date-partner__name">{{targetName}}</text>
+          <text class="fl-date-partner__status">{{respondStatus}}</text>
+        </view>
+        <text class="fl-date-partner__badge">待你回应</text>
+      </view>
+      <view wx:if="{{respondQuote}}" class="fl-date-quote" data-testid="date-respond-quote">「{{respondQuote}}」</view>
+    </view>
+
+    <scroll-view scroll-y class="fl-date-list">
+      <view class="fl-date-list__inner">
+        <view
+          wx:for="{{respondCards}}"
+          wx:key="id"
+          class="fl-date-card {{item.on ? 'fl-date-card--mine' : ''}}"
+          data-id="{{item.id}}"
+          data-testid="date-respond-card"
+          catchtap="onRespondSelect">
+          <view class="fl-date-card__when"><fl-icon name="calendar" size="{{14}}"></fl-icon><text>{{item.when}}</text></view>
+          <view class="fl-date-card__title">{{item.title}}</view>
+          <view class="fl-date-card__avas">
+            <view class="fl-date-chip">
+              <view class="fl-date-ava fl-date-ava--xs">
+                <block wx:for="{{targetPhoto ? [targetPhoto] : []}}" wx:key="*this">
+                  <image class="fl-fill-img" src="{{item}}" mode="aspectFill"></image>
+                </block>
+              </view>
+              <text>{{targetName}} 提议</text>
+            </view>
+            <view wx:if="{{item.on}}" class="fl-date-chip fl-date-chip--me">
+              <view class="fl-date-ava fl-date-ava--xs">
+                <block wx:for="{{mePhoto ? [mePhoto] : []}}" wx:key="*this">
+                  <image class="fl-fill-img" src="{{item}}" mode="aspectFill"></image>
+                </block>
+              </view>
+              <text>你</text>
+            </view>
+          </view>
+          <view wx:if="{{item.on}}" class="fl-date-card__tick"><fl-icon name="check" size="{{14}}" color="#4A1622"></fl-icon></view>
+        </view>
+        <view class="fl-date-alt" data-testid="date-counter-button" catchtap="onCounter">这些时间都不行？<text class="fl-date-alt__strong">换我提议</text></view>
+      </view>
+    </scroll-view>
+
+    <view class="fl-date-foot">
+      <view class="fl-date-btn fl-date-btn--ghost {{busy ? 'fl-date-btn--disabled' : ''}}" data-testid="date-decline-button" catchtap="onDecline">婉拒</view>
+      <view class="fl-date-btn fl-date-btn--ghost {{busy ? 'fl-date-btn--disabled' : ''}}" data-testid="date-snooze-button" catchtap="onSnooze">稍后回应</view>
+      <view
+        class="fl-date-btn fl-date-btn--primary {{!respSel || busy ? 'fl-date-btn--disabled' : ''}}"
+        data-testid="date-confirm-button"
+        catchtap="onConfirm">{{respSel ? '确认赴约' : '选一场确认'}}</view>
+    </view>
+  </block>
+
+  <!-- ── done:约会已确定(出镜必选 + 抵扣券) ── -->
+  <block wx:if="{{stage === 'done'}}">
+    <view class="fl-date-done" data-testid="date-done-view">
+      <view class="fl-date-done__check"><fl-icon name="check" size="{{34}}" color="#4A1622"></fl-icon></view>
+      <view class="fl-date-done__title">约会已确定</view>
+      <view class="fl-date-done__sub">{{doneSub}}</view>
+      <view class="fl-date-done__card">
+        <view class="fl-date-card__when"><fl-icon name="calendar" size="{{14}}"></fl-icon><text>{{doneWhen}}</text></view>
+        <view class="fl-date-card__title">{{doneTitle}}</view>
+        <view class="fl-date-done__avas">
+          <view class="fl-date-ava">
+            <block wx:for="{{mePhoto ? [mePhoto] : []}}" wx:key="*this">
+              <image class="fl-fill-img" src="{{item}}" mode="aspectFill"></image>
+            </block>
+          </view>
+          <view class="fl-date-ava">
+            <block wx:for="{{targetPhoto ? [targetPhoto] : []}}" wx:key="*this">
+              <image class="fl-fill-img" src="{{item}}" mode="aspectFill"></image>
+            </block>
+          </view>
+        </view>
+      </view>
+
+      <view class="fl-date-voucher" data-testid="date-voucher">
+        <view class="fl-date-voucher__icon"><fl-icon name="sparkle" size="{{20}}" color="#F2C12E"></fl-icon></view>
+        <view class="fl-date-voucher__text">
+          <text class="fl-date-voucher__title">已自动报名 · 专属抵扣券到账</text>
+          <text class="fl-date-voucher__sub">{{voucherSub}}</text>
+        </view>
+        <text class="fl-date-voucher__amt">-¥{{voucherAmt}}</text>
+      </view>
+
+      <view class="fl-date-camera {{cameraLocked ? 'fl-date-camera--locked' : ''}}" data-testid="date-camera-group">
+        <view class="fl-date-camera__head">
+          <view class="fl-date-camera__title">是否愿意出镜 <text class="fl-date-camera__req">必选</text></view>
+          <text class="fl-date-camera__sub">约会当晚有少量现场拍摄 · 愿意出镜可享更大优惠与更多好礼</text>
+        </view>
+        <view class="fl-date-camera__opts">
+          <view
+            class="fl-date-camera__opt {{cameraOn === true ? 'fl-date-camera__opt--on' : ''}}"
+            data-testid="date-camera-on"
+            catchtap="onCameraOn">
+            <text class="fl-date-camera__opt-strong">愿意出镜</text>
+            <text class="fl-date-camera__opt-sub">立减升级 ¥{{amountOnCamera}} + 神秘好礼</text>
+          </view>
+          <view
+            class="fl-date-camera__opt {{cameraOn === false ? 'fl-date-camera__opt--on' : ''}}"
+            data-testid="date-camera-off"
+            catchtap="onCameraOff">
+            <text class="fl-date-camera__opt-strong">不出镜</text>
+            <text class="fl-date-camera__opt-sub">保留基础立减 ¥{{amountBase}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="fl-date-done__actions">
+        <view
+          class="fl-date-btn fl-date-btn--primary {{cameraOn === null || busy ? 'fl-date-btn--disabled' : ''}}"
+          data-testid="date-done-finish"
+          catchtap="onFinishDone">{{cameraOn === null ? '先选择是否出镜' : '完成'}}</view>
+      </view>
+    </view>
+  </block>
+</view>

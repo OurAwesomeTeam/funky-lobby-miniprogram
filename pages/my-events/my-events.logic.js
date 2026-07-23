@@ -32,13 +32,12 @@ module.exports = {
     venue: null,
     loading: true,
     view: 'upcoming',
-    isPastView: false,
     copy: COPY.upcoming,
   },
 
   onLoad(options) {
     const view = options && options.view === 'past' ? 'past' : 'upcoming';
-    this.setData({ view, isPastView: view === 'past', copy: COPY[view] });
+    this.setData({ view, copy: COPY[view] });
     // overlay 宿主在 query 变化时会对同一实例重跑 onLoad,先退掉旧订阅再订。
     if (this._unsubscribe) this._unsubscribe();
     this._unsubscribe = eventsStore.subscribe((snap) => this.applySnapshot(snap));

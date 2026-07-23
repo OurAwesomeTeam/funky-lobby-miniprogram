@@ -5,6 +5,13 @@
       <fl-icon name="back" size="11" color="#F2C12E"></fl-icon>
       Back
     </view>
+    <!-- 2026-07 修正:back 分支此前不渲染牌匾,所有「返回 + 标题」页的标题都显示不出来 -->
+    <view wx:if="{{caption || title}}" class="fl-topbar__plaque fl-topbar__plaque--back">
+      <view class="fl-topbar__plaque-col">
+        <text class="fl-topbar__caption">{{caption}}</text>
+        <text wx:if="{{title}}" class="fl-topbar__title fl-topbar__title--ellipsis">{{title}}</text>
+      </view>
+    </view>
   </block>
   <block wx:elif="{{logo}}">
     <view wx:if="{{home}}" class="fl-topbar__icon-btn" bindtap="onHome" data-testid="topbar-home">

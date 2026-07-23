@@ -7,11 +7,19 @@ const { E2E_CLOUD_ENV, PROD_ENV } = require('./fixtures');
 const ROOT = path.resolve(__dirname, '../..');
 const TMP_ROOT = path.join(ROOT, '.e2e-tmp');
 const TMP_PROJECT = path.join(TMP_ROOT, 'project');
-// 必须钉在 IDE 本地已安装的调试基础库版本上(见 ~/Library/Application Support/
-// 微信开发者工具/*/WeappVendor/):钉住不存在的版本时 IDE 会静默换用别的版本,
-// 之后 automator 的 Page 域命令(page.data()/page.$())永久挂起而 App 域正常,
-// 每个场景都吃满步骤超时。3.15.2 有已知的启动 timeout 噪音,不要钉它。
-const E2E_LIB_VERSION = process.env.E2E_LIB_VERSION || '3.16.1';
+// 调试基础库版本纪律(本机 DevTools v2.01.2510290,2026-03 版):基础库版本会决定
+// automator 能否驱动页面级命令。表象一致——某些版本下 reLaunch / page.$ / page.data
+// 永久挂起(App 域 evaluate 与手动操作、渲染均正常),自动化的每个跳转都吃满步骤
+// 超时,整批场景成片假失败;而手动在模拟器里跳同样的页面完全正常。
+//
+// 2026-07-23 冷启 IDE 单变量实测(同为合并后代码):
+//   · 3.16.1 → heart-candidate 6/10 失败(reLaunch 挂死)
+//   · 3.14.3 → heart-candidate 10/10 通过
+// 故本机 pin 3.14.3。注意:不冷启、连跑多个套件后 IDE 会退化,3.14.3 也会出假失败
+// ——排查基础库问题必须先杀掉 IDE 冷启,再单套件隔离跑,否则退化会掩盖真信号。
+// 3.15.0/3.16.1 均触发此挂死;3.15.2 另有无害的启动 timeout 噪音。升级前先用单场景
+// 探针验证 page.$('#view-heart') 能正常返回,再改这里。
+const E2E_LIB_VERSION = process.env.E2E_LIB_VERSION || '3.14.3';
 
 const EXCLUDED = new Set([
   '.claude',

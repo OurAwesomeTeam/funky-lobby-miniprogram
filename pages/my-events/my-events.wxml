@@ -29,7 +29,6 @@
         <fl-event-card
           event="{{item}}"
           venue="{{venue}}"
-          past="{{isPastView}}"
           bindfavoritechange="onFavoriteChange"></fl-event-card>
       </view>
     </block>

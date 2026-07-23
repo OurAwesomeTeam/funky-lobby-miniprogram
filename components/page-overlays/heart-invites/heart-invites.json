@@ -1,9 +1,9 @@
 {
   "component": true,
   "usingComponents": {
-    "fl-icon": "/components/icon/icon",
     "fl-topbar": "/components/topbar/topbar",
     "fl-tabbar": "/components/tabbar/tabbar",
-    "heart-subnav": "/components/heart-subnav/heart-subnav"
+    "fl-icon": "/components/icon/icon",
+    "date-overlay": "/components/date-overlay/date-overlay"
   }
 }

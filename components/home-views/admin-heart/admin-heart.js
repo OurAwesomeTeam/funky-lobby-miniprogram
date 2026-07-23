@@ -9,7 +9,7 @@ Component({
   options: { styleIsolation: 'apply-shared' },
   data: {
     profiles: [], hiddenCount: 0, visibleCount: 0,
-    totalLikes: 0, totalMatches: 0, matchPairs: [],
+    todayLikes: 0, totalMatches: 0, matchPairs: [],
   },
 
   methods: {
@@ -30,7 +30,7 @@ Component({
     load() {
       Promise.all([
         api.adminListHeartProfiles().catch(() => []),
-        api.adminHeartRecent().catch(() => ({ totalLikes: 0, totalMatches: 0, matchPairs: [] })),
+        api.adminHeartRecent().catch(() => ({ todayLikes: 0, totalMatches: 0, matchPairs: [] })),
       ]).then(([list, r]) => {
         const matchByProfileId = {};
         const pairs = (r.matchPairs || []).map((m) => ({
@@ -50,7 +50,7 @@ Component({
         }));
         const hiddenCount = profiles.filter((p) => !p.visible).length;
         this.setData({ profiles, hiddenCount, visibleCount: profiles.length - hiddenCount });
-        this.setData({ totalLikes: r.totalLikes || 0, totalMatches: r.totalMatches || 0, matchPairs: pairs });
+        this.setData({ todayLikes: r.todayLikes || 0, totalMatches: r.totalMatches || 0, matchPairs: pairs });
       });
     },
 

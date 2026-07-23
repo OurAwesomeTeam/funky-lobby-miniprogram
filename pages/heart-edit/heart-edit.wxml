@@ -337,5 +337,5 @@
     <button class="fl-cta fl-he-savebar__save {{completionReady ? '' : 'fl-cta--outline'}}" data-testid="heart-profile-save" bindtap="save" hover-class="none">{{saving ? '保存中' : (isNew ? '创建并发布' : '保存资料')}}</button>
   </view>
 
-  <fl-tabbar active="heart"></fl-tabbar>
+  <fl-tabbar active="profile"></fl-tabbar>
 </view>

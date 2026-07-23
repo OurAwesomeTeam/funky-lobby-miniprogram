@@ -1,15 +1,14 @@
 const api = require('../../utils/api.js');
 const overlayRouter = require('../../utils/overlay-router.js');
+const myEvents = require('../../utils/myEvents.js');
 
 Component({
   options: { styleIsolation: 'apply-shared' },
   properties: {
     event: { type: Object, value: {} },
     venue: { type: Object, value: null },
-    showCheckedIn: { type: Boolean, value: false },
-    past: { type: Boolean, value: false },
   },
-  data: { dateLabel: '', timeLabel: '', isFav: false, registered: false },
+  data: { dateLabel: '', timeLabel: '', isFav: false, registered: false, past: false },
   observers: {
     event(ev) { this.compute(ev); },
   },
@@ -25,6 +24,8 @@ Component({
         timeLabel: ev.startTime + '–' + ev.endTime,
         isFav: !!ev.isFav,
         registered: !!ev.registered,
+        // 逐卡按活动日期推导(感知 config.TEST_NOW),不依赖页面传入。
+        past: myEvents.isPast(ev),
       });
     },
     onOpen() {

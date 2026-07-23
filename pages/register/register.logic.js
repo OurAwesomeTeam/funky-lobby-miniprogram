@@ -3,19 +3,28 @@ const data = require('../../utils/data.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const liveQuery = require('../../utils/live-query.js');
 const session = require('../../utils/session.js');
+const inviteStore = require('../../utils/date-invite-store.js').getSharedDateInviteStore();
 
 module.exports = {
-  data: { ev: null, venue: null, user: data.USER, submitting: false, error: '' },
+  data: {
+    ev: null, venue: null, user: data.USER, submitting: false, error: '',
+    // 邀请同行(决议 11):已 Match 对象的多选块。已有待回应邀约的行禁用。
+    matches: [], invitedCount: 0,
+  },
 
   onLoad(q) {
     this.eventId = q.id;
+    this._invited = {};
     this.loadEvent();
     this.scheduleEventWatch();
     // 资料卡预填:启动时 whoami 镜像到 globalData.user;等 app.ready 保证冷启动
     // 直达本页时也能拿到。没有昵称就留空,由用户在卡片上填写(ADR 0001:需要
     // 微信资料的场景就地获取,不设前置登录步骤)。
     const app = getApp();
-    Promise.resolve(app && app.ready).then(() => this.fillUser());
+    Promise.resolve(app && app.ready).then(() => {
+      this.fillUser();
+      this.loadMatches();
+    });
   },
 
   onShow() { this.scheduleEventWatch(); },
@@ -54,6 +63,65 @@ module.exports = {
       .catch((e) => this.setData({ error: (e && e.msg) || '加载失败' }));
   },
 
+  // 邀请同行块的数据:我的 Match 列表 + 与各人是否已有待回应邀约(行禁用)。
+  loadMatches() {
+    Promise.all([api.myMatches(), inviteStore.refresh()])
+      .then(([list]) => {
+        const rows = (list || []).map((m) => {
+          const invite = inviteStore.inviteWith(m.profileId);
+          return {
+            profileId: m.profileId,
+            displayName: m.displayName,
+            photo: m.photo || '',
+            disabled: !!(invite && invite.status === 'pending'),
+            on: !!this._invited[m.profileId],
+          };
+        });
+        this.setData({ matches: rows });
+      })
+      .catch(() => {});
+  },
+
+  toggleInvite(e) {
+    const ds = e.currentTarget.dataset;
+    if (ds.disabled) return;
+    const id = ds.id;
+    if (this._invited[id]) delete this._invited[id];
+    else this._invited[id] = true;
+    const matches = this.data.matches.map((m) => Object.assign({}, m, { on: !!this._invited[m.profileId] }));
+    this.setData({ matches, invitedCount: Object.keys(this._invited).length });
+  },
+
+  // 为每位选中的同行对象发出以当前场次为唯一候选的邀约(同一 invite 实体,
+  // eventIds=[当前场]);服务端保证一对人唯一 pending,个别失败不阻塞其余。
+  _sendCompanionInvites() {
+    const ids = Object.keys(this._invited);
+    if (!ids.length) return Promise.resolve(0);
+    const eventId = this.data.ev.id;
+    return Promise.all(ids.map((profileId) => (
+      api.createDateInvite(profileId, [eventId], '').then(() => 1).catch(() => 0)
+    ))).then((results) => results.reduce((s, n) => s + n, 0));
+  },
+
+  // 「仅发送邀请」:不报名;TA 确认后双方自动报名(服务端对已报名者去重)。
+  inviteOnly() {
+    if (this.data.submitting || !this.data.ev) return;
+    if (!Object.keys(this._invited).length) return;
+    this.setData({ submitting: true });
+    wx.showLoading({ title: '发送中', mask: true });
+    this._sendCompanionInvites().then((sent) => {
+      wx.hideLoading();
+      this.setData({ submitting: false });
+      if (!sent) {
+        wx.showToast({ title: '邀请发送失败，请重试', icon: 'none' });
+        return;
+      }
+      wx.showToast({ title: '邀请已发送', icon: 'none' });
+      this._invited = {};
+      overlayRouter.back();
+    });
+  },
+
   confirm() {
     if (this.data.submitting || !this.data.ev) return;
     const nickName = (this.data.user.nickName || '').trim();
@@ -70,6 +138,9 @@ module.exports = {
       .then((avatar) => (payable
         ? api.createOrder(this.data.ev.id, { nickName, avatar }).then((order) => this._payOrder(order))
         : api.registerEvent(this.data.ev.id, { nickName, avatar })))
+      // 报名(或支付)成功后补发同行邀约(决议 11 的「确认报名 · 邀请 N 位」);
+      // 个别邀约失败不影响已完成的报名,也不打断跳转,实际发送结果以邀请列表页为准。
+      .then(() => this._sendCompanionInvites())
       .then(() => {
         // registration/order 已把资料持久化到 users;镜像进 session 让个人中心与
         // 下次报名预填立即反映(ADR 0001)。

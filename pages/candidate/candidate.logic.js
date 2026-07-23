@@ -4,6 +4,7 @@ const heartDetail = require('../../utils/heart-detail.js');
 const heartProfileEvents = require('../../utils/heart-profile-events.js');
 const heartRelationsStore = require('../../utils/heart-relations-store.js').getSharedHeartRelationsStore();
 const matchStore = require('../../utils/heart-match-store.js').getSharedHeartMatchStore();
+const inviteStore = require('../../utils/date-invite-store.js').getSharedDateInviteStore();
 const liveQuery = require('../../utils/live-query.js');
 
 function ageNumFromRange(ageRange) {
@@ -34,16 +35,18 @@ module.exports = {
     genderLabel: '',
     genderMark: '',
     photoIndex: 0,
+    // matched 底栏右 pill:与 TA 有进行中的邀约(pending/confirmed)时是「查看约会」,
+    // 否则「邀请约会」(2026-07 设计,Phase 3)。
+    datePillLabel: '邀请约会',
   },
 
   onLoad(q) {
     this.id = q.id;
     this.fromHeart = q.from === 'heart';
-    // 非划卡来源('discover' | 'match' | 'profile',对应心动子导航的三个非划卡页):
-    // Match 弹层据此提供"返回上一页"。白名单归一化,异常值按划卡处理。
-    const ORIGIN_ALIAS = { 'heart-discover': 'discover' };
-    const origin = ORIGIN_ALIAS[q.from] || q.from || '';
-    this.origin = ['discover', 'match', 'profile'].indexOf(origin) !== -1 ? origin : '';
+    // 非划卡来源('match' | 'profile'):Match 弹层据此提供"返回上一页"。
+    // 白名单归一化,异常值按划卡处理。(2026-07:发现平铺页随设计更新删除,'discover' 来源不复存在)
+    const origin = q.from || '';
+    this.origin = ['match', 'profile'].indexOf(origin) !== -1 ? origin : '';
     this.matchedFlag = q.matched === '1';
     // Relation: a matched=1 query (from the match list / match flash) means a mutual
     // match. Otherwise, an explicit relation=liked query (from the "赞过谁" list) means
@@ -54,10 +57,47 @@ module.exports = {
       : (q.relation === 'liked' ? 'liked' : 'none');
     this.load();
     this.startHeartProfileWatch();
+    this.startInviteSync();
   },
   onShow() { this.startHeartProfileWatch(); },
   onHide() { this.stopHeartProfileWatch(); },
-  onUnload() { this.stopHeartProfileWatch(); },
+  onUnload() {
+    this.stopHeartProfileWatch();
+    this.stopInviteSync();
+  },
+
+  // matched 底栏右 pill 的数据来源:订阅共享邀约 store,按与 TA 的进行中邀约
+  // 切换「邀请约会 / 查看约会」(发出/撤回/约成都会即时反映)。
+  startInviteSync() {
+    if (this.relation !== 'matched' || this._inviteUnsub) return;
+    this._inviteUnsub = inviteStore.subscribe(() => this.applyInviteState());
+    inviteStore.refresh().then(() => this.applyInviteState());
+  },
+  stopInviteSync() {
+    if (this._inviteUnsub) this._inviteUnsub();
+    this._inviteUnsub = null;
+  },
+  applyInviteState() {
+    const invite = inviteStore.inviteWith(this.id);
+    const label = invite ? '查看约会' : '邀请约会';
+    if (this.data.datePillLabel !== label) this.setData({ datePillLabel: label });
+  },
+
+  // 右 pill:有进行中邀约则打开对应界面(发出方 sent / 收到方 respond / 约成 done),
+  // 没有则以 TA 为对象打开选场次界面。
+  onDatePill() {
+    const invite = inviteStore.inviteWith(this.id);
+    if (invite) {
+      inviteStore.openForInvite(invite);
+      return;
+    }
+    const c = this.data.c;
+    inviteStore.openPick({
+      profileId: this.id,
+      displayName: (c && c.displayName) || 'TA',
+      photo: (c && c.photo) || '',
+    });
+  },
 
   load() {
     api.getHeartProfile(this.id).then((doc) => {

@@ -1,13 +1,43 @@
 <view class="screen">
-  <fl-topbar caption="Admin" title="活动管理工作台">
-    <view slot="action" class="fl-topbar__icon-btn" bindtap="createEvent">
-      <fl-icon name="plus" size="14" color="#F2C12E"></fl-icon>
-    </view>
-  </fl-topbar>
+  <fl-topbar caption="Admin" title="活动管理工作台"></fl-topbar>
 
   <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
-    <view class="fl-hero fl-hero--admin">
-      <view class="fl-hero__eyebrow"><view class="dot"></view><text>Admin · 管理员 · 今天状态</text></view>
+    <view class="fl-hero fl-hero--admin fl-admin-hero">
+      <view class="fl-hero__eyebrow"><view class="dot"></view><text>管理工作台 · ADMIN</text><text class="fl-admin-hero__date">{{dateLabel}}</text></view>
+      <view class="fl-admin-hero__display">Command Desk</view>
+      <view class="fl-admin-hero__zh">今天的 Funky Lobby</view>
+    </view>
+
+    <!-- Up Next 焦点卡:最近一场未过期已发布活动(房卡钥匙牌造型,无门牌元素——决议 3) -->
+    <view wx:if="{{next}}" class="fl-spotlight" data-testid="admin-spotlight" bindtap="openNext">
+      <view class="fl-spotlight__top">
+        <text class="fl-spotlight__eyebrow">Up Next · 下一场</text>
+      </view>
+      <view class="fl-spotlight__title">{{next.title}}</view>
+      <view class="fl-spotlight__when">{{next.weekday}} · {{next.shortDate}} · {{next.startTime}}</view>
+      <view class="fl-spotlight__cap">
+        <view class="fl-spotlight__bar"><view class="fl-spotlight__bar-fill" style="width:{{nextPct}}%;"></view></view>
+        <view class="fl-spotlight__capnum">{{next.going || 0}}<text class="fl-spotlight__capnum-total">/{{next.capacity || 0}}</text> 已报名</view>
+      </view>
+    </view>
+
+    <!-- 工作台最重要的操作:全宽新建 CTA(顶栏不再放「+」图标) -->
+    <view class="fl-admin-newcta">
+      <view class="fl-cta fl-cta--new" data-testid="admin-create-event" bindtap="createEvent">
+        <fl-icon name="plus" size="16" color="#000000" stroke-width="2.4"></fl-icon>
+        <text>新建活动</text>
+      </view>
+    </view>
+
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head">
+        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+        <view class="fl-section__head-col">
+          <text class="fl-section__label">Today · 今日数据</text>
+          <text class="fl-section__title">运营概览</text>
+        </view>
+      </view>
     </view>
 
     <view class="fl-metric-grid fl-metric-grid--quad">
@@ -76,7 +106,7 @@
           </view>
           <view class="fl-headline-row">
             <text class="fl-section__title">{{events.length}} 个活动</text>
-            <view class="fl-link-btn fl-link-btn--accent" bindtap="createEvent">+ 新建</view>
+            <view class="fl-link-btn fl-link-btn--accent fl-link-btn--newbig" bindtap="createEvent">+ 新建</view>
           </view>
         </view>
       </view>

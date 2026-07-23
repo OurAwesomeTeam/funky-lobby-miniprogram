@@ -68,6 +68,13 @@ App({
   // not a login — see ADR 0001). Stores a promise on the app instance so pages
   // can `await getApp().ready` before reading cloud data.
   bootstrap() {
+    // 每次启动重置约会邀约的启动检查(决议 10 的"下次打开小程序再弹"语义;
+    // e2e 的"重新打开小程序"步骤也经 bootstrap 触发下一轮检查)。
+    // 「打开小程序」按冷启动(onLaunch → bootstrap)口径实现:热启动(切后台返回、
+    // 最近使用列表重开)不重置、不重弹——否则每次切回前台都弹一次待回应邀约,
+    // 打扰远大于触达收益。审查曾标记此取舍,如产品要求热启动也重弹,在 App.onShow
+    // 里补一次 resetLaunchCheck 即可。
+    require('./utils/date-invite-store.js').getSharedDateInviteStore().resetLaunchCheck();
     if (!cloud.available()) {
       session.clearIdentity();
       this.ready = Promise.resolve(null);

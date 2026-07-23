@@ -3,7 +3,6 @@
   "usingComponents": {
     "fl-topbar": "/components/topbar/topbar",
     "fl-tabbar": "/components/tabbar/tabbar",
-    "heart-subnav": "/components/heart-subnav/heart-subnav",
     "heart-mine": "/components/heart-mine/heart-mine"
   }
 }

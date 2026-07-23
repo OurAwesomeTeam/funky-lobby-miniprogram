@@ -228,5 +228,4 @@
        提示)的用户钉在底部 —— 保留有资料用户加载期的钉底体验(见上方加载分支注释)。
        未知/无资料用户加载期不渲染,待 browse 确认有资料后才出现,免得无资料用户进入
        心动 tab 时子导航先闪一下再消失。 -->
-  <heart-subnav wx:if="{{!needsProfile && (!loading || knownHasProfile)}}" active="swipe"></heart-subnav>
 </view>

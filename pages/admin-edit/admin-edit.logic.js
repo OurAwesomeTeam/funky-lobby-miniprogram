@@ -2,6 +2,7 @@ const api = require('../../utils/api.js');
 const cloud = require('../../utils/cloud.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const adminGuard = require('../../utils/admin-guard.js');
+const myEvents = require('../../utils/myEvents.js');
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
@@ -54,7 +55,8 @@ module.exports = {
         if (!ev) return;
         const pp = parsePrice(ev.price);
         this.setData({
-          isNew: false, ev,
+          // 状态条显示派生状态(ADR 0003:已结束由日期推导,draft 除外)。
+          isNew: false, ev, evStatus: myEvents.eventStatus(ev),
           form: {
             title: ev.title || '', subtitle: ev.subtitle || '', blurb: ev.blurb || '',
             date: ev.date || '', startTime: ev.startTime || '',
@@ -69,7 +71,7 @@ module.exports = {
       this.id = null;
       this.setData({
         isNew: true,
-        ev: { title: '新活动', going: 0, status: 'draft', cover: '' },
+        ev: { title: '新活动', going: 0, status: 'draft', cover: '' }, evStatus: 'draft',
         form: Object.assign({}, BLANK), tagsText: '',
         capacity: 20, priceMode: 'free', amount: '88',
       });

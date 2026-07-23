@@ -7,7 +7,8 @@
 // 行为约定:
 // - 缓存 + stale-while-revalidate:消费方 activate 时先用 snapshot 里的缓存同步渲染,
 //   store 同时在后台重拉;只有从未加载成功过(loaded=false)才需要显示 loading。
-// - events 集合订阅(status=published)推送变化即重拉,订阅经 live-query seam,
+// - events 集合订阅(status=published,只为感知新增/变更的上架活动;遗留 completed
+//   文档不会再变,无需监听)推送变化即重拉,订阅经 live-query seam,
 //   重试/退避/失败隔离都收在那里;订阅只在有活跃消费方(引用计数>0)时保持。
 // - favIds 由 favoriteEvents 文档派生:收藏列表里指向已删除活动的 id 本来就打不上
 //   标记,省掉一次 favoriteList 调用。
@@ -36,7 +37,7 @@ function createEventsStore(adapter) {
     reloadAfterCurrentLoad: false,
     loadError: false,
     loadErrorMsg: '',
-    published: [],
+    events: [],
     mine: [],
     favEvents: [],
     favIds: [],
@@ -54,7 +55,7 @@ function createEventsStore(adapter) {
       loaded: state.loaded,
       loadError: state.loadError,
       loadErrorMsg: state.loadErrorMsg,
-      published: state.published,
+      events: state.events,
       mine: state.mine,
       favEvents: state.favEvents,
       favIds: state.favIds,
@@ -89,13 +90,14 @@ function createEventsStore(adapter) {
     const listFavoriteEvents = (loggedIn && api.listFavoriteEvents) || (() => Promise.resolve([]));
     const getVenueSettings = api.getVenueSettings || (() => Promise.resolve(null));
     return Promise.all([
-      Promise.resolve(listEvents({ status: 'published' })),
+      // 服务端返回全部非草稿(含遗留 completed,ADR 0003);过去/未来分桶由消费方按日期推导。
+      Promise.resolve(listEvents()),
       Promise.resolve(listMyEvents()).catch(() => []),
       Promise.resolve(listFavoriteEvents()).catch(() => []),
       Promise.resolve(getVenueSettings()).catch(() => null),
-    ]).then(([published, mine, favEvents, venue]) => {
+    ]).then(([events, mine, favEvents, venue]) => {
       if (generation !== state.generation) return false;
-      state.published = published || [];
+      state.events = events || [];
       state.mine = mine || [];
       state.favEvents = favEvents || [];
       state.favIds = state.favEvents.map(eventKey);
@@ -107,7 +109,7 @@ function createEventsStore(adapter) {
       return true;
     }).catch((error) => {
       if (generation !== state.generation) return false;
-      // mine/favs/venue 单独 catch 过,走到这里只能是 published 列表失败。
+      // mine/favs/venue 单独 catch 过,走到这里只能是活动列表失败。
       state.loadError = true;
       state.loadErrorMsg = errorText(error);
       notify();
@@ -123,7 +125,7 @@ function createEventsStore(adapter) {
   }
 
   // 收藏切换的就地缓存更新:favIds/favEvents 同步改,所有订阅方立即重渲染;
-  // 文档本体从 published/mine 缓存里复制(收藏动作必然发生在一张已渲染的卡上)。
+  // 文档本体从 events/mine 缓存里复制(收藏动作必然发生在一张已渲染的卡上)。
   function markFavorite(id, isFav) {
     const key = String(id);
     if (!key) return;
@@ -131,7 +133,7 @@ function createEventsStore(adapter) {
     if (!!isFav === has) return;
     if (isFav) {
       state.favIds = state.favIds.concat([key]);
-      const doc = state.published.find((e) => eventKey(e) === key)
+      const doc = state.events.find((e) => eventKey(e) === key)
         || state.mine.find((e) => eventKey(e) === key);
       if (doc) state.favEvents = state.favEvents.concat([Object.assign({}, doc, { isFav: true })]);
     } else {
@@ -180,7 +182,7 @@ function createEventsStore(adapter) {
     state.loaded = false;
     state.loadError = false;
     state.loadErrorMsg = '';
-    state.published = [];
+    state.events = [];
     state.mine = [];
     state.favEvents = [];
     state.favIds = [];
