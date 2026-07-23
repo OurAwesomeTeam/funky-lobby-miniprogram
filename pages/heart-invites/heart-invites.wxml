@@ -1,0 +1,51 @@
+<view class="screen">
+  <fl-topbar back="{{true}}" logo="{{true}}" caption="Date Invites" title="{{heading}}"></fl-topbar>
+
+  <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
+    <view class="fl-hero">
+      <view class="fl-hero__eyebrow"><view class="dot"></view><text>{{heading}} · 异步邀约</text></view>
+      <text class="fl-hero__display fl-display-font" style="font-size:40px;">{{headingEn}}</text>
+      <text class="fl-hero__zh">{{subline}}</text>
+    </view>
+
+    <view wx:if="{{loaded && invites.length === 0}}" class="fl-empty">
+      <view class="fl-empty__title">这里还空着</view>
+      <view class="fl-empty__text">{{emptyText}}</view>
+    </view>
+
+    <view
+      wx:for="{{invites}}"
+      wx:key="id"
+      class="fl-inv-card"
+      data-id="{{item.id}}"
+      data-testid="invite-row"
+      bindtap="openInvite">
+      <view class="fl-inv-card__top">
+        <view class="fl-inv-card__ava">
+          <block wx:for="{{item.photo ? [item.photo] : []}}" wx:for-item="p" wx:key="*this">
+            <image class="fl-fill-img" src="{{p}}" mode="aspectFill"></image>
+          </block>
+        </view>
+        <view class="fl-inv-card__who">
+          <text class="fl-inv-card__name">{{item.name}}</text>
+          <text class="fl-inv-card__when">{{item.when}}</text>
+        </view>
+        <text class="fl-inv-card__badge {{item.badgeAction ? 'fl-inv-card__badge--action' : ''}}" data-testid="invite-row-badge">{{item.badge}}</text>
+      </view>
+      <view class="fl-inv-card__acts">
+        <view wx:for="{{item.acts}}" wx:for-item="act" wx:key="*this" class="fl-inv-card__act">
+          <fl-icon name="calendar" size="12" color="rgba(242,193,46,0.42)"></fl-icon>
+          <text>{{act}}</text>
+        </view>
+      </view>
+      <view wx:if="{{item.message}}" class="fl-inv-card__msg">「{{item.message}}」</view>
+    </view>
+
+    <view class="fl-foot-caps">✻ Stay free {{ '&' }} stay funky ✻</view>
+  </scroll-view>
+
+  <fl-tabbar class="fl-mine-bottom" active="profile"></fl-tabbar>
+
+  <!-- 约会邀约浮层:点行全屏打开对应邀约,关闭后回到本列表。 -->
+  <date-overlay id="date-overlay"></date-overlay>
+</view>

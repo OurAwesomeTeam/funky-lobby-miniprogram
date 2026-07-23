@@ -1,4 +1,5 @@
 const eventsStore = require('../../../utils/events-store.js').getSharedEventsStore();
+const myEvents = require('../../../utils/myEvents.js');
 
 function preloadImage(src) {
   if (!src || !wx.getImageInfo) return Promise.resolve();
@@ -68,29 +69,39 @@ Component({
       if (this.data.error !== error) this.setData({ error });
       if (!snap.loaded) return;
       const regIds = (snap.mine || []).map((e) => e.id);
-      this.events = (snap.published || []).map((e) => Object.assign({}, e, {
-        registered: regIds.indexOf(e.id) !== -1,
-        isFav: snap.favIds.indexOf(String(e.id)) !== -1,
-      }));
+      // 发现页只展示未过期的非草稿活动:过期按日期推导(感知 config.TEST_NOW),
+      // 已结束活动由"我的活动"的过往列表承接。服务端 list 已按同口径过滤,这里的
+      // 草稿排除是用户侧读出口的双保险(审查修复:曾因服务端按角色放宽而漏出草稿)。
+      const today = myEvents.todayStr();
+      this.events = (snap.events || [])
+        .filter((e) => e.status !== 'draft' && !myEvents.isPast(e, today))
+        .map((e) => Object.assign({}, e, {
+          registered: regIds.indexOf(e.id) !== -1,
+          isFav: snap.favIds.indexOf(String(e.id)) !== -1,
+        }));
       // Stale-while-revalidate: keep the currently-rendered cards on screen while
       // the new list lands. Clearing `visible` first would unmount every card
       // (and reload their cover images), which flashes when switching back.
       preloadEventCovers(this.events).then(() => {
-        this.setData({ venue: snap.venue, filters: this.buildFilters(this.events) });
+        const filters = this.buildFilters(this.events);
+        // 数据更新后当前选中的 chip 可能已不存在(该类目的活动都过期了),回退「全部」,
+        // 否则会用失效的筛选条件渲染出空列表且没有任何 chip 处于选中态。
+        const filter = filters.indexOf(this.data.filter) !== -1 ? this.data.filter : '全部';
+        this.setData({ venue: snap.venue, filters, filter });
         this.refresh();
       });
     },
 
+    // chips 只由 category 生成(按首次出现顺序去重),不再混入 tags——保证每个
+    // chip 背后必有活动。点击后的过滤匹配仍是 tags∪category(refresh),不变。
     buildFilters(events) {
       const seen = {};
       const filters = ['全部'];
       (events || []).forEach((e) => {
-        const vals = [e.category].concat(e.tags || []);
-        vals.forEach((v) => {
-          if (!v || seen[v]) return;
-          seen[v] = true;
-          filters.push(v);
-        });
+        const v = e.category;
+        if (!v || seen[v]) return;
+        seen[v] = true;
+        filters.push(v);
       });
       return filters;
     },

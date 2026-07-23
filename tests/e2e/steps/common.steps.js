@@ -28,7 +28,7 @@ defineStep(/^当前时间(?:被固定)?为 "([^"]*)"$/, async (world, time) => {
 Given(/^活动列表加载自单一数据源$/, async (world) => {
   await world.ensureSeeded();
   const snap = await snapshot(world.miniProgram, world.envId);
-  assert.strictEqual((snap.events || []).length, 7, '设计数据集应恰好有 7 个活动');
+  assert.strictEqual((snap.events || []).length, 11, '设计数据集应恰好有 11 个活动');
   world.vars.snap = snap;
 });
 
@@ -40,7 +40,7 @@ Given(/^我(尚未|已)创建(?:过)?心动资料$/, async (world, not) => {
   world.mergeSeed({ currentProfile: not === '已' });
 });
 
-// designFixture 已含 funky-open-night / screenplay-salon 的报名种子;应用种子并核验。
+// designFixture 已含 dj-night-1999 / screenplay-salon 的报名种子;应用种子并核验。
 defineStep(/^我(?:已|曾)报名 "([^"]*)"(?:（日期 [0-9-]+）)?(?: 且未收藏其它活动)?$/, async (world, title) => {
   if (world.seed.designFixture === undefined) world.mergeSeed({ designFixture: true });
   await world.ensureSeeded();
@@ -65,7 +65,8 @@ Given(/^“我的活动”的来源是“已报名或已收藏”的非草稿活
 
 Given(/^我收藏了某个活动$/, async (world) => {
   await world.ensureSeeded();
-  const targetId = world.seed.designFixture ? 'dj-night-1999' : EVENT_ID;
+  // designFixture 里选一个未报名的未来活动,保持「收藏」独立于「报名」。
+  const targetId = world.seed.designFixture ? 'wine-night-stand-808' : EVENT_ID;
   const res = await callCloudRaw(world.miniProgram, 'event', { action: 'favoriteToggle', eventId: targetId });
   assert.strictEqual(res && res.code, 0, '收藏种子活动失败');
   world.vars.favoritedId = targetId;

@@ -16,7 +16,8 @@
       </view>
     </view>
 
-    <view class="fl-pf-stats fl-pf-stats--solo">
+    <!-- 2026-07 设计更新(Phase 3 邀约):Events 组旁加 Invites 组,布局回到双列(2fr 1fr)。 -->
+    <view class="fl-pf-stats">
       <view class="fl-pf-statgroup">
         <text class="fl-pf-statgroup__cap">Events · 活动</text>
         <view class="fl-pf-statgroup__cells">
@@ -31,6 +32,53 @@
             <text class="fl-pf-stat__zh">过往活动</text>
           </view>
         </view>
+      </view>
+      <view class="fl-pf-statgroup">
+        <text class="fl-pf-statgroup__cap">Invites · 邀请</text>
+        <view class="fl-pf-statgroup__cells">
+          <view class="fl-pf-stat" data-testid="profile-invites-sent" bindtap="goInvitesSent">
+            <text class="fl-pf-stat__num">{{inviteCounts.sent}}</text>
+            <text class="fl-pf-stat__en">Sent</text>
+            <text class="fl-pf-stat__zh">发出邀请</text>
+          </view>
+          <view class="fl-pf-stat" data-testid="profile-invites-received" bindtap="goInvitesReceived">
+            <text class="fl-pf-stat__num">{{inviteCounts.received}}</text>
+            <text class="fl-pf-stat__en">Received</text>
+            <text class="fl-pf-stat__zh">收到邀请</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="fl-section">
+      <view class="fl-section__rule"></view>
+      <view class="fl-section__head">
+        <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>
+        <view class="fl-section__head-col"><text class="fl-section__label">Heart Lobby · 心动</text></view>
+      </view>
+    </view>
+
+    <view style="padding-bottom:4px;">
+      <view class="fl-list-row" data-testid="profile-heart-profile" bindtap="goHeartProfile">
+        <view class="fl-list-row__left">
+          <fl-icon name="user" size="18" color="#F2C12E"></fl-icon>
+          <view>
+            <view>心动资料</view>
+            <view class="fl-list-row__cap">Heart Profile · 查看 / 编辑</view>
+          </view>
+        </view>
+        <fl-icon name="chev" size="14" color="rgba(242,193,46,0.42)"></fl-icon>
+      </view>
+
+      <view class="fl-list-row" data-testid="profile-heart-likes" bindtap="goHeartLikes">
+        <view class="fl-list-row__left">
+          <fl-icon name="heart-filled" size="18" color="#F2C12E"></fl-icon>
+          <view>
+            <view>我的点赞</view>
+            <view class="fl-list-row__cap">Likes · 收到 {{heartStats.received}} · Match {{heartStats.mutual}}</view>
+          </view>
+        </view>
+        <fl-icon name="chev" size="14" color="rgba(242,193,46,0.42)"></fl-icon>
       </view>
     </view>
 

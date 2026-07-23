@@ -37,9 +37,31 @@
           <view class="fl-reg-grid__cap">姓名</view>
           <view class="fl-reg-grid__name">{{user.nickName || '—'}}</view>
         </view>
-        <view>
-          <view class="fl-reg-grid__cap">日期</view>
-          <view class="fl-reg-grid__no">{{ev.shortDate}}</view>
+      </view>
+    </view>
+
+    <!-- 邀请已 Match 的对象同行(决议 11):可多选;已有待回应邀约的行禁用。 -->
+    <view wx:if="{{matches.length > 0}}" class="fl-invite" data-testid="register-invite-block">
+      <view class="fl-invite__head">
+        <text class="fl-invite__title">邀请同行 · Invite a Match</text>
+        <text class="fl-invite__sub">邀请已配对的 TA 一起参加，可多选</text>
+      </view>
+      <view class="fl-invite__list">
+        <view
+          wx:for="{{matches}}"
+          wx:key="profileId"
+          class="fl-invite__row {{item.on ? 'fl-invite__row--on' : ''}} {{item.disabled ? 'fl-invite__row--disabled' : ''}}"
+          data-id="{{item.profileId}}"
+          data-testid="register-invite-row"
+          data-disabled="{{item.disabled ? '1' : ''}}"
+          bindtap="toggleInvite">
+          <view class="fl-invite__ava">
+            <block wx:for="{{item.photo ? [item.photo] : []}}" wx:for-item="p" wx:key="*this">
+              <image class="fl-fill-img" src="{{p}}" mode="aspectFill"></image>
+            </block>
+          </view>
+          <text class="fl-invite__name">{{item.displayName}}</text>
+          <text class="fl-invite__badge">{{item.disabled ? '已有邀约' : (item.on ? '将发送邀请' : '邀请')}}</text>
         </view>
       </view>
     </view>
@@ -70,10 +92,12 @@
     <view style="height:14px;"></view>
   </scroll-view>
 
-  <view class="fl-cta-bar">
+  <!-- 选中同行对象后 CTA 变纵向双按钮:确认报名 · 邀请 N 位 + 仅发送邀请(决议 11)。 -->
+  <view class="fl-cta-bar {{invitedCount > 0 ? 'fl-cta-bar--stack' : ''}}">
     <view class="fl-cta" style="height:62px;font-size:16px;letter-spacing:0.22em;" data-testid="register-confirm-button" bindtap="confirm">
-      确认报名 · Confirm <fl-icon name="flower" size="14" color="#000000"></fl-icon>
+      {{invitedCount > 0 ? '确认报名 · 邀请 ' + invitedCount + ' 位' : '确认报名 · Confirm'}} <fl-icon name="flower" size="14" color="#000000"></fl-icon>
     </view>
+    <view wx:if="{{invitedCount > 0}}" class="fl-cta--invite-only" data-testid="register-invite-only-button" bindtap="inviteOnly">仅发送邀请</view>
   </view>
 
   <fl-tabbar active="discover"></fl-tabbar>

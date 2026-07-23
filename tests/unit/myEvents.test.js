@@ -53,4 +53,17 @@ test('split partitions and sorts (upcoming asc, past desc)', () => {
   assert.deepStrictEqual(past.map((e) => e.id), ['done', 'old', 'older'], 'past most-recent-first');
 });
 
+// ── eventStatus(ADR 0003:draft 除外全由日期派生) ──
+test('eventStatus: draft wins regardless of date', () => {
+  assert.strictEqual(myEvents.eventStatus({ status: 'draft', date: '2026-01-01' }, TODAY), 'draft');
+});
+test('eventStatus: past date derives completed, today/future derive published', () => {
+  assert.strictEqual(myEvents.eventStatus({ status: 'published', date: '2026-06-02' }, TODAY), 'completed');
+  assert.strictEqual(myEvents.eventStatus({ status: 'published', date: '2026-06-03' }, TODAY), 'published', 'today is published');
+  assert.strictEqual(myEvents.eventStatus({ status: 'published', date: '2026-06-04' }, TODAY), 'published');
+});
+test('eventStatus: legacy stored completed counts as completed', () => {
+  assert.strictEqual(myEvents.eventStatus({ status: 'completed', date: '2099-01-01' }, TODAY), 'completed');
+});
+
 console.log('\nmyEvents: ' + passed + ' passed');

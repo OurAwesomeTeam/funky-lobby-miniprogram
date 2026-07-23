@@ -36,8 +36,9 @@ function eventByTitle(snap, title) {
 
 When(/^系统判断活动 "([^"]*)"（日期 ([0-9-]+)）相对当前时间的位置$/, async (world, title, date) => {
   const snap = await snapOf(world);
-  const event = eventByTitle(snap, title);
-  assert.strictEqual(event.date, date, `「${title}」的种子日期应为 ${date},实际 ${event.date}`);
+  // 周常活动同名不同场次(如 5/27 与 6/3 的有声电影沙龙),按 标题+日期 定位唯一场次。
+  const event = (snap.events || []).find((ev) => ev.title === title && ev.date === date);
+  assert(event, `数据集中没有活动「${title}」(${date})`);
   world.vars.judged = event;
 });
 
@@ -103,17 +104,19 @@ When(/^系统把全部非草稿活动分桶$/, async (world) => {
   const discover = await gotoScreen(world, '发现');
   const dData = await waitForData(discover, (d) => (d.visible || []).length > 0, '发现页活动加载');
   const future = (dData.visible || []).map((ev) => ev.title);
+  const futureIds = (dData.visible || []).map((ev) => ev.id || ev._id);
 
   const admin = await gotoScreen(world, '活动管理工作台');
   const aData = await waitForData(admin, (d) => (d.events || []).length > 0, '工作台活动列表加载');
   const past = (aData.events || []).filter((it) => it.tag === 'Completed').map((it) => it.ev.title);
+  const pastIds = (aData.events || []).filter((it) => it.tag === 'Completed').map((it) => it.ev.id || it.ev._id);
   const draft = (aData.events || []).filter((it) => it.tag === 'Draft').map((it) => it.ev.title);
-  world.vars.buckets = { future, past, draft };
+  world.vars.buckets = { future, past, draft, futureIds, pastIds };
 });
 
-Then(/^"(.+)" 与 "(.+)" 落入过去集合$/, async (world, a, b) => {
+Then(/^(.+) 落入过去集合$/, async (world, titlesText) => {
   const { past } = world.vars.buckets;
-  for (const title of [a, b]) {
+  for (const title of parseTitleList(titlesText)) {
     assert(past.includes(title), `「${title}」应在过去集合,实际过去集合: ${past.join(', ')}`);
   }
 });
@@ -125,9 +128,10 @@ Then(/^(.+) 落入未来集合$/, async (world, titlesText) => {
   }
 });
 
-Then(/^任何一个活动不会同时出现在两个集合中$/, async (world) => {
-  const { future, past } = world.vars.buckets;
-  const overlap = future.filter((t) => past.includes(t));
+// 周常活动标题跨桶重复是常态(5/27 与 6/3 的有声电影沙龙),互斥按场次 id 判定。
+Then(/^任何一个场次不会同时出现在两个集合中$/, async (world) => {
+  const { futureIds, pastIds } = world.vars.buckets;
+  const overlap = futureIds.filter((id) => pastIds.includes(id));
   assert.strictEqual(overlap.length, 0, `未来/过去集合出现交集: ${overlap.join(', ')}`);
 });
 
@@ -234,6 +238,15 @@ Then(/^我应只看到分类或标签匹配 "([^"]*)" 的未来活动$/, async (
     },
     `筛选「${label}」后的活动列表(期望: ${expected.join(', ')})`,
   );
+});
+
+Then(/^筛选标签应为：(.+)$/, async (world, labels) => {
+  const expected = labels.split('、').map((s) => s.trim());
+  const view = discoverScope(world);
+  const chips = await view.$$('.fl-pill-btn');
+  const actual = [];
+  for (const chip of chips) actual.push((await chip.text()).trim());
+  assert.deepStrictEqual(actual, expected, '筛选 chips 应只由分类生成(全部 + 分类,按首次出现顺序)');
 });
 
 Then(/^筛选标签 "全部" 应处于选中态$/, async (world) => {
@@ -511,17 +524,18 @@ Given(/^我在 "([^"]*)" 的报名页$/, async (world, title) => {
   world.vars.detailEvent = event;
 });
 
-Then(/^我应看到票券样式的活动迷你卡（日期、标题、地点、姓名、序号）$/, async (world) => {
+Then(/^我应看到票券样式的活动迷你卡（票头日期、标题、地点、姓名单列）$/, async (world) => {
   const page = world.page;
   await waitForSelector(page, '.fl-checkin-card', '票券迷你卡');
+  await waitForSelector(page, '.fl-reg-date', '票头日期');
   const title = await waitForSelector(page, '.fl-reg-title', '票券标题');
   assert((await title.text()).trim().length > 0, '票券标题为空');
   await waitForSelector(page, '.fl-reg-loc', '票券时间/地点');
+  // 2026-07 设计更新:穿孔线下只剩「姓名」一栏(单列),不再有日期/序号格。
   const caps = await page.$$('.fl-reg-grid__cap');
   const capTexts = [];
   for (const cap of caps) capTexts.push((await cap.text()).trim());
-  assert(capTexts.includes('姓名'), `票券应含「姓名」栏,实际 ${capTexts.join(' | ')}`);
-  await waitForSelector(page, '.fl-reg-grid__no', '票券日期');
+  assert.deepStrictEqual(capTexts, ['姓名'], `票面应只有「姓名」单列,实际 ${capTexts.join(' | ')}`);
 });
 
 Then(/^我应看到微信资料卡与“报名须知”$/, async (world) => {
@@ -540,11 +554,11 @@ Then(/^成功页应显示 "([^"]*)" 及其日期时间$/, async (world, lockText
 });
 
 Given(/^我在“报名成功”页$/, async (world) => {
-  // 真实完成一次报名(designFixture 的 DJ Night),停在成功页。
+  // 真实完成一次报名(designFixture 的 Wine Night Stand,种子未报名),停在成功页。
   if (world.seed.designFixture === undefined) world.mergeSeed({ designFixture: true });
   await world.ensureSeeded();
   const snap = await snapOf(world);
-  const event = eventByTitle(snap, 'DJ Night · 1999');
+  const event = eventByTitle(snap, 'Wine Night Stand');
   let page = await relaunch(world.miniProgram, `/pages/register/register?id=${event._id}`);
   await waitForData(page, (d) => d.ev && d.venue, '报名确认页加载');
   await tap(page, '[data-testid="register-confirm-button"]');
@@ -621,14 +635,14 @@ Then(/^该活动应仍处于已收藏状态$/, async (world) => {
 Then(/^一个活动可以只收藏不报名，也可以只报名不收藏$/, async (world) => {
   if (world.seed.designFixture === undefined) world.mergeSeed({ designFixture: true });
   await world.ensureSeeded();
-  // 造"只收藏不报名":收藏 DJ Night;"只报名不收藏"由种子的 funky-open-night 提供。
-  const res = await callCloudRaw(world.miniProgram, 'event', { action: 'favoriteToggle', eventId: 'dj-night-1999' });
-  assert.strictEqual(res && res.code, 0, '收藏 DJ Night 失败');
+  // 造"只收藏不报名":收藏 Wine Night Stand;"只报名不收藏"由种子的 dj-night-1999 提供。
+  const res = await callCloudRaw(world.miniProgram, 'event', { action: 'favoriteToggle', eventId: 'wine-night-stand-808' });
+  assert.strictEqual(res && res.code, 0, '收藏 Wine Night Stand 失败');
   const snap = await snapshot(world.miniProgram, world.envId);
   const favs = (snap.currentUser && snap.currentUser.favorites) || [];
   const registeredIds = (snap.registrations || []).filter((r) => r.status === 'active').map((r) => r.eventId);
-  assert(favs.includes('dj-night-1999') && !registeredIds.includes('dj-night-1999'), 'DJ Night 应为只收藏不报名');
-  assert(registeredIds.includes('funky-open-night') && !favs.includes('funky-open-night'), 'Funky Open Night 应为只报名不收藏');
+  assert(favs.includes('wine-night-stand-808') && !registeredIds.includes('wine-night-stand-808'), 'Wine Night Stand 应为只收藏不报名');
+  assert(registeredIds.includes('dj-night-1999') && !favs.includes('dj-night-1999'), 'DJ Night 应为只报名不收藏');
 });
 
 Then(/^“我的活动”同时收纳已收藏或已报名的活动$/, async (world) => {
@@ -637,7 +651,7 @@ Then(/^“我的活动”同时收纳已收藏或已报名的活动$/, async (wo
     page,
     (d) => {
       const ids = (d.events || []).map((ev) => ev.id);
-      return ids.includes('dj-night-1999') && ids.includes('funky-open-night');
+      return ids.includes('wine-night-stand-808') && ids.includes('dj-night-1999');
     },
     '即将到来应同时包含已收藏与已报名活动',
   );
@@ -684,11 +698,13 @@ Then(/^列表标题区应显示 "([^"]*)" 与“([^”]*)”$/, async (world, di
   assert.strictEqual(data.copy && data.copy.title, zh);
 });
 
-Then(/^已报名的过往活动卡片保留 "已报名" 标识，仅收藏未报名的过往活动显示 "已结束"$/, async (world) => {
-  // 已报名分支:种子的 screenplay-salon
+Then(/^过往活动卡片一律显示 "已结束"，已报名的过往卡片封面仍保留报名印记$/, async (world) => {
+  // 已报名分支:种子的 screenplay-salon——行内角标是「已结束」(优先于「已报名」),
+  // 封面的「已报名 ✻」印记保留。
   let row = await myEventRow(world.page, 'screenplay-salon');
-  assert(await row.$('[data-testid="event-registered-inline"]'), '已报名过往卡片应保留「已报名」标识');
-  assert.strictEqual(await row.$('[data-testid="event-ended"]'), null, '已报名过往卡片不应显示「已结束」');
+  assert(await row.$('[data-testid="event-ended"]'), '已报名过往卡片应显示「已结束」');
+  assert.strictEqual(await row.$('[data-testid="event-registered-inline"]'), null, '「已结束」优先:行内不再显示「已报名」');
+  assert(await row.$('[data-testid="event-registered-stamp"]'), '封面的报名印记应保留');
 
   // 仅收藏分支:现场收藏过往的 city-night-exhibit 再回到过往列表
   const res = await callCloudRaw(world.miniProgram, 'event', { action: 'favoriteToggle', eventId: 'city-night-exhibit' });

@@ -26,7 +26,6 @@
       | heart-my-profile    |
       | heart-likes         |
       | admin-heart         |
-      | heart-discover      |
       | candidate-matched   |
       | admin-heart-profile |
 

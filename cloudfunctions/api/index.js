@@ -18,6 +18,7 @@ const registry = {
   [DOMAINS.HEART]: require('./domain-heart'),
   [DOMAINS.LIKE]: require('./domain-like'),
   [DOMAINS.REGISTRATION]: require('./domain-registration'),
+  [DOMAINS.INVITE]: require('./domain-invite'),
 };
 
 // Single-action domains; allow callers to omit `action`.

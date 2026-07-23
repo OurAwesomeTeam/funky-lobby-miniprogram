@@ -20,12 +20,22 @@ function todayStr() {
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
 
-// An event has "already happened" if the admin marked it completed (已结束) or its
-// date is before today. Events happening today count as upcoming.
+// An event has "already happened" if its date is before today; events happening
+// today count as upcoming. ADR 0003:已结束由日期派生,不存在手动"标记结束"。
+// status='completed' 是废除手动流转前的存量文档,读出口视同"日期已过"。
 function isPast(ev, today) {
   if (!ev) return false;
-  if (ev.status === 'completed') return true;
+  if (ev.status === 'completed') return true; // 遗留存量
   return !!ev.date && ev.date < (today || todayStr());
+}
+
+// 活动生命周期状态,除 draft 外全由日期派生(ADR 0003):draft → 草稿;
+// 日期已过 → completed;否则 published。管理端的状态标签与筛选一律用它,
+// 不读存储的 status 字段(draft 除外)。
+function eventStatus(ev, today) {
+  if (!ev) return 'published';
+  if (ev.status === 'draft') return 'draft';
+  return isPast(ev, today) ? 'completed' : 'published';
 }
 
 // Union of registered + favorited, deduped by id. Each row carries both flags so
@@ -63,4 +73,4 @@ function loadMine() {
   ]).then(([regs, favs]) => merge(regs, favs));
 }
 
-module.exports = { todayStr, isPast, merge, split, loadMine };
+module.exports = { todayStr, isPast, eventStatus, merge, split, loadMine };

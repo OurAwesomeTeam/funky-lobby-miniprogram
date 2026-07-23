@@ -588,38 +588,10 @@ const SPECS = [
     op: { selector: '[data-testid="match-takeover-continue-button"]', scope: 'match-takeover', note: 'onContinue → matchStore.continueOrShowNext (app 级 match-takeover)' },
     dest: { kind: 'state', value: 'd.celebrating === false', scope: 'match-takeover' },
   },
-  {
-    name: '发现平铺→候选：在心动发现平铺页点候选卡片，应到达候选资料页',
-    fromScreen: 'heart-discover 发现平铺', toScreen: 'candidate 候选资料',
-    start: { relaunch: '/pages/heart-discover/heart-discover', kind: 'page', view: '', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.loading === false && !d.error && (d.people || []).length > 0', readyScope: 'page' },
-    op: { selector: '[data-testid="heart-discover-card"]', scope: 'page', note: 'openCandidate → open candidate (standalone → navigateTo route)' },
-    dest: { kind: 'route', value: 'pages/candidate/candidate' },
-  },
 
-  // ───── C · 点赞页 / 我的资料页 + 子导航 ─────
-  // 「划卡→发现平铺」子导航流转随"发现"入口暂时下线(heart-subnav.js SHOW_DISCOVER),
-  // 入口恢复时一并恢复该条目并重跑 gen:features:flows。
-  {
-    name: '划卡→点赞页：在心动划卡页点子导航「点赞」，应到达点赞页',
-    fromScreen: 'heart 划卡', toScreen: 'heart-likes 点赞页',
-    start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.loading === false && d.needsProfile === false', readyScope: 'view' },
-    op: { selector: '[data-testid="heart-subnav-match"]', scope: 'view', note: 'subnav match → replaceAll heart-likes (home top → overlay)' },
-    dest: { kind: 'overlay', value: 'pages/heart-likes/heart-likes', ready: 'd.tab === "results"', scope: 'mine' },
-  },
-  {
-    name: '划卡→个人资料：在心动划卡页点子导航「个人资料」，应到达我的资料页',
-    fromScreen: 'heart 划卡', toScreen: 'heart-my-profile 我的资料页',
-    start: { relaunch: '/pages/heart/heart', kind: 'view', view: 'heart', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.loading === false && d.needsProfile === false', readyScope: 'view' },
-    op: { selector: '[data-testid="heart-subnav-profile"]', scope: 'view', note: 'subnav profile → replaceAll heart-my-profile (home top → overlay)' },
-    dest: { kind: 'overlay', value: 'pages/heart-my-profile/heart-my-profile', ready: 'd.tab === "profile"', scope: 'mine' },
-  },
-  {
-    name: '我的资料页→划卡：在我的资料页点子导航「划卡」，应回到心动划卡页',
-    fromScreen: 'heart-my-profile 我的资料页', toScreen: 'heart 划卡',
-    start: { relaunch: '/pages/heart-my-profile/heart-my-profile', kind: 'page', view: '', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.tab === "profile"', readyScope: 'mine' },
-    op: { selector: '[data-testid="heart-subnav-swipe"]', scope: 'page', note: 'subnav swipe → toHomeView heart (standalone → reLaunch home?view=heart)' },
-    dest: { kind: 'view', value: 'heart' },
-  },
+  // ───── C · 点赞页 / 我的资料页 ─────
+  // 2026-07 设计更新:心动子导航与发现平铺页删除,相关流转条目一并移除;
+  // 点赞页/我的资料页的入口迁至个人中心(profile 视图的 Heart Lobby 区块)。
   {
     name: '个人资料→编辑：在我的资料页点「编辑资料」，应到达心动资料编辑页',
     fromScreen: 'heart-my-profile 我的资料页', toScreen: 'heart-edit 心动资料编辑',
@@ -650,6 +622,20 @@ const SPECS = [
   },
 
   // ───── D · 个人中心 + 管理后台 (Profile & Admin) ─────
+  {
+    name: '个人中心→心动资料：在个人中心点「心动资料」入口，应到达我的资料页',
+    fromScreen: 'profile 个人中心', toScreen: 'heart-my-profile 我的资料页',
+    start: { relaunch: '/pages/profile/profile', kind: 'view', view: 'profile', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.user.nickName && d.statsLoading === false', readyScope: 'view' },
+    op: { selector: '[data-testid="profile-heart-profile"]', scope: 'view', note: 'goHeartProfile → open heart-my-profile (home top → overlay)' },
+    dest: { kind: 'overlay', value: 'pages/heart-my-profile/heart-my-profile', ready: 'd.tab === "profile"', scope: 'mine' },
+  },
+  {
+    name: '个人中心→点赞页：在个人中心点「我的点赞」入口，应到达点赞页',
+    fromScreen: 'profile 个人中心', toScreen: 'heart-likes 点赞页',
+    start: { relaunch: '/pages/profile/profile', kind: 'view', view: 'profile', seeds: { currentProfile: true, userRole: 'user' }, login: 'user', ready: 'd.user.nickName && d.statsLoading === false', readyScope: 'view' },
+    op: { selector: '[data-testid="profile-heart-likes"]', scope: 'view', note: 'goHeartLikes → open heart-likes (home top → overlay)' },
+    dest: { kind: 'overlay', value: 'pages/heart-likes/heart-likes', ready: 'd.tab === "results"', scope: 'mine' },
+  },
   {
     name: '个人中心→即将到来：在个人中心点「即将到来」卡片，应到达我的活动(即将到来)',
     fromScreen: 'profile 个人中心', toScreen: 'my-events 我的活动(即将到来)',

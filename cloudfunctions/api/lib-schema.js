@@ -10,6 +10,7 @@ const COLLECTIONS = {
   SETTINGS: 'settings',
   HEART_PROFILES: 'heartProfiles',
   ATTITUDES: 'attitudes',
+  INVITES: 'invites',
 };
 
 // attitudes.attitude — 一个用户对另一个用户当前持有的态度。
@@ -23,4 +24,14 @@ const PROFILE_STATUS = {
   PUBLISHED: 'published',
 };
 
-module.exports = { COLLECTIONS, ATTITUDE, PROFILE_STATUS };
+// invites.status — 约会邀约的生命周期(ADR 0004)。没有过期状态:候选活动全部
+// 过期即派生失效,读取时按日期判定,不落成字段。
+const INVITE_STATUS = {
+  PENDING: 'pending',
+  CONFIRMED: 'confirmed',
+  DECLINED: 'declined',
+  WITHDRAWN: 'withdrawn',
+  REPLACED: 'replaced',
+};
+
+module.exports = { COLLECTIONS, ATTITUDE, PROFILE_STATUS, INVITE_STATUS };

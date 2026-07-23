@@ -4,6 +4,7 @@ const myEvents = require('../../../utils/myEvents.js');
 const overlayRouter = require('../../../utils/overlay-router.js');
 const heartProfileEvents = require('../../../utils/heart-profile-events.js');
 const eventsStore = require('../../../utils/events-store.js').getSharedEventsStore();
+const inviteStore = require('../../../utils/date-invite-store.js').getSharedDateInviteStore();
 
 // Converted from a Page to a Component: one of the views hosted by
 // pages/home/home, toggled with `hidden`. profile is shared by both the user
@@ -18,6 +19,12 @@ Component({
   data: {
     user: data.USER,
     statsLoading: false,
+    // 「我的点赞」入口副题的计数(收到点赞/互相心动),走既有 receivedCount 接口。
+    heartStats: { received: 0, mutual: 0 },
+    // 视觉快照就绪标记:首次计数请求(无论成败)返回后置 true,截图不再有计数竞态。
+    heartStatsLoaded: false,
+    // Invites 统计组(Phase 3 邀约):等待回应中的发出/收到邀约数,来自共享邀约 store。
+    inviteCounts: { sent: 0, received: 0 },
   },
 
   methods: {
@@ -37,9 +44,15 @@ Component({
       if (!this._loaded) {
         this._loaded = true;
         const app = getApp();
-        Promise.resolve(app && app.ready).then(() => this.refresh());
+        Promise.resolve(app && app.ready).then(() => {
+          this.refresh();
+          this.loadHeartStats();
+          inviteStore.refresh();
+        });
         return;
       }
+      this.loadHeartStats();
+      inviteStore.refresh();
       // Re-read identity on every (re)activation, not just the first: a profile
       // supplied/edited elsewhere this session (e.g. the registration card) must
       // show up here without an app restart. refresh() is diff-based, so an
@@ -134,19 +147,60 @@ Component({
       if (Object.keys(patch).length) this.setData(patch);
     },
 
+    // 心动入口计数:每次激活重取(diff 后 setData,数字未变不重渲染);失败保留旧值。
+    loadHeartStats() {
+      if (this._heartStatsPending) return;
+      this._heartStatsPending = true;
+      api.heartReceivedCount()
+        .then((d) => {
+          const received = (d && d.receivedLikeCount) || 0;
+          const mutual = (d && d.matchCount) || 0;
+          const patch = {};
+          if (this.data.heartStats.received !== received) patch['heartStats.received'] = received;
+          if (this.data.heartStats.mutual !== mutual) patch['heartStats.mutual'] = mutual;
+          if (Object.keys(patch).length) this.setData(patch);
+        })
+        .catch(() => {})
+        .then(() => {
+          this._heartStatsPending = false;
+          if (!this.data.heartStatsLoaded) this.setData({ heartStatsLoaded: true });
+        });
+    },
+
+    // Invites 计数:订阅共享邀约 store,只数等待回应中的 pending(约成/婉拒不计)。
+    applyInviteCounts(snap) {
+      const counts = (snap && snap.counts) || {};
+      const sent = counts.sentPending || 0;
+      const received = counts.receivedPending || 0;
+      const patch = {};
+      if (this.data.inviteCounts.sent !== sent) patch['inviteCounts.sent'] = sent;
+      if (this.data.inviteCounts.received !== received) patch['inviteCounts.received'] = received;
+      if (Object.keys(patch).length) this.setData(patch);
+    },
+
+    goHeartProfile() { overlayRouter.open('/pages/heart-my-profile/heart-my-profile'); },
+    goHeartLikes() { overlayRouter.open('/pages/heart-likes/heart-likes'); },
     goMyEvents() { overlayRouter.open('/pages/my-events/my-events?view=upcoming'); },
     goPastEvents() { overlayRouter.open('/pages/my-events/my-events?view=past'); },
+    goInvitesSent() { overlayRouter.open('/pages/heart-invites/heart-invites?kind=sent'); },
+    goInvitesReceived() { overlayRouter.open('/pages/heart-invites/heart-invites?kind=received'); },
   },
 
   lifetimes: {
     attached() {
       this._unsubscribe = eventsStore.subscribe((snap) => this.applyEventStats(snap));
+      this._unsubscribeInvites = inviteStore.subscribe((snap) => this.applyInviteCounts(snap));
+      this.applyInviteCounts(inviteStore.snapshot());
     },
     detached() {
       this.deactivate();
       if (this._unsubscribe) {
         this._unsubscribe();
         this._unsubscribe = null;
+      }
+      if (this._unsubscribeInvites) {
+        this._unsubscribeInvites();
+        this._unsubscribeInvites = null;
       }
     },
   },

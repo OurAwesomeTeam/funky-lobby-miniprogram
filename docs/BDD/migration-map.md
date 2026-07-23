@@ -20,7 +20,7 @@
 | 心动资料门禁 | tab-navigation「点击心动 Tab 时按是否已有资料分流」、heart-onboarding「首次进入展示介绍页」 |
 | 喜欢、跳过、屏蔽与互相心动 | heart-swipe「用按钮点赞或跳过」、heart-match 规则三场景（含 attitudes 纯净性断言）、heart-candidate「取消点赞/屏蔽二次确认」、heart-likes「我的 Match」 |
 | 管理员心动管理可见互相心动 | admin-heart「互相心动明细」「概览指标」 |
-| 通过子导航打开我的心动 | heart-subnav「切换子页面」、heart-my-profile「进入编辑资料」、heart-edit「保存与取消」（smoking 行即时显示的细粒度断言放宽为保存往返） |
+| 通过子导航打开我的心动 | （2026-07 设计更新:心动子导航删除,入口迁至个人中心;heart-subnav.feature 随之删除）heart-my-profile「进入编辑资料」、heart-edit「保存与取消」（smoking 行即时显示的细粒度断言放宽为保存往返） |
 | ui·心动按钮行布局 | ui-invariants「心动按钮行布局（等宽不重叠）」 |
 | ui·UI 不被系统区域遮挡 | ui-invariants「UI 不被系统区域遮挡」 |
 | visual-regression 快照 | visual-regression.feature（14 屏，场景大纲） |
@@ -40,7 +40,7 @@
 9. **admin-heart·公开资料时清除隐藏原因**：`@spec-gap`（管理端走 `heartProfile.adminUpdate`，不清 flag；用户自助 `setVisibility` 才清）。
 10. **admin-heart·互相心动明细**：补 Given「已存在一对互相心动」。
 11. **heart-swipe·背景**：「候选人依次为 小柚、Kai 凯、Mu 木子」→「候选牌组应包含 小柚、Daisy 戴茜、Mu 木子」（Kai 是当前用户本人；牌组洗牌不约定顺序）。
-12. **heart-browse·网格**：同上的候选名修正。
+12. **heart-browse·网格**：同上的候选名修正。（2026-07 设计更新:发现平铺页删除,heart-browse.feature 随之删除）
 13. **heart-match·先点赞的一方也同步收到弹层**：`@spec-gap`（产品没有让先点赞方被动收到弹层的机制——心动会话仅监听 heartProfiles，showMatchCelebration 只由本人点赞触发，无 attitudes 推送路径）。场景本身可自动化（测试用户反串先点赞方 + `e2eTestHelper.seedIncomingLike` 模拟对方回赞），推送实现后摘标签即可执行；**已实现部分由新增场景「先点赞的一方在对方回赞后看到 Match 结果」自动化覆盖**（我的 Match 出现对方、赞过谁移除等待项）。
 14. **heart-match·非划卡页触发的 Match 弹层**（大纲 3 行）：`@spec-gap`（“返回上一页”按钮与非划卡页触发路径未实现）。
 15. **heart-likes**：示意数字 14 / 2 → 与云端实际数据一致。

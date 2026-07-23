@@ -66,16 +66,6 @@ Then(/^三个分类按钮应等宽等高、顶部对齐、互不重叠且内容�
   });
 });
 
-Then(/^心动子导航三个选项应等宽不重叠$/, async (world) => {
-  const page = await world.miniProgram.currentPage();
-  const subnavIds = ['heart-subnav-swipe', 'heart-subnav-match', 'heart-subnav-profile'];
-  const els = await Promise.all(subnavIds.map((id) => page.$(`[data-testid="${id}"]`)));
-  assert(
-    els.every(Boolean),
-    `心动子导航 tab 缺失：${subnavIds.filter((id, i) => !els[i]).join(', ') || '(none)'}`,
-  );
-  await assertRowLayout(els, { count: 3, label: '心动子导航' });
-});
 
 // 核心页面清单与就绪条件(移植自旧 run.js testSystemChromeSafeDisplay)。
 const CHROME_PAGES = [

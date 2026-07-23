@@ -2,6 +2,7 @@
 // overlay 栈与 tabbar,所以用户在任何界面都能收到弹层。状态来自共享的
 // heart-match-store(检测/队列/单层锁全在那),本组件只订阅 snapshot 渲染。
 const matchStore = require('../../utils/heart-match-store.js').getSharedHeartMatchStore();
+const inviteStore = require('../../utils/date-invite-store.js').getSharedDateInviteStore();
 const overlayRouter = require('../../utils/overlay-router.js');
 
 // 庆祝层背后散落的装饰心形(静态位置)。
@@ -68,7 +69,20 @@ Component({
       overlayRouter.open('/pages/candidate/candidate?id=' + id + '&matched=1&from=heart');
     },
 
-    // 继续:队列非空则原位换上下一个,否则关闭、回到原界面。
+    // 去约会:关庆祝层(z-900,邀约浮层 z-950 更高,但语义上是离开庆祝层),
+    // 以刚配对的对方为对象打开邀约浮层的选场次界面。
+    onDate() {
+      const target = {
+        profileId: this.data.matchedProfileId,
+        displayName: this.data.matchedName,
+        photo: this.data.matchedPhoto,
+      };
+      matchStore.dismiss();
+      if (!target.profileId) return;
+      inviteStore.openPick(target);
+    },
+
+    // 返回上一页:队列非空则原位换上下一个,否则关闭、回到原界面。
     onContinue() {
       matchStore.continueOrShowNext();
     },

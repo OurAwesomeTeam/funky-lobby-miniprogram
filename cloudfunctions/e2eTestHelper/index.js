@@ -12,7 +12,7 @@ const _ = db.command;
 
 const PROD_ENV = 'funky-lobby-release-env-d3a9637e';
 const E2E_CLOUD_ENV = 'cloud1-d5gbek9nyfa557917';
-const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'attitudes', 'settings'];
+const COLLECTIONS = ['users', 'events', 'registrations', 'heartProfiles', 'attitudes', 'settings', 'invites'];
 const EVENT_ID = 'e2e-main-event';
 const PAST_REGISTERED_ONLY = 'e2e-past-registered';
 const PAST_FAVORITE_ONLY = 'e2e-past-favorite';
@@ -192,14 +192,21 @@ function designEvent(o) {
   }, o);
 }
 
-// The 7 events from .design-ref/project/data.js — used by the designFixture seed so
+// The 11 events from the 2026-07 design data.js — used by the designFixture seed so
+// the mini-program renders the same content the design baselines were drawn from.
+// 2026-07 夹具同步(决议 16):Screenplay Salon 改期 5/15、删 funky-open-night、
+// DJ Night 已报名、加五场心动周常活动(不带 heart 标志——决议 5;不带 room——决议 3)。
 // the design-baseline suite compares like-for-like data. Past events (date before the
 // design's FL_NOW=2026-06-01) carry status:'completed' to match the design's
 // date-derived split; the market pop-up is a draft.
 function designEvents() {
   return [
-    designEvent({ _id: 'funky-open-night', title: 'Funky Open Night', subtitle: '轻松认识新朋友的开放社交夜。', blurb: '下班后到 Funky Lobby 坐一会儿，通过轻量破冰、自由聊天和小组换桌认识附近的新朋友。', date: '2026-06-12', weekday: '周五', shortDate: '6月12日', startTime: '19:00', endTime: '22:00', category: '社交', tags: ['社交', '开放夜'], cover: E2E_IMAGES.eventCover, capacity: 32, going: 21, price: 'FREE', priceMode: 'free', priceAmount: '0', status: 'published', schedule: [{ time: '19:00', title: '签到入场' }, { time: '19:30', title: '主题破冰' }, { time: '20:30', title: '自由交流' }] }),
-    designEvent({ _id: 'screenplay-salon', title: 'Screenplay Salon', subtitle: '带一个故事点子，现场聊成更清楚的方案。', blurb: '适合编剧、导演和内容创作者。每个人带一个故事点子，现场用角色、冲突和场景三个角度梳理。', date: '2026-05-08', weekday: '周五', shortDate: '5月8日', startTime: '19:00', endTime: '22:00', category: '工作坊', tags: ['工作坊', '剧本'], cover: E2E_IMAGES.spaceDining, capacity: 16, going: 11, price: '¥ 88', priceMode: 'paid', priceAmount: '88', status: 'completed', schedule: [{ time: '19:00', title: '点子介绍' }, { time: '20:00', title: '小组讨论' }, { time: '21:00', title: '反馈整理' }] }),
+    designEvent({ _id: 'screenplay-salon', title: 'Screenplay Salon', subtitle: '带一个故事点子，现场聊成更清楚的方案。', blurb: '适合编剧、导演和内容创作者。每个人带一个故事点子，现场用角色、冲突和场景三个角度梳理。', date: '2026-05-15', weekday: '周五', shortDate: '5月15日', startTime: '19:00', endTime: '22:00', category: '工作坊', tags: ['工作坊', '剧本'], cover: E2E_IMAGES.spaceDining, capacity: 16, going: 11, price: '¥ 88', priceMode: 'paid', priceAmount: '88', status: 'completed', schedule: [{ time: '19:00', title: '点子介绍' }, { time: '20:00', title: '小组讨论' }, { time: '21:00', title: '反馈整理' }] }),
+    designEvent({ _id: 'heart-film-0527', title: '有声电影沙龙', subtitle: '影片观赏 · 话题交流 · 趣味辩论，每周三循环开场。', blurb: '心动的 Lobby 每周三固定场。', date: '2026-05-27', weekday: '周三', shortDate: '5月27日', startTime: '19:00', endTime: '22:00', category: '心动', tags: ['心动的Lobby', '每周循环'], cover: E2E_IMAGES.spaceDining, capacity: 30, going: 28, price: 'FREE', priceMode: 'free', priceAmount: '0', status: 'completed', schedule: [] }),
+    designEvent({ _id: 'heart-wine-0530', title: '葡萄酒品鉴课', subtitle: '红酒品鉴教学 · 佐餐搭配实操，每周六循环开场。', blurb: '心动的 Lobby 每周六固定场。', date: '2026-05-30', weekday: '周六', shortDate: '5月30日', startTime: '15:00', endTime: '17:00', category: '心动', tags: ['心动的Lobby', '每周循环'], cover: E2E_IMAGES.spaceLoungeYellow, capacity: 20, going: 20, price: '¥128', priceMode: 'paid', priceAmount: '128', status: 'completed', schedule: [] }),
+    designEvent({ _id: 'heart-film-0603', title: '有声电影沙龙', subtitle: '影片观赏 · 话题交流 · 趣味辩论，每周三循环开场。', blurb: '心动的 Lobby 每周三固定场。看一部有意思的片子，聊角色、聊话题，顺便认识心动的人。', date: '2026-06-03', weekday: '周三', shortDate: '6月3日', startTime: '19:00', endTime: '22:00', category: '心动', tags: ['心动的Lobby', '每周循环'], cover: E2E_IMAGES.spaceDining, capacity: 30, going: 24, price: 'FREE', priceMode: 'free', priceAmount: '0', status: 'published', schedule: [] }),
+    designEvent({ _id: 'heart-wine-0606', title: '葡萄酒品鉴课', subtitle: '红酒品鉴教学 · 佐餐搭配实操，每周六循环开场。', blurb: '心动的 Lobby 每周六固定场。跟着侍酒师从入门喝到会喝，桌上都是心动池里的人。', date: '2026-06-06', weekday: '周六', shortDate: '6月6日', startTime: '15:00', endTime: '17:00', category: '心动', tags: ['心动的Lobby', '每周循环'], cover: E2E_IMAGES.spaceLoungeYellow, capacity: 20, going: 17, price: '¥128', priceMode: 'paid', priceAmount: '128', status: 'published', schedule: [] }),
+    designEvent({ _id: 'heart-rave-0607', title: 'Coffee Rave 晨间蹦迪', subtitle: 'DJ 现场打碟 · 轻食小食 · 晨间律动，每周日循环开场。', blurb: '心动的 Lobby 每周日固定场。早上九点，咖啡代替酒精，跳到中午再去吃 brunch。', date: '2026-06-07', weekday: '周日', shortDate: '6月7日', startTime: '09:00', endTime: '11:00', category: '心动', tags: ['心动的Lobby', '每周循环'], cover: E2E_IMAGES.spaceNightShisha, capacity: 40, going: 32, price: '¥88', priceMode: 'paid', priceAmount: '88', status: 'published', schedule: [] }),
     designEvent({ _id: 'city-night-exhibit', title: 'City Night Screening', subtitle: '看短片、聊城市生活和影像表达。', blurb: '放映几支城市主题短片，现场进行轻量导览和开放讨论，适合喜欢影像、城市观察和创作交流的人。', date: '2026-05-22', weekday: '周五', shortDate: '5月22日', startTime: '19:00', endTime: '22:00', category: '展览', tags: ['展览', '影像'], cover: E2E_IMAGES.spaceNightShisha, capacity: 40, going: 28, price: '¥ 60', priceMode: 'paid', priceAmount: '60', status: 'completed', schedule: [{ time: '19:00', title: '入场观影' }, { time: '20:20', title: '映后交流' }] }),
     designEvent({ _id: 'dj-night-1999', title: 'DJ Night · 1999', subtitle: 'B-side 黑胶到深夜，跳一晚 80s 90s。', blurb: '客座 DJ 翻出 80s / 90s 的 B-side 黑胶，灯光打成日落色。带耳机过来不行，得带身体。', date: '2026-07-03', weekday: '周五', shortDate: '7月3日', startTime: '22:00', endTime: '02:00', category: 'DJ', tags: ['DJ', '深夜', '黑胶'], cover: E2E_IMAGES.spaceNightShisha, capacity: 80, going: 64, price: '¥ 120', priceMode: 'paid', priceAmount: '120', status: 'published', schedule: [{ time: '22:00', title: '开场 Set · Resident' }, { time: '23:30', title: '客座 DJ · 王 Eight' }, { time: '01:00', title: 'Late Late Set' }] }),
     designEvent({ _id: 'wine-night-stand-808', title: 'Wine Night Stand', subtitle: '每杯 38 起，单杯也行，整瓶更好。', blurb: '从自然酒到老世界都有，店里的人会站在桌旁聊一会儿，不是品酒会，是夜摊。', date: '2026-07-10', weekday: '周五', shortDate: '7月10日', startTime: '20:00', endTime: '00:00', category: '酒', tags: ['酒', '夜摊'], cover: E2E_IMAGES.spaceDining, capacity: 28, going: 18, price: 'PWYC', priceMode: 'pwyc', priceAmount: '88', status: 'published', schedule: [{ time: '20:00', title: '开瓶' }, { time: '21:30', title: '盲品小局' }] }),
@@ -333,6 +340,9 @@ async function reset(event) {
 
   // 固定 _id 的种子一律走 setDoc(upsert):即便 clear 因瞬时故障漏删,reset 仍幂等。
   await setDoc('settings', 'venue', venue());
+  // 服务端「今天」的固定值(api 的 lib-now.js 读它做日期闸门),与临时项目里的
+  // config.TEST_NOW 同值;生产环境没有这个文档,api 回落到真实时钟。
+  await setDoc('settings', 'testTime', { now: '2026-06-01' });
   if (event.designFixture) {
     // design-baseline alignment: seed the 7 .design-ref events verbatim so the
     // mini-program renders the same content the design baselines were drawn from.
@@ -356,11 +366,11 @@ async function reset(event) {
     updatedAt: db.serverDate(),
   });
   if (event.designFixture && event.designFixture !== 'bare') {
-    // funky-open-night (upcoming) + screenplay-salon (completed/past) are the
+    // dj-night-1999 (upcoming) + screenplay-salon (completed/past) are the
     // fixture's registered events → my-events incoming/past show them.
-    // designFixture:'bare' keeps the same 7 events but seeds NO registrations
+    // designFixture:'bare' keeps the same 11 events but seeds NO registrations
     // (for "我没有任何已报名或已收藏的活动" class scenarios).
-    await seedRegistration(OPENID, 'funky-open-night');
+    await seedRegistration(OPENID, 'dj-night-1999');
     await seedRegistration(OPENID, 'screenplay-salon');
   } else if (event.pastEvents) {
     await seedRegistration(OPENID, PAST_REGISTERED_ONLY);
@@ -544,6 +554,7 @@ async function snapshot() {
   const registrations = await db.collection('registrations').limit(100).get();
   const heartProfiles = await db.collection('heartProfiles').limit(100).get();
   const attitudes = await db.collection('attitudes').limit(100).get();
+  const invites = await db.collection('invites').limit(100).get();
   return ok({
     openid: OPENID,
     currentUser: (users.data || []).find((u) => u._id === OPENID) || null,
@@ -552,7 +563,63 @@ async function snapshot() {
     registrations: registrations.data || [],
     heartProfiles: heartProfiles.data || [],
     attitudes: attitudes.data || [],
+    invites: invites.data || [],
   });
+}
+
+// 直写一条邀约种子(约会邀约场景的前置状态,不经 api 网关)。
+// direction: 'received'(默认,对方→我) | 'sent'(我→对方);对方默认 Daisy(MUTUAL_OPENID),
+// 可用 otherOpenid 指定(如第二条收到邀约来自小柚)。status 'confirmed' 时自动补
+// confirmedEventId/confirmedBy(收到方)/camera 双侧空记录,confirmedSeen 控制发出方
+// 是否已查看。前置要求:currentProfile 已种(需要我的资料 _id 作关系主体)。
+async function seedInvite(event) {
+  const { OPENID } = cloud.getWXContext();
+  const mineRes = await db.collection('heartProfiles').where({ _openid: OPENID }).limit(1).get();
+  const mine = mineRes.data && mineRes.data[0];
+  const otherOpenid = event.otherOpenid || MUTUAL_OPENID;
+  const otherRes = await db.collection('heartProfiles').where({ _openid: otherOpenid }).limit(1).get();
+  const other = otherRes.data && otherRes.data[0];
+  if (!mine || !other) return fail(400, 'profiles_missing');
+  const from = event.direction === 'sent' ? mine : other;
+  const to = event.direction === 'sent' ? other : mine;
+  const status = event.status || 'pending';
+  const doc = {
+    _openid: from._openid,
+    toOpenid: to._openid,
+    fromProfileId: from._id,
+    toProfileId: to._id,
+    eventIds: Array.isArray(event.eventIds) && event.eventIds.length
+      ? event.eventIds
+      : ['heart-film-0603', 'heart-wine-0606'],
+    message: event.message || '',
+    status,
+    counterOf: null,
+    snoozedAt: event.snoozed ? db.serverDate() : null,
+    confirmedEventId: null,
+    confirmedBy: null,
+    confirmedAt: null,
+    confirmedSeenAt: null,
+    camera: {},
+    createdAt: db.serverDate(),
+    updatedAt: db.serverDate(),
+  };
+  if (status === 'confirmed') {
+    doc.confirmedEventId = event.confirmedEventId || doc.eventIds[0];
+    doc.confirmedBy = to._id;
+    doc.confirmedAt = db.serverDate();
+    const camera = {};
+    camera[from._id] = { onCamera: null, voucherAmount: null };
+    camera[to._id] = { onCamera: null, voucherAmount: null };
+    doc.camera = camera;
+    if (event.confirmedSeen) doc.confirmedSeenAt = db.serverDate();
+  }
+  const added = await addDocWithId('invites', doc);
+  return ok({ inviteId: added });
+}
+
+async function addDocWithId(collection, data) {
+  const res = await db.collection(collection).add({ data });
+  return res._id;
 }
 
 async function clearAttitudes() {
@@ -610,6 +677,7 @@ exports.main = async (event) => {
       await seedIncomingLike(OPENID);
       return ok({});
     }
+    if (action === 'seedInvite') return await seedInvite(event);
     if (action === 'clearAttitudes') return await clearAttitudes();
     if (action === 'clearMyLike') return await clearMyLike(event);
     if (action === 'markMyProfilesSeen') return await markMyProfilesSeen(event);

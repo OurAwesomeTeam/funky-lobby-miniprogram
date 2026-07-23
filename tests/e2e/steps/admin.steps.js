@@ -13,6 +13,36 @@ const { HEART } = require('../fixtures');
 const { gotoScreen } = require('./common.steps');
 const { waitForSelector, waitForOverlay, parseTitleList } = require('./support');
 
+Then(/^工作台头部应显示 "Command Desk" 与今日日期标签$/, async (world) => {
+  const view = adminScope(world);
+  const display = await waitForSelector(view, '.fl-admin-hero__display', 'Command Desk 大标题');
+  assert.strictEqual((await display.text()).trim(), 'Command Desk');
+  const data = await waitForData(view, (d) => !!d.dateLabel, '日期标签');
+  // 形如「MON · 06.01」;「今天」读 config.TEST_NOW(e2e 固定 2026-06-01 → 周一)。
+  assert(/^[A-Z]{3} · \d{2}\.\d{2}$/.test(data.dateLabel), `日期标签格式异常: ${data.dateLabel}`);
+});
+
+Then(/^hero 下方应有全宽的「新建活动」按钮$/, async (world) => {
+  const view = adminScope(world);
+  const cta = await waitForSelector(view, '[data-testid="admin-create-event"]', '全宽新建活动按钮');
+  const text = (await cta.text()).replace(/\s+/g, '');
+  assert(text.indexOf('新建活动') !== -1, `按钮文案应含「新建活动」,实际「${text}」`);
+});
+
+Then(/^焦点卡应显示日期最近的未过期已发布活动 "([^"]*)" 及其容量进度$/, async (world, title) => {
+  const view = adminScope(world);
+  const data = await waitForData(view, (d) => !!d.next, 'Up Next 焦点卡数据');
+  assert.strictEqual(data.next.title, title, `焦点卡应为「${title}」,实际「${data.next.title}」`);
+  const expectedPct = data.next.capacity
+    ? Math.min(100, Math.round(((data.next.going || 0) / data.next.capacity) * 100))
+    : 0;
+  assert.strictEqual(data.nextPct, expectedPct, '容量进度百分比与数据不一致');
+  const card = await waitForSelector(view, '[data-testid="admin-spotlight"]', 'Up Next 焦点卡');
+  const text = (await card.text()).replace(/\s+/g, ' ');
+  assert(text.indexOf(title) !== -1, `焦点卡文本应含「${title}」`);
+  assert(text.indexOf('已报名') !== -1, '焦点卡应含容量行「已报名」');
+});
+
 const METRIC_FIELDS = {
   Published: 'publishedCount',
   Drafts: 'draftCount',
@@ -265,14 +295,14 @@ Then(/^我应看到 "Profiles 用户资料" 指标且数量与云端资料总数
     `Profiles 指标应等于云端资料总数 ${total}`);
 });
 
-Then(/^我应看到 "Likes 当前有效喜欢" 与 "Matches 明细" 指标$/, async (world) => {
+Then(/^我应看到 "Likes 今日心动" 与 "Matches 互相心动" 指标$/, async (world) => {
   const view = heartAdminScope(world);
   const metrics = await view.$$('.fl-metric');
   const texts = [];
   // CSS text-transform 渲染大写 → 大小写不敏感
   for (const m of metrics) texts.push((await m.text()).replace(/\s+/g, ' ').toLowerCase());
-  assert(texts.some((t) => t.indexOf('likes') !== -1 && t.indexOf('当前有效喜欢') !== -1), `缺少 Likes 指标: ${texts.join(' | ')}`);
-  assert(texts.some((t) => t.indexOf('matches') !== -1), `缺少 Matches 指标: ${texts.join(' | ')}`);
+  assert(texts.some((t) => t.indexOf('likes') !== -1 && t.indexOf('今日心动') !== -1), `缺少 Likes 指标: ${texts.join(' | ')}`);
+  assert(texts.some((t) => t.indexOf('matches') !== -1 && t.indexOf('互相心动') !== -1), `缺少 Matches 指标: ${texts.join(' | ')}`);
 });
 
 Then(/^我应看到当前隐藏资料数提醒，且数量与实际隐藏资料数一致$/, async (world) => {
@@ -340,7 +370,7 @@ Given(/^我在一份当前“可见”的资料详情页$/, async (world) => {
   world.vars.currentScreen = '资料详情';
 });
 
-// 可见性控件是悬浮管理员面板里的无文案 switch:先按页面数据断言当前状态,再点击。
+// 可见性控件是可见性操作卡里的带文案大按钮(2026-07 设计更新):先按页面数据断言当前状态,再点击。
 async function tapVisibilityToggle(world, expectVisible) {
   await waitForData(
     world.page,

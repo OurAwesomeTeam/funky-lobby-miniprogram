@@ -72,11 +72,12 @@ async function testLoadFillsSnapshotAndDerivesFavIds() {
   const snap = store.snapshot();
   assert.strictEqual(snap.loaded, true);
   assert.strictEqual(snap.loadError, false);
-  assert.deepStrictEqual(snap.published.map((e) => e.id), ['a', 'b']);
+  assert.deepStrictEqual(snap.events.map((e) => e.id), ['a', 'b']);
   assert.deepStrictEqual(snap.mine.map((e) => e.id), ['a']);
   assert.deepStrictEqual(snap.favIds, ['b'], 'favIds derive from favoriteEvents docs');
   assert.strictEqual(snap.venue.name, 'Funky Lobby');
-  assert.deepStrictEqual(calls[0], ['listEvents', { status: 'published' }]);
+  // 服务端决定可见范围(全部非草稿),客户端不再传 status 参数(ADR 0003)。
+  assert.deepStrictEqual(calls[0], ['listEvents', undefined]);
 }
 
 async function testAnonymousLoadSkipsMineAndFavorites() {
@@ -239,7 +240,7 @@ async function testResetClearsCacheAndDiscardsInFlightLoad() {
   assert.strictEqual(result, false, 'in-flight result is discarded after reset');
   const snap = store.snapshot();
   assert.strictEqual(snap.loaded, false);
-  assert.deepStrictEqual(snap.published, []);
+  assert.deepStrictEqual(snap.events, []);
 }
 
 (async () => {

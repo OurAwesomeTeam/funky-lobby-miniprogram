@@ -25,7 +25,6 @@
       | base       | event-register             | pixelmatch |
       | base       | register-success           | pixelmatch |
       | base       | my-events-incoming         | pixelmatch |
-      | base       | heart-discover-grid        | pixelmatch |
       | base       | heart-my-profile           | pixelmatch |
       | base       | heart-edit-profile         | ssim       |
       | past       | my-events-past             | pixelmatch |

@@ -1,0 +1,2 @@
+/* 样式全部来自全局 styles/screens.wxss(fl-date-*),经 styleIsolation: apply-shared
+   应用进组件;本文件有意留空(与 match-takeover 同一约定)。 */

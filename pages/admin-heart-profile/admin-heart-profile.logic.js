@@ -9,8 +9,19 @@ function ageNumFromRange(ageRange) {
   return m ? m[0] : '';
 }
 
+const GENDER_LABEL = { male: '男', female: '女', non_binary_or_other: '非二元/其他' };
+
+// hero 副行「{age} 岁 · {city} · {occupation}」,缺项跳过。
+function heroMetaOf(c, ageNum) {
+  const parts = [];
+  if (ageNum) parts.push(ageNum + ' 岁');
+  if (c.city) parts.push(c.city);
+  if (c.occupation) parts.push(c.occupation);
+  return parts.join(' · ');
+}
+
 module.exports = {
-  data: { c: null, canAdmin: false, ageNum: '', photoIndex: 0 },
+  data: { c: null, canAdmin: false, genderLabel: '—', heroMeta: '' },
   onLoad(q) {
     q = q || {};
     this.id = q.id;
@@ -26,10 +37,11 @@ module.exports = {
     api.getHeartProfile(this.id).then((doc) => {
       if (!doc) return;
       const c = heartDetail.decorateProfile(doc);
+      const ageNum = ageNumFromRange(c.ageRange);
       this.setData({
         c,
-        ageNum: ageNumFromRange(c.ageRange),
-        photoIndex: c.photoIndex || 0,
+        genderLabel: GENDER_LABEL[c.gender] || '—',
+        heroMeta: heroMetaOf(c, ageNum),
       });
       this.startHeartProfileWatch();
       // Moderation stats (收到心动 / 互相心动) are not part of the profile doc.
@@ -40,17 +52,6 @@ module.exports = {
         })
         .catch(() => {});
     });
-  },
-
-  // profile-detail emits photochange; the page owns photoIndex (and mirrors it
-  // into c.photo/c.photoIndex) so tests and bindings keep one source of truth.
-  onDetailPhotoChange(e) {
-    const index = Number(e && e.detail && e.detail.index);
-    if (!Number.isFinite(index)) return;
-    const c = this.data.c;
-    if (!c || !c.hasMultiplePhotos) return;
-    const next = heartDetail.withPhotoIndex(c, index);
-    this.setData({ c: next, photoIndex: next.photoIndex || 0 });
   },
 
   toggle() {

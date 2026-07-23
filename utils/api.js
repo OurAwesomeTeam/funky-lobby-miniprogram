@@ -4,8 +4,6 @@
 const cloud = require('./cloud.js');
 const heartProfile = require('./heart-profile.js');
 
-function statusOf(e) { return e.status || (e.draft ? 'draft' : 'published'); }
-
 function normalize(e) {
   if (e && e._id && e.id === undefined) e.id = e._id;
   if (e && e.registered === undefined) e.registered = false;
@@ -19,9 +17,10 @@ function normalizeHeartProfile(p) {
 }
 
 // ── Events ──
-function listEvents(opts) {
-  opts = opts || {};
-  return cloud.callFn('event', { action: 'list', status: opts.status })
+// 服务端决定可见范围:用户侧返回全部非草稿(含遗留 completed,ADR 0003),
+// 过去/未来的分桶由消费方按日期推导(utils/myEvents.js)。
+function listEvents() {
+  return cloud.callFn('event', { action: 'list' })
     .then((list) => (list || []).map((e) => {
       const ev = normalize(Object.assign({}, e));
       ev.registered = false;
@@ -40,7 +39,7 @@ function getEvent(id) {
 function createEvent(d) { return cloud.callFn('event', { action: 'create', data: d }); }
 function updateEvent(id, d) { return cloud.callFn('event', { action: 'update', id, data: d }); }
 function deleteEvent(id) { return cloud.callFn('event', { action: 'delete', id }); }
-// statusAction: 'publish' | 'unpublish' | 'complete'
+// statusAction: 'publish' | 'unpublish'(ADR 0003:不再有手动 complete)
 function setEventStatus(id, statusAction) { return cloud.callFn('event', { action: statusAction, id }); }
 function listFavorites() { return cloud.callFn('event', { action: 'favoriteList' }); }
 function listFavoriteEvents() {
@@ -121,11 +120,29 @@ function adminHeartProfileStats(profileId) {
 }
 function adminHeartRecent() {
   if (cloud.available()) return cloud.callFn('like', { action: 'adminRecent' });
-  return Promise.resolve({ totalLikes: 0, totalMatches: 0, matchPairs: [] });
+  return Promise.resolve({ todayLikes: 0, totalMatches: 0, matchPairs: [] });
 }
 
+// ── Date invites(约会邀约,ADR 0004)──
+// 服务端返回的邀约视图已含对方 snap 与场次详情,客户端不再逐个回查。
+function listDateInvites() {
+  if (cloud.available()) return cloud.callFn('invite', { action: 'listMine' });
+  return Promise.resolve({ sent: [], received: [], counts: { sentPending: 0, receivedPending: 0 } });
+}
+function createDateInvite(targetProfileId, eventIds, message) {
+  return cloud.callFn('invite', { action: 'create', targetProfileId, eventIds, message });
+}
+function withdrawDateInvite(inviteId) { return cloud.callFn('invite', { action: 'withdraw', inviteId }); }
+function declineDateInvite(inviteId) { return cloud.callFn('invite', { action: 'decline', inviteId }); }
+function snoozeDateInvite(inviteId) { return cloud.callFn('invite', { action: 'snooze', inviteId }); }
+function confirmDateInvite(inviteId, eventId) { return cloud.callFn('invite', { action: 'confirm', inviteId, eventId }); }
+function counterDateInvite(inviteId, eventIds, message) {
+  return cloud.callFn('invite', { action: 'counter', inviteId, eventIds, message });
+}
+function markDateInviteSeen(inviteId) { return cloud.callFn('invite', { action: 'markConfirmedSeen', inviteId }); }
+function setDateInviteCamera(inviteId, onCamera) { return cloud.callFn('invite', { action: 'setCamera', inviteId, onCamera }); }
+
 module.exports = {
-  statusOf,
   listEvents, getEvent, createEvent, updateEvent, deleteEvent, setEventStatus,
   listFavorites, listFavoriteEvents, toggleFavorite, getVenueSettings, adminDashboard,
   registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,
@@ -133,4 +150,6 @@ module.exports = {
   browseHeartProfiles, getHeartProfile, adminListHeartProfiles, adminUpdateHeartProfile,
   likeHeartUser, blockHeartUser, cancelHeartUserLike, heartReceivedCount, myMatches, myLikes,
   adminHeartProfileStats, adminHeartRecent,
+  listDateInvites, createDateInvite, withdrawDateInvite, declineDateInvite, snoozeDateInvite,
+  confirmDateInvite, counterDateInvite, markDateInviteSeen, setDateInviteCamera,
 };

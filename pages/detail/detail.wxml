@@ -49,8 +49,8 @@
       <view class="fl-detail-body">{{ev.blurb}}</view>
     </view>
 
-    <!-- Schedule -->
-    <view class="fl-section">
+    <!-- Schedule:没有日程条目时整块隐藏,不渲染只剩标题的空壳 -->
+    <view class="fl-section" wx:if="{{ev.schedule && ev.schedule.length}}">
       <view class="fl-section__rule"></view>
       <view class="fl-section__head">
         <fl-icon name="flower" size="12" color="#F2C12E"></fl-icon>

@@ -4,8 +4,8 @@
 //   collection().where().limit/skip/orderBy → get/count
 //   collection().add / .doc().get/update/set/remove
 //   serverDate / runTransaction(直通执行,无原子性与回滚) / command 操作符
-// 与真实 sdk 的已知差异:doc().get() 对不存在的文档 resolve { data: null } 而非
-// reject —— 仓库内所有调用方都以 `.catch(() => null)` + 判空处理,两种形状均兼容。
+// doc().get() 对不存在的文档 resolve { data: null }:生产侧经 lib-db.js 以
+// throwOnNotFound:false 初始化后是同一语义(事务内亦然);调用方以判空处理缺档。
 const OPS = ['eq', 'neq', 'in', 'nin', 'gt', 'gte', 'lt', 'lte', 'exists', 'inc'];
 
 function createFakeDb(seed) {
@@ -44,14 +44,27 @@ function createFakeDb(seed) {
     return Object.keys(query || {}).every((key) => matchValue(doc[key], query[key]));
   }
 
+  // update 的数据键支持点路径('camera.pa'),与 wx-server-sdk 一致:只更新
+  // 该字段路径,不整包替换外层对象(domain-invite 的 setCamera 依赖这一语义)。
+  function assignPath(doc, key, value) {
+    const parts = key.split('.');
+    let target = doc;
+    for (let i = 0; i < parts.length - 1; i += 1) {
+      const part = parts[i];
+      if (!target[part] || typeof target[part] !== 'object') target[part] = {};
+      target = target[part];
+    }
+    const last = parts[parts.length - 1];
+    if (value && typeof value === 'object' && value.__op === 'inc') {
+      target[last] = (target[last] || 0) + value.value;
+    } else {
+      target[last] = value;
+    }
+  }
+
   function applyPatch(doc, data) {
     Object.keys(data || {}).forEach((key) => {
-      const value = data[key];
-      if (value && typeof value === 'object' && value.__op === 'inc') {
-        doc[key] = (doc[key] || 0) + value.value;
-      } else {
-        doc[key] = value;
-      }
+      assignPath(doc, key, data[key]);
     });
   }
 

@@ -229,6 +229,18 @@ async function resetData(miniProgram, envId, options) {
       const home = getCurrentPages().filter((p) => p && p.route === 'pages/home/home').pop();
       const takeover = home && home.selectComponent && home.selectComponent('#match-takeover');
       if (takeover && takeover._matchStore && takeover._matchStore.reset) takeover._matchStore.reset();
+      // 约会邀约 store 同为常驻单例:逐用例复位浮层/列表状态与启动检查标记。
+      // date-overlay 挂在多个宿主上(home / candidate / heart-invites),上一条
+      // 用例可能停在独立路由(栈里没有 home),所以遍历页面栈找任一实例触达。
+      const pages = getCurrentPages();
+      for (let i = pages.length - 1; i >= 0; i -= 1) {
+        const page = pages[i];
+        const dateOverlay = page && page.selectComponent && page.selectComponent('#date-overlay');
+        if (dateOverlay && dateOverlay._inviteStore && dateOverlay._inviteStore.reset) {
+          dateOverlay._inviteStore.reset();
+          break;
+        }
+      }
     } catch (e) {}
     const app = getApp();
     if (!app || !app.bootstrap) {

@@ -84,7 +84,8 @@ npx jest -c tests/e2e/jest.config.js specs/events/discover -t "按分类筛选 �
 
 场景的 Given 步骤把种子需求合并进 world（懒种子），首个导航/动作步骤触发恰好一次 `e2eTestHelper.reset`：
 
-- `designFixture: true`（由「当前时间为 2026-06-01」隐含）：设计原型的 7 个活动 + funky-open-night /
+- `designFixture: true`（由「当前时间为 2026-06-01」隐含）：设计原型的 11 个活动（2026-07 夹具同步：
+  Screenplay Salon 5/15、无 funky-open-night、五场心动周常活动）+ dj-night-1999 /
   screenplay-salon 两条报名；`designFixture: 'bare'` 同数据集但不预置报名（“我没有任何已报名活动”类场景）。
 - `currentProfile` / `incomingLike` / `pastEvents` / `userRole`：与旧 runner 同义。
 - 心动候选种子含双向匹配 ×3、性别/取向不匹配 ×2、隐藏(带隐藏原因 flag) ×1、草稿 ×1。

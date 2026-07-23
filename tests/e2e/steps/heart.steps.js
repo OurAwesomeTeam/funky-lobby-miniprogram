@@ -214,18 +214,6 @@ Then(/^我应看到“心动 Lobby 介绍页”，含玩法步骤（点赞 \/ �
   world.page = view;
 });
 
-Then(/^介绍页不应显示底部子导航$/, async (world) => {
-  const view = await heartViewEl(world);
-  await waitForData(view, (d) => d.loading === false && d.needsProfile === true, '介绍页(needsProfile)');
-  // 阳性对照:先确认介绍页的"创建资料"按钮在位,避免"整块都没渲染"被误判为通过。
-  await waitForSelector(view, '[data-testid="heart-create-profile-button"]', '创建资料按钮');
-  assert.strictEqual(await view.$('heart-subnav'), null, '介绍页(无资料)不应渲染心动子导航');
-  assert.strictEqual(
-    await view.$('[data-testid="heart-subnav-swipe"]'),
-    null,
-    '介绍页不应渲染子导航「划卡」选项',
-  );
-});
 
 When(/^我点击进入创建$/, async (world) => {
   const view = await heartViewEl(world);
@@ -800,57 +788,8 @@ Then(/^划卡页不应渲染跳过\/展开\/点赞按钮$/, async (world) => {
   assert.strictEqual(await view.$('[data-testid="heart-skip-x-button"]'), null, '加载中不应渲染跳过按钮');
 });
 
-Then(/^心动子导航应停在页面底部而非页面顶端$/, async (world) => {
-  const view = world.page;
-  const subnav = await waitForSelector(view, 'heart-subnav', '心动子导航');
-  const [offset, size, sys] = await Promise.all([
-    subnav.offset(),
-    subnav.size(),
-    world.miniProgram.systemInfo(),
-  ]);
-  const windowHeight = sys.windowHeight || sys.screenHeight;
-  assert(size && size.height > 1, `子导航未占据高度(size=${JSON.stringify(size)})`);
-  // 加载中有 flex:1 占位撑开列高,子导航被推到页面下半部;回归时列高塌缩,子导航会
-  // 顶到顶栏正下方(top 约等于顶栏高度)。半屏阈值足以区分这两种状态。
-  assert(
-    offset.top >= windowHeight * 0.5,
-    `加载中子导航应停在页面下半部,实际 top=${offset.top}、windowHeight=${windowHeight};`
-      + '顶到上半部说明 flex:1 占位缺失、子导航被顶回了页面顶端',
-  );
-});
 
-// ── 回归防护:无资料用户加载期不渲染底部子导航 ──
-// 无资料用户进入心动 tab,browse 返回 no_profile 前 needsProfile 尚为 false;若此时按
-// 「有资料」钉住子导航,等 no_profile 落地再卸载,就是要消除的「先闪后消」。knownHasProfile
-// 为 false(持久化提示无/未知)时,加载期不渲染子导航。
-Given(/^无资料用户的划卡候选正在加载中$/, async (world) => {
-  const view = await heartViewEl(world);
-  await world.miniProgram.evaluate(() => {
-    const pages = getCurrentPages();
-    const host = pages[pages.length - 1];
-    const heart = host && host.selectComponent && host.selectComponent('#view-heart');
-    if (!heart) return;
-    if (heart.stopEmptyDeckRefresh) heart.stopEmptyDeckRefresh();
-    if (heart.stopHeartProfileWatch) heart.stopHeartProfileWatch();
-    heart.setData({
-      loading: true, current: null, next: null, empty: false,
-      needsProfile: false, loadError: false, expanded: false, knownHasProfile: false,
-    });
-  });
-  await waitForData(
-    view,
-    (d) => d.loading === true && !d.current && d.empty === false && d.knownHasProfile === false,
-    '无资料用户划卡候选加载中',
-  );
-  world.page = view;
-});
 
-Then(/^划卡页不应渲染底部子导航$/, async (world) => {
-  const view = world.page;
-  // 阳性对照:先确认加载占位已渲染(视图确有内容),再断言子导航缺席,避免"整块未渲染"误判通过。
-  await waitForSelector(view, '.fl-heart-empty', '加载占位');
-  assert.strictEqual(await view.$('heart-subnav'), null, '无资料用户加载期不应渲染心动子导航');
-});
 
 // ───────────────────────── It's a Match ─────────────────────────
 
@@ -976,12 +915,14 @@ Then(/^应显示双方头像与 "([^"]*)"$/, async (world, subText) => {
   );
 });
 
-Then(/^应提供 "查看 TA 的资料" 与 "继续" 两个按钮$/, async (world) => {
+Then(/^应提供 "去约会"、"查看 TA 的资料" 与 "返回上一页" 三个按钮$/, async (world) => {
   const takeover = await matchTakeoverEl(world);
+  const dateBtn = await waitForSelector(takeover, '[data-testid="match-takeover-date-button"]', '去约会按钮');
   const detailBtn = await waitForSelector(takeover, '[data-testid="match-takeover-detail-button"]', '查看资料按钮');
-  const continueBtn = await waitForSelector(takeover, '[data-testid="match-takeover-continue-button"]', '继续按钮');
+  const continueBtn = await waitForSelector(takeover, '[data-testid="match-takeover-continue-button"]', '返回上一页按钮');
+  assert.strictEqual((await dateBtn.text()).trim(), '去约会');
   assert.strictEqual((await detailBtn.text()).trim(), '查看 TA 的资料');
-  assert.strictEqual((await continueBtn.text()).trim(), '继续');
+  assert.strictEqual((await continueBtn.text()).trim(), '返回上一页');
 });
 
 Given(/^"It's a Match!" 弹层已出现$/, async (world) => {
@@ -1054,9 +995,9 @@ Then(/^我应到达“心动 · 点赞”页的 "我的 Match" 分类$/, async (
 });
 
 Then(/^切回“心动 · 划卡”时弹层不应再次出现$/, async (world) => {
-  // 经点赞页子导航原地切回划卡(不 relaunch,保留运行态才测得出弹层复现)。
-  const swipeTab = await waitForSelector(world.page, '[data-testid="heart-subnav-swipe"]', '子导航·划卡');
-  await swipeTab.tap();
+  // 经系统 tabbar「心动」原地切回划卡(goTab 不 relaunch,保留运行态才测得出弹层复现)。
+  const heartTab = await waitForSelector(world.page, '[data-testid="tabbar-heart"]', '主导航·心动');
+  await heartTab.tap();
   await sleep(900);
   const takeover = await matchTakeoverEl(world);
   await waitForData(takeover, (d) => d.celebrating === false, 'Match 弹层不应复现');
@@ -1065,7 +1006,7 @@ Then(/^切回“心动 · 划卡”时弹层不应再次出现$/, async (world) 
   assert.strictEqual(!!data.celebrating, false, '弹层不应再次出现');
 });
 
-When(/^我点击 "继续"$/, async (world) => {
+When(/^我点击 "返回上一页"$/, async (world) => {
   const takeover = await matchTakeoverEl(world);
   await tap(takeover, '[data-testid="match-takeover-continue-button"]');
   await sleep(600);
@@ -1144,23 +1085,6 @@ Then(/^点赞记录保存双方 OpenID、双方资料 ID 与态度，不保存�
 
 // ───────────────────────── 平铺浏览 / 候选页 / 子导航 ─────────────────────────
 
-Given(/^我已划完所有可见候选并打开“心动 · 发现”页$/, async (world) => {
-  if (!world.seeded) world.mergeSeed({ currentProfile: true, userRole: 'user' });
-  await world.ensureSeeded();
-  await helper(world.miniProgram, world.envId, 'markMyProfilesSeen', {
-    profileIds: [HEART.skipTargetId, HEART.likeTargetId, HEART.mutualTargetId],
-  });
-  await autoConfirmModals(world.miniProgram);
-  const el = await relaunch(world.miniProgram, '/pages/heart-discover/heart-discover');
-  await waitForData(
-    el,
-    (d) => d.loading === false && !d.error && (d.people || []).length === 0,
-    '发现页空状态',
-    12000,
-  );
-  world.page = el;
-  world.vars.currentScreen = '心动 · 发现';
-});
 
 Then(/^我应看到空状态提示 "([^"]*)" 与说明 "([^"]*)"$/, async (world, title, text) => {
   const titleEl = await waitForSelector(world.page, '.fl-heart-empty__title', '空状态标题');
@@ -1193,42 +1117,16 @@ Then(/^我应以卡片网格看到候选人（(.+)）$/, async (world, namesText
   }
 });
 
-Then(/^每张卡片显示姓名、性别符号、年龄 · 城市、职业与一句话签名$/, async (world) => {
-  const data = await world.page.data();
-  for (const p of data.people || []) {
-    assert(p.displayName, '网格卡缺少姓名');
-    assert(p.gender, '网格卡缺少性别');
-    assert(p.ageRange || p.displayAge, '网格卡缺少年龄');
-    assert(p.city, '网格卡缺少城市');
-  }
-  await waitForSelector(world.page, '[data-testid="heart-discover-card"]', '网格卡片');
-});
 
-When(/^我点击某位候选人的卡片$/, async (world) => {
-  // 自举:该场景以"当"直入,没有前置导航 Given
-  if (!world.page || world.vars.currentScreen !== '心动 · 发现') {
-    await gotoScreen(world, '心动 · 发现');
-  }
-  const data = await world.page.data();
-  world.vars.gridTarget = (data.people || [])[0];
-  await tap(world.page, '[data-testid="heart-discover-card"]');
-  await sleep(700);
-});
 
-Then(/^我应进入该候选人的完整资料页$/, async (world) => {
-  const page = await waitForRoute(world.miniProgram, '/pages/candidate/candidate', 12000);
-  await waitForData(page, (d) => d.c && d.c.displayName, '候选资料页加载');
-  world.page = page;
-});
 
 Given(/^我打开一位未配对候选人的资料页$/, async (world) => {
   world.mergeSeed({ currentProfile: true, userRole: 'user' });
   await world.ensureSeeded();
   await autoConfirmModals(world.miniProgram);
-  // 经平铺浏览进入(候选页动作完成后 navigateBack 回来源页)
-  const grid = await gotoScreen(world, '心动 · 发现');
-  await tap(grid, '[data-testid="heart-discover-card"]');
-  const page = await waitForRoute(world.miniProgram, '/pages/candidate/candidate', 12000);
+  // 2026-07 设计更新:发现平铺页已删除,未配对候选的资料页在产品里只剩深链形态,
+  // 按 id 直开(资料页按 ?id= 调云函数拉任意一人的公开资料,见 CONTEXT.md 资料页词条)。
+  const page = await relaunch(world.miniProgram, `/pages/candidate/candidate?id=${HEART.skipTargetId}`);
   await waitForData(page, (d) => d.c && d.c.displayName && d.relation !== 'matched', '未配对候选资料页');
   world.page = page;
 });
@@ -1339,12 +1237,20 @@ Given(/^我与一位对象已互相 Match 且划卡牌组已加载（牌组不�
   world.page = view;
 });
 
-When(/^我经子导航从“我的 Match”打开 TA 的资料页并确认取消点赞$/, async (world) => {
-  const view = await heartViewEl(world);
-  const matchTab = await waitForSelector(view, '[data-testid="heart-subnav-match"]', '子导航·点赞');
-  await matchTab.tap();
-  await sleep(900);
+When(/^我从个人中心“我的点赞”打开 TA 的资料页并确认取消点赞$/, async (world) => {
+  // 2026-07 设计更新:子导航已删,点赞页入口在个人中心(Heart Lobby 区块)。
+  // 经系统 tabbar 切到个人中心再进点赞页:goTab 原地切视图,home 宿主保持存活,
+  // 划卡会话不销毁(这正是本场景要考验的 markChanged 失效信号传播前提)。
+  await heartViewEl(world); // 确认在划卡视图
+  // 系统 tabbar 是 home 宿主的兄弟节点(pages/home/home.wxml 尾部),不在 #view-heart 子树里。
   const host = await waitForRoute(world.miniProgram, '/pages/home/home');
+  const profileTab = await waitForSelector(host, '[data-testid="tabbar-profile"]', '主导航·个人中心');
+  await profileTab.tap();
+  await sleep(600);
+  const profileView = await waitForSelector(host, '#view-profile', '个人中心视图');
+  const likesRow = await waitForSelector(profileView, '[data-testid="profile-heart-likes"]', '「我的点赞」入口');
+  await likesRow.tap();
+  await sleep(900);
   const mine = await waitForSelector(host, 'overlay-heart-likes', '点赞页弹层(home 需保持存活)');
   await waitForMine(mine, (d) => d.tab === 'results', '点赞页加载', 12000);
   await mineTap(mine, '[data-testid="heart-cat-match"]');
@@ -1363,12 +1269,13 @@ When(/^我经子导航从“我的 Match”打开 TA 的资料页并确认取消
   world.page = host;
 });
 
-When(/^我经子导航切回划卡页$/, async (world) => {
+When(/^我切回心动划卡页$/, async (world) => {
   const host = await waitForRoute(world.miniProgram, '/pages/home/home');
-  // 取消点赞后退回点赞页弹层;从那里经子导航·划卡原地切回(不 relaunch)。
+  // 取消点赞后退回点赞页弹层;点弹层内的系统 tabbar「心动」切回划卡——goTab 关掉
+  // 全部弹层并原地 switchView(不 relaunch),与旧子导航语义一致,运行态保留。
   const mine = await waitForSelector(host, 'overlay-heart-likes', '点赞页弹层');
-  const swipeTab = await waitForSelector(mine, '[data-testid="heart-subnav-swipe"]', '子导航·划卡');
-  await swipeTab.tap();
+  const heartTab = await waitForSelector(mine, '[data-testid="tabbar-heart"]', '主导航·心动');
+  await heartTab.tap();
   await sleep(900);
 });
 
@@ -1435,10 +1342,9 @@ Then(/^我可以选择确认屏蔽或返回资料$/, async (world) => {
 
 // ── 全屏资料详情(设计稿 07/07b:matched/liked 关系以全屏形态展示) ──
 
-Then(/^(?:资料)?详情应全屏展示（覆盖顶部 Logo 栏与底部子导航、主导航）$/, async (world) => {
+Then(/^(?:资料)?详情应全屏展示（覆盖顶部 Logo 栏与主导航）$/, async (world) => {
   await waitForData(world.page, (d) => d.fullscreen === true, '资料详情全屏形态');
   await waitForSelector(world.page, '[data-testid="candidate-fullscreen-header"]', '全屏名字顶栏');
-  assert(!(await world.page.$('heart-subnav')), '全屏详情不应渲染心动子导航');
   assert(!(await world.page.$('fl-tabbar')), '全屏详情不应渲染主导航');
 });
 
@@ -1456,8 +1362,19 @@ Then(/^页面底部应有 "返回" 按钮$/, async (world) => {
   await waitForSelector(world.page, '[data-testid="candidate-back-pill"]', '底部返回按钮');
 });
 
-Then(/^底部浮条应为 "返回" 按钮（而非点赞\/跳过动作）$/, async (world) => {
-  await waitForSelector(world.page, '[data-testid="candidate-back-pill"]', '底部返回按钮');
+// 2026-07 设计更新(Phase 3 邀约):matched 底栏为双 pill,右 pill 文案随是否有
+// 进行中邀约在「邀请约会 / 查看约会」间切换。
+Then(/^底部浮条应为 "返回" 与 "(邀请约会|查看约会)" 两个 pill$/, async (world, label) => {
+  await waitForSelector(world.page, '[data-testid="candidate-back-pill"]', '底部返回 pill');
+  const datePill = await waitForSelector(world.page, '[data-testid="candidate-date-pill"]', '约会 pill');
+  const deadline = Date.now() + 8000;
+  let text = '';
+  while (Date.now() < deadline) {
+    text = (await datePill.text()).trim();
+    if (text === label) break;
+    await sleep(300);
+  }
+  assert.strictEqual(text, label, `约会 pill 文案应为「${label}」,实际「${text}」`);
   assert(!(await world.page.$('[data-testid="candidate-like-button"]')), '已配对资料页不应显示点赞动作');
   assert(!(await world.page.$('[data-testid="candidate-skip-button"]')), '已配对资料页不应显示跳过动作');
 });
@@ -1493,84 +1410,14 @@ Given(/^我在“心动 · 点赞”页点开一位 "(我的 Match|赞过谁)" �
   world.page = candidate;
 });
 
-Given(/^我在心动 Lobby 任意子页面$/, async (world) => {
-  world.mergeSeed({ currentProfile: true, userRole: 'user' });
-  await gotoScreen(world, '点赞页');
-  world.vars.subnavScope = await world.miniProgram.currentPage();
-});
 
-Then(/^心动模块底部子导航应包含三项：划卡 · 点赞 · 个人资料$/, async (world) => {
-  const page = world.vars.subnavScope || (await world.miniProgram.currentPage());
-  for (const id of ['swipe', 'match', 'profile']) {
-    assert(await page.$(`[data-testid="heart-subnav-${id}"]`), `子导航缺少 ${id}`);
-  }
-  // "发现"入口暂时下线:不应再渲染
-  assert(!(await page.$('[data-testid="heart-subnav-discover"]')), '子导航不应包含已下线的 discover');
-});
 
-Then(/^当前所在子页面对应的选项应高亮$/, async (world) => {
-  const page = world.vars.subnavScope || (await world.miniProgram.currentPage());
-  // 点赞页 → match 高亮
-  const el = await page.$('[data-testid="heart-subnav-match"]');
-  const cls = await el.attribute('class');
-  assert(cls.indexOf('fl-heart-subnav__tab--active') !== -1, `点赞页的子导航 match 项应高亮: ${cls}`);
-});
 
-// 无资料深链进入各子页面:route + 无资料态就绪判定(点赞页/我的资料页读 heart-mine
-// 的 hasProfile,发现页读页面 needsProfile)。子导航是页面级兄弟节点,断言时查页面元素。
-const NO_PROFILE_SUBPAGES = {
-  点赞页: { route: '/pages/heart-likes/heart-likes', scope: 'mine', ready: (d) => d.loading === false && d.hasProfile === false },
-  我的资料页: { route: '/pages/heart-my-profile/heart-my-profile', scope: 'mine', ready: (d) => d.loading === false && d.hasProfile === false },
-  发现页: { route: '/pages/heart-discover/heart-discover', scope: 'page', ready: (d) => d.loading === false && d.needsProfile === true },
-};
 
-Given(/^我没有资料并深链进入 "([^"]*)"$/, async (world, name) => {
-  const target = NO_PROFILE_SUBPAGES[name];
-  assert(target, `未知子页面 ${name}`);
-  world.mergeSeed({ currentProfile: false, userRole: 'user' });
-  await world.ensureSeeded();
-  await autoConfirmModals(world.miniProgram);
-  const el = await relaunch(world.miniProgram, target.route);
-  const scope = target.scope === 'mine' ? await mineEl(el) : el;
-  await waitForData(scope, target.ready, `「${name}」无资料态就绪`, 12000);
-  world.page = el; // 保留页面元素:子导航与主 Tab 栏都是页面级兄弟节点
-});
 
-Then(/^该子页面不应显示心动子导航$/, async (world) => {
-  const page = world.page || (await world.miniProgram.currentPage());
-  // 阳性对照:页面确已渲染(底部主 Tab 栏在位),排除"整页没渲染"被误判为通过。
-  assert(await page.$('fl-tabbar'), '阳性对照失败:页面未渲染主 Tab 栏');
-  // 子导航隐藏经由 heart-mine 事件 → 宿主 setData → 重渲染,允许短暂传播。
-  const deadline = Date.now() + 3000;
-  let subnav = await page.$('heart-subnav');
-  while (subnav && Date.now() < deadline) {
-    await sleep(200);
-    subnav = await page.$('heart-subnav');
-  }
-  assert.strictEqual(subnav, null, '无资料时子页面不应渲染心动子导航');
-});
 
-const SUBNAV_IDS = { 划卡: 'swipe', 发现: 'discover', 点赞: 'match', 个人资料: 'profile' };
 
-When(/^我点击底部子导航的 "([^"]*)"$/, async (world, label) => {
-  const id = SUBNAV_IDS[label];
-  assert(id, `未知子导航项 ${label}`);
-  if (!world.vars.currentScreen) await gotoScreen(world, '点赞页');
-  const page = await world.miniProgram.currentPage();
-  const el = await waitForSelector(page, `[data-testid="heart-subnav-${id}"]`, `子导航 ${label}`);
-  await el.tap();
-  await sleep(900);
-});
 
-Then(/^我应进入 "([^"]*)"$/, async (world, screenName) => {
-  const MAP = {
-    '心动 Lobby 划卡': '心动 Lobby 划卡',
-    '心动 · 发现（平铺）': '心动 · 发现',
-    '点赞页': '点赞页',
-    '我的资料页': '我的资料页',
-  };
-  await assertArrivedAt(world, MAP[screenName] || screenName);
-});
 
 // ───────────────────────── 点赞页 ─────────────────────────
 
@@ -1748,21 +1595,20 @@ Given(/^我在“编辑个人资料”页$/, async (world) => {
   await gotoScreen(world, '编辑个人资料');
 });
 
-Then(/^每个字段都应带 "★ 必填" 或 "○ 选填" 徽标$/, async (world) => {
+// 2026-07 设计更新:必填/选填标注只在分区标题(PR #26 移除逐项角标与图例块);
+// 曝光提示句按决议 13 删除。
+Then(/^每个分区标题都应带 "★ 必填" 或 "○ 选填" 标注$/, async (world) => {
   const page = world.page;
-  const req = await page.$$('.fl-he-field-badge--req, .fl-he-required');
-  assert(req.length > 0, '缺少必填徽标');
-  const text = await (await waitForSelector(page, '.fl-he-legend__line', '图例')).text();
-  assert(text.indexOf('必填') !== -1, '图例缺少必填说明');
+  const required = await page.$$('.fl-he-required');
+  const optional = await page.$$('.fl-he-optional');
+  assert(required.length > 0, '缺少「★ 必填」分区标注');
+  assert(optional.length > 0, '缺少「○ 选填」分区标注');
 });
 
-Then(/^图例应说明 "★ 必填 不填无法保存" 与 "○ 选填 填得越多，曝光越靠前"$/, async (world) => {
+Then(/^页面不应再有逐字段徽标、图例块或曝光提示$/, async (world) => {
   const page = world.page;
-  const lines = await page.$$('.fl-he-legend__line');
-  const texts = [];
-  for (const l of lines) texts.push((await l.text()).replace(/\s+/g, ''));
-  assert(texts.some((t) => t.indexOf('必填') !== -1 && t.indexOf('不填无法保存') !== -1), `缺少必填图例: ${texts.join(' | ')}`);
-  assert(texts.some((t) => t.indexOf('选填') !== -1 && t.indexOf('曝光越靠前') !== -1), `缺少选填图例: ${texts.join(' | ')}`);
+  assert.strictEqual(await page.$('.fl-he-field-badge--req'), null, '逐字段必填徽标应已移除');
+  assert.strictEqual(await page.$('.fl-he-legend__line'), null, '图例块应已移除');
 });
 
 When(/^我选择出生日期$/, async (world) => {

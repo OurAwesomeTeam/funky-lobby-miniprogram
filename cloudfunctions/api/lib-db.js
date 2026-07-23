@@ -18,7 +18,12 @@ function initProd() {
   const sdk = require('wx-server-sdk');
   sdk.init({ env: sdk.DYNAMIC_CURRENT_ENV });
   if (!cloudApi) cloudApi = sdk;
-  if (!database) database = sdk.database();
+  // throwOnNotFound:false —— doc().get() 对不存在的文档 resolve { data: null },
+  // 与内存假实现(tests/unit/helpers/fake-db.js)同一语义。缺省的 true 会 reject,
+  // 事务体内的 doc get 也一样:被删活动留在邀约候选里时,confirm 事务内的
+  // events get 会抛 "document does not exist",错误穿透成 500 而非约定的
+  // 409 event_ended(审查修复)。仓库所有调用处都以判空(而非捕获异常)处理缺档。
+  if (!database) database = sdk.database({ throwOnNotFound: false });
 }
 
 function currentDb() {

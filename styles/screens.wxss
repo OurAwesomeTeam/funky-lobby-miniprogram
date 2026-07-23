@@ -191,7 +191,8 @@
 .fl-status-strip__pip { width: 10px; height: 10px; border-radius: 50%; background: var(--fl-screen-fg); flex-shrink: 0; }
 .fl-status-strip__pip--draft { background: var(--fl-warning); }
 .fl-status-strip__text { font-family: var(--fl-font-zh-body); font-size: 12px; color: var(--fl-screen-fg); }
-.fl-status-strip__text small { display: block; font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); margin-top: 2px; }
+.fl-status-strip__sub { display: block; font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); margin-top: 2px; }
+.fl-status-strip--off { opacity: 0.92; }
 .fl-status-strip__role { margin-left: auto; font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-soft); padding: 3px 8px; border: 1px solid var(--fl-screen-rule); border-radius: 999px; white-space: nowrap; }
 
 /* admin messages */
@@ -293,9 +294,10 @@
 /* admin heart profile detail */
 .fl-admin-hp-hero { display: flex; align-items: center; gap: 14px; padding: 8px var(--fl-pad-x) 14px; }
 .fl-admin-hp-hero__photo { width: 92px; height: 92px; border-radius: 50%; overflow: hidden; background-color: var(--fl-screen-elev); border: 1px solid var(--fl-screen-rule); position: relative; flex-shrink: 0; }
+.fl-admin-hp-hero__img { width: 100%; height: 100%; display: block; }
 .fl-admin-hp-hero__photo--hidden { filter: grayscale(0.6) brightness(0.7); }
 .fl-admin-hp-hero__veil { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border-radius: 50%; background: rgba(0,0,0,0.7); color: var(--fl-yellow); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-.fl-admin-hp-hero__veil text { font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; }
+.fl-admin-hp-hero__veil-cap { font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; }
 .fl-admin-hp-hero__head { min-width: 0; flex: 1; }
 .fl-admin-hp-hero__name { margin: 0 0 4px; font-family: var(--fl-font-zh-body); font-size: 20px; font-weight: 700; color: var(--fl-screen-fg); display: flex; align-items: center; }
 .fl-admin-hp-hero__meta { margin: 0; font-family: var(--fl-font-zh-body); font-size: 12px; color: var(--fl-screen-soft); line-height: 1.5; }
@@ -310,14 +312,15 @@
 .fl-vis-card__pip--on { background: var(--fl-success); color: var(--fl-screen-bg); }
 .fl-vis-card__pip--off { background: var(--fl-warning); color: var(--fl-screen-bg); }
 .fl-vis-card__text { min-width: 0; }
-.fl-vis-card__text strong { display: block; font-family: var(--fl-font-zh-body); font-size: 13px; font-weight: 700; color: var(--fl-screen-fg); margin-bottom: 2px; }
-.fl-vis-card__text small { display: block; font-family: var(--fl-font-zh-body); font-size: 11px; color: var(--fl-screen-soft); line-height: 1.45; }
+.fl-vis-card__strong { display: block; font-family: var(--fl-font-zh-body); font-size: 13px; font-weight: 700; color: var(--fl-screen-fg); margin-bottom: 2px; }
+.fl-vis-card__small { display: block; font-family: var(--fl-font-zh-body); font-size: 11px; color: var(--fl-screen-soft); line-height: 1.45; }
 .fl-vis-card__flag { font-family: var(--fl-font-zh-body); font-size: 11px; line-height: 1.5; color: var(--fl-screen-fg); padding: 10px 12px; border-radius: 8px; background: rgba(224,142,26,0.18); border-left: 2px solid var(--fl-warning); }
 .fl-vis-card__flag .flag-cap { display: block; font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-warning); margin-bottom: 4px; }
 .fl-vis-card__toggle { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 46px; border-radius: 999px; font-family: var(--fl-font-zh-body); font-size: 13px; font-weight: 700; border: 1px solid var(--fl-screen-fg); background: transparent; color: var(--fl-screen-fg); }
 .fl-vis-card__toggle::after { border: none; }
 .fl-vis-card__toggle--show { background: var(--fl-yellow); color: var(--fl-black); border-color: var(--fl-yellow); }
 .fl-vis-card__note { margin: 0; font-size: 10px; letter-spacing: 0.06em; color: var(--fl-screen-soft); text-align: center; line-height: 1.5; }
+.fl-admin-hp-bio { margin: 0 var(--fl-pad-x) 8px; font-family: var(--fl-font-zh-body); font-size: 13px; line-height: 1.65; color: var(--fl-screen-fg); }
 
 /* ===== Heart Lobby redesign (ported from design styles.css) ===== */
 
@@ -882,6 +885,12 @@
   border-color: rgba(242,193,46,0.55);
   backdrop-filter: blur(8px);
 }
+/* candidate matched 底栏的左 pill(返回):黑底黄字金描边(2026-07 设计,Phase 3 双 pill) */
+.fl-heart-pill--back {
+  background: #000;
+  color: var(--fl-yellow);
+  border-color: var(--fl-yellow);
+}
 
 /* fl-heart-cand-floatstatus — matched-status floating indicator */
 .fl-heart-cand-floatstatus {
@@ -1176,7 +1185,11 @@
   font-size: 16px;
   letter-spacing: 0.08em;
   transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+  gap: 8px;
 }
+/* 金色描边变体(2026-07 设计):Match 弹层的「查看 TA 的资料」用它,与黄底主按钮
+   (去约会)、酒红 ghost(返回上一页)区分。 */
+.fl-match-full__btn--date { background: transparent; border: 1px solid var(--fl-yellow); color: var(--fl-yellow); }
 .fl-match-full__btn:active { transform: scale(0.97); }
 .fl-match-full__btn--primary {
   border: 1px solid var(--fl-yellow);
@@ -1198,137 +1211,8 @@
 }
 
 /* ── 9. Heart sub-nav ── */
-.fl-heart-subnav {
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: center;
-  padding: 8px var(--fl-pad-x);
-  background: var(--fl-screen-bg);
-  border-top: 1px solid var(--fl-screen-faint);
-}
-/* 内容定宽的等宽列:grid-auto-columns 的 1fr 在 max-content 约束下
-   全部列取最宽列的宽度(由「个人资料」决定),整体仍收窄到内容宽。 */
-.fl-heart-subnav__inner {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 3px;
-  padding: 4px;
-  border: 1px solid var(--fl-screen-rule);
-  border-radius: 999px;
-  background: var(--fl-screen-elev);
-}
-.fl-heart-subnav__tab {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 36px;
-  padding: 0 14px;
-  border: 0;
-  background: transparent;
-  color: var(--fl-screen-mute);
-  font-family: var(--fl-font-zh-body);
-  font-size: 11px;
-  letter-spacing: 0.01em;
-  border-radius: 999px;
-  white-space: nowrap;
-  transition: color 0.14s ease, background 0.14s ease;
-}
-.fl-heart-subnav__tab::after { border: none; }
-/* Icon follows the label colour like the prototype's currentColor SVGs.
-   The label uses --fl-screen-mute (rgba(242,193,46,0.42)); the icon is baked
-   bright #F2C12E and dimmed to 0.42 opacity to match it exactly (same trick as
-   .fl-tabbar__item). Active flips the baked colour to #000000 at full opacity. */
-.fl-heart-subnav__tab .fl-icon { opacity: 0.42; }
-.fl-heart-subnav__tab--active {
-  background: var(--fl-yellow);
-  color: var(--fl-black);
-  font-weight: 600;
-}
-.fl-heart-subnav__tab--active .fl-icon { opacity: 1; }
-
-/* ── 10. Heart Discover grid ── */
-/* Empty / loading / error panel — mirrors .fl-heart-empty in the heart
-   component, which standalone heart pages can't reach. */
-.fl-heart-empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 60px var(--fl-pad-x) 40px;
-}
 .fl-heart-empty__title { font-family: var(--fl-font-zh-body); font-size: 16px; font-weight: 700; color: var(--fl-screen-fg); }
 .fl-heart-empty__text { font-family: var(--fl-font-zh-body); font-size: 13px; color: var(--fl-screen-mute); line-height: 1.6; margin: 10px 0 22px; max-width: 240px; }
-.fl-hd-head { padding: 18px var(--fl-pad-x) 4px; }
-.fl-hd-head__sub {
-  font-family: var(--fl-font-zh-body);
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--fl-screen-soft);
-  margin: 6px 0 0;
-}
-.fl-hd-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  padding: 14px var(--fl-pad-x) 6px;
-}
-.fl-hd-card {
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  padding: 0;
-  border: 1px solid var(--fl-screen-rule);
-  border-radius: 16px 16px 16px 4px;
-  overflow: hidden;
-  background: var(--fl-screen-bg);
-  transition: transform 0.16s ease, border-color 0.16s;
-}
-.fl-hd-card__photo {
-  position: relative;
-  aspect-ratio: 1 / 1;
-  background-size: cover;
-  background-position: center;
-}
-.fl-hd-card__body { padding: 11px 12px 13px; }
-.fl-hd-card__name {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--fl-font-body);
-  font-weight: 700;
-  font-size: 15px;
-  color: var(--fl-screen-fg);
-  margin: 0;
-}
-.fl-hd-card__meta {
-  font-family: var(--fl-font-body);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  color: var(--fl-screen-soft);
-  margin: 4px 0 0;
-}
-.fl-hd-card__occ {
-  font-family: var(--fl-font-zh-body);
-  font-size: 12px;
-  color: var(--fl-screen-fg);
-  margin: 5px 0 0;
-}
-.fl-hd-card__tag {
-  font-family: var(--fl-font-zh-body);
-  font-size: 11px;
-  line-height: 1.45;
-  color: var(--fl-screen-mute);
-  margin: 6px 0 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
 /* ── 11. Results — category filter + match cards + lock grid ── */
 /* fl-match-card base, __photo, __body, __head, __name, __when, __meta, __bio,
    __foot, __mutual, __cta already exist in screens.wxss — SKIPPED */
@@ -1486,9 +1370,10 @@
 /* No fl-intro classes found in design source or screens; family skipped. */
 
 /* ── 14. Profile stats (个人中心) ── */
+/* Events 与 Invites 两组各两格,等宽双列(2026-07 设计,Phase 3 邀约)。 */
 .fl-pf-stats {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
   padding: 4px var(--fl-pad-x) 16px;
 }
@@ -1544,4 +1429,676 @@
   font-family: var(--fl-font-zh-body);
   font-size: 12px;
   color: var(--fl-screen-soft);
+}
+
+/* ═══════════════════════════════════════════════
+   约会邀约(Phase 3,ADR 0004)——
+   date-overlay 全屏浮层(pick/sent/respond/done 四态)、邀请列表卡片、
+   报名页「邀请同行」块。样式移植自设计稿 styles.css(fl-date-* /
+   fl-inv-card / fl-invite),color-mix 一律降级 rgba;组件语境只用 class
+   选择器(设计里的 strong/span/em/i/svg 标签选择器全部改为类)。
+   ═══════════════════════════════════════════════ */
+
+/* 全屏 scrim:盖过 overlay 栈、tabbar 与 match 接管层(z-900)。 */
+.fl-date-scrim {
+  position: fixed;
+  left: 0; right: 0; top: 0; bottom: 0;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  background: var(--fl-wine-deep);
+  color: var(--fl-cream);
+  padding-top: 54px; /* clear the status bar */
+  animation: fl-match-scrim-in 160ms steps(3) both;
+}
+
+.fl-date-head {
+  flex-shrink: 0;
+  padding: 16px var(--fl-pad-x) 14px;
+  border-bottom: 1px solid rgba(241,237,226,0.12);
+}
+.fl-date-head__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.fl-date-head__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--fl-font-body);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--fl-yellow);
+}
+.fl-date-head__dot {
+  width: 6px; height: 6px; border-radius: 999px;
+  background: var(--fl-yellow);
+}
+.fl-date-head__close {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px;
+  border: 1px solid rgba(241,237,226,0.28);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fl-cream);
+}
+.fl-date-head__title {
+  margin: 12px 0 14px;
+  font-family: var(--fl-font-zh);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--fl-cream);
+}
+
+/* 对方状态行 */
+.fl-date-partner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(241,237,226,0.16);
+  border-radius: 14px;
+  background: rgba(0,0,0,0.22);
+}
+.fl-date-partner--ready {
+  border-color: var(--fl-yellow);
+  background: rgba(242,193,46,0.12);
+}
+.fl-date-partner__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fl-date-partner__name {
+  font-family: var(--fl-font-zh-body);
+  font-size: 14px;
+  color: var(--fl-cream);
+}
+.fl-date-partner__status {
+  font-family: var(--fl-font-body);
+  font-size: 12px;
+  color: rgba(241,237,226,0.6);
+}
+.fl-date-partner--ready .fl-date-partner__status { color: var(--fl-yellow); }
+.fl-date-partner__badge {
+  flex-shrink: 0;
+  font-family: var(--fl-font-body);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(241,237,226,0.28);
+  color: rgba(241,237,226,0.7);
+}
+.fl-date-partner--ready .fl-date-partner__badge {
+  border-color: var(--fl-yellow);
+  background: var(--fl-yellow);
+  color: var(--fl-wine);
+}
+
+/* 候选活动列表 */
+.fl-date-list {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 0;
+}
+.fl-date-list__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 var(--fl-pad-x);
+}
+.fl-date-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  padding: 16px 16px 14px;
+  border: 1.5px solid rgba(241,237,226,0.16);
+  border-radius: 16px;
+  background: var(--fl-wine);
+  color: var(--fl-cream);
+  transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+}
+.fl-date-card:active { transform: scale(0.99); }
+.fl-date-card--mine {
+  border-color: var(--fl-yellow);
+  background: var(--fl-wine-soft);
+}
+.fl-date-card__when {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--fl-font-body);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--fl-yellow);
+}
+.fl-date-card__title {
+  margin: 8px 0 12px;
+  font-family: var(--fl-font-zh);
+  font-weight: 400;
+  font-size: 21px;
+  line-height: 1.15;
+  color: var(--fl-cream);
+}
+.fl-date-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.fl-date-card__tag {
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(241,237,226,0.2);
+  color: rgba(241,237,226,0.82);
+}
+.fl-date-card__avas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 13px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(241,237,226,0.18);
+}
+.fl-date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  background: rgba(0,0,0,0.28);
+  color: var(--fl-cream);
+}
+.fl-date-chip--me {
+  background: var(--fl-yellow);
+  color: var(--fl-wine);
+}
+.fl-date-card__tick {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px; height: 26px;
+  border-radius: 999px;
+  background: var(--fl-yellow);
+  color: var(--fl-wine);
+}
+
+/* 共用头像点(照片一律 <image> 渲染,不用 CSS background-image) */
+.fl-date-ava {
+  position: relative;
+  display: block;
+  width: 40px; height: 40px;
+  border-radius: 999px;
+  border: 2px solid var(--fl-yellow);
+  overflow: hidden;
+  background: var(--fl-wine);
+  flex-shrink: 0;
+}
+.fl-date-ava--xs { width: 22px; height: 22px; border-width: 1.5px; }
+
+/* TA 的留言 / 我的留言 */
+.fl-date-quote {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(0,0,0,0.22);
+  border: 1px solid rgba(241,237,226,0.14);
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  color: rgba(241,237,226,0.85);
+}
+.fl-date-quote--mine { margin: 0; background: transparent; border-style: dashed; color: rgba(241,237,226,0.6); }
+
+/* 等待回应状态行 */
+.fl-date-wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed rgba(241,237,226,0.3);
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  color: rgba(241,237,226,0.72);
+}
+.fl-date-wait__dots { display: inline-flex; gap: 4px; }
+.fl-date-wait__dot {
+  width: 6px; height: 6px; border-radius: 999px;
+  background: var(--fl-yellow);
+  animation: fl-date-dot 1.2s infinite;
+}
+.fl-date-wait__dot:nth-child(2) { animation-delay: 0.2s; }
+.fl-date-wait__dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes fl-date-dot { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
+
+/* 「换我提议」行内按钮 */
+.fl-date-alt {
+  padding: 6px 0 2px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  color: rgba(241,237,226,0.6);
+  text-align: center;
+}
+.fl-date-alt__strong { color: var(--fl-yellow); font-weight: 700; margin-left: 4px; }
+
+/* 留言 chips */
+.fl-date-msgs { display: flex; flex-direction: column; gap: 8px; padding-top: 2px; }
+.fl-date-msgs__cap {
+  font-family: var(--fl-font-body);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(241,237,226,0.5);
+}
+.fl-date-msgs__row { display: flex; flex-wrap: wrap; gap: 8px; }
+.fl-date-msg {
+  border: 1px solid rgba(241,237,226,0.28);
+  border-radius: 999px;
+  background: transparent;
+  padding: 8px 14px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  color: rgba(241,237,226,0.8);
+}
+.fl-date-msg--on {
+  background: var(--fl-yellow);
+  border-color: var(--fl-yellow);
+  color: var(--fl-wine);
+  font-weight: 700;
+}
+
+/* 底部动作条 */
+.fl-date-foot {
+  flex-shrink: 0;
+  display: flex;
+  gap: 12px;
+  padding: 14px var(--fl-pad-x) calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(241,237,226,0.12);
+  background: var(--fl-wine-deep);
+}
+.fl-date-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+  border-radius: 999px;
+  font-family: var(--fl-font-zh);
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  transition: background 140ms ease, color 140ms ease, transform 140ms ease, opacity 140ms ease;
+}
+.fl-date-btn:active { transform: scale(0.97); }
+.fl-date-btn--ghost {
+  border: 1px solid rgba(241,237,226,0.35);
+  background: transparent;
+  color: var(--fl-cream);
+}
+.fl-date-btn--primary {
+  border: 1px solid var(--fl-yellow);
+  background: var(--fl-yellow);
+  color: var(--fl-wine);
+  flex: 1.4;
+}
+.fl-date-btn--disabled {
+  border-color: rgba(241,237,226,0.2);
+  background: rgba(241,237,226,0.1);
+  color: rgba(241,237,226,0.4);
+}
+.fl-date-btn--disabled:active { transform: none; }
+
+/* 约成态 */
+.fl-date-scrim--done { justify-content: center; align-items: center; }
+.fl-date-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 28px 30px 34px;
+  max-width: 340px;
+  width: 100%;
+  box-sizing: border-box;
+  animation: fl-match-pop-in 280ms steps(5) both;
+}
+.fl-date-done__check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 66px; height: 66px;
+  border-radius: 999px;
+  background: var(--fl-yellow);
+  color: var(--fl-wine);
+}
+.fl-date-done__title {
+  margin: 0;
+  font-family: var(--fl-font-zh);
+  font-weight: 400;
+  font-size: 30px;
+  color: var(--fl-yellow);
+}
+.fl-date-done__sub {
+  margin: 0;
+  font-family: var(--fl-font-zh-body);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: rgba(241,237,226,0.82);
+}
+.fl-date-done__card {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 18px 18px 16px;
+  border: 1.5px solid var(--fl-yellow);
+  border-radius: 16px;
+  background: var(--fl-wine);
+  text-align: left;
+}
+.fl-date-done__avas {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
+.fl-date-done__avas .fl-date-ava:first-child { transform: rotate(-4deg); margin-right: -10px; }
+.fl-date-done__avas .fl-date-ava:last-child { transform: rotate(4deg); margin-left: -10px; }
+.fl-date-done__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+}
+.fl-date-done__actions .fl-date-btn { flex: none; width: 100%; }
+
+/* 专属抵扣券卡(文案不涉卡包,决议 7) */
+.fl-date-voucher {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--fl-yellow);
+  color: var(--fl-wine);
+  text-align: left;
+  box-shadow: 0 10px 26px rgba(0,0,0,0.45);
+  animation: fl-voucher-in 460ms 220ms cubic-bezier(0.34,1.4,0.64,1) both;
+}
+.fl-date-voucher__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px; height: 38px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--fl-wine);
+  color: var(--fl-yellow);
+}
+.fl-date-voucher__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fl-date-voucher__title {
+  font-family: var(--fl-font-zh-body);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--fl-wine);
+}
+.fl-date-voucher__sub {
+  font-family: var(--fl-font-body);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: rgba(74,22,34,0.72);
+}
+.fl-date-voucher__amt {
+  flex-shrink: 0;
+  font-family: var(--fl-font-display);
+  font-size: 22px;
+  line-height: 1;
+  color: var(--fl-wine);
+  letter-spacing: 0.01em;
+}
+@keyframes fl-voucher-in {
+  from { transform: translateY(-14px) scale(0.92); opacity: 0; }
+  to   { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+/* 是否愿意出镜 — 必选 radio 卡片(每人各选一次,决议 8) */
+.fl-date-camera {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(241,237,226,0.16);
+  background: rgba(0,0,0,0.22);
+  text-align: left;
+}
+.fl-date-camera__head { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.fl-date-camera__title {
+  font-family: var(--fl-font-zh-body);
+  font-weight: 700;
+  font-size: 13px;
+  color: rgba(241,237,226,0.92);
+}
+.fl-date-camera__req {
+  font-size: 10px;
+  color: var(--fl-yellow);
+  border: 1px solid var(--fl-yellow);
+  border-radius: 999px;
+  padding: 1px 7px;
+  margin-left: 6px;
+}
+.fl-date-camera__sub {
+  font-family: var(--fl-font-zh-body);
+  font-size: 11px;
+  color: rgba(241,237,226,0.6);
+}
+.fl-date-camera__opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fl-date-camera__opt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(241,237,226,0.25);
+  background: transparent;
+  text-align: left;
+}
+.fl-date-camera__opt-strong {
+  font-family: var(--fl-font-zh-body);
+  font-weight: 700;
+  font-size: 13px;
+  color: rgba(241,237,226,0.92);
+}
+.fl-date-camera__opt-sub {
+  font-family: var(--fl-font-zh-body);
+  font-size: 10px;
+  color: rgba(241,237,226,0.55);
+}
+.fl-date-camera__opt--on {
+  background: var(--fl-yellow);
+  border-color: var(--fl-yellow);
+}
+.fl-date-camera__opt--on .fl-date-camera__opt-strong,
+.fl-date-camera__opt--on .fl-date-camera__opt-sub { color: var(--fl-wine); }
+/* 已锁定(每人各选一次):未选中的另一项压暗 */
+.fl-date-camera--locked .fl-date-camera__opt { opacity: 0.45; }
+.fl-date-camera--locked .fl-date-camera__opt--on { opacity: 1; }
+
+/* ── 邀请列表卡片(pages/heart-invites)── */
+.fl-inv-card {
+  display: block;
+  margin: 0 var(--fl-pad-x) 12px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--fl-screen-rule);
+  background: var(--fl-screen-elev);
+  text-align: left;
+}
+.fl-inv-card:active { background: var(--fl-screen-elev2); }
+.fl-inv-card__top { display: flex; align-items: center; gap: 10px; }
+.fl-inv-card__ava {
+  position: relative;
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1px solid var(--fl-screen-rule);
+  background: var(--fl-screen-elev2);
+}
+.fl-inv-card__who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fl-inv-card__name {
+  font-family: var(--fl-font-zh-body);
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--fl-screen-fg);
+}
+.fl-inv-card__when {
+  font-family: var(--fl-font-body);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+}
+.fl-inv-card__badge {
+  font-family: var(--fl-font-body);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+  border: 1px solid var(--fl-screen-rule);
+  border-radius: 999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+.fl-inv-card__badge--action {
+  color: var(--fl-wine);
+  background: var(--fl-yellow);
+  border-color: var(--fl-yellow);
+  font-weight: 700;
+}
+.fl-inv-card__acts { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.fl-inv-card__act {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  color: var(--fl-screen-soft);
+}
+.fl-inv-card__msg {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed var(--fl-screen-faint);
+  font-family: var(--fl-font-zh-body);
+  font-size: 12px;
+  color: var(--fl-screen-mute);
+}
+
+/* ── 报名页「邀请同行」多选块(决议 11)── */
+.fl-invite {
+  margin: 16px var(--fl-pad-x) 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--fl-screen-elev);
+}
+.fl-invite__head { display: flex; flex-direction: column; gap: 3px; margin-bottom: 12px; }
+.fl-invite__title {
+  font-family: var(--fl-font-body);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fl-screen-fg);
+}
+.fl-invite__sub {
+  font-family: var(--fl-font-zh-body);
+  font-size: 11px;
+  color: var(--fl-screen-mute);
+}
+.fl-invite__list { display: flex; flex-direction: column; gap: 8px; }
+.fl-invite__row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--fl-screen-rule);
+  background: transparent;
+  text-align: left;
+  min-height: 48px;
+  box-sizing: border-box;
+}
+.fl-invite__row--on {
+  border-color: var(--fl-yellow);
+  background: rgba(242,193,46,0.12);
+}
+.fl-invite__row--disabled { opacity: 0.45; }
+.fl-invite__ava {
+  position: relative;
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1px solid var(--fl-screen-rule);
+  background: var(--fl-screen-elev2);
+}
+.fl-invite__row--on .fl-invite__ava { border-color: var(--fl-yellow); }
+.fl-invite__name {
+  flex: 1; min-width: 0;
+  font-family: var(--fl-font-zh-body);
+  font-size: 13px;
+  color: var(--fl-screen-fg);
+}
+.fl-invite__badge {
+  font-family: var(--fl-font-body);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fl-screen-mute);
+  border: 1px solid var(--fl-screen-rule);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+.fl-invite__row--on .fl-invite__badge {
+  color: var(--fl-screen-cta-fg);
+  background: var(--fl-screen-cta-bg);
+  border-color: var(--fl-yellow);
+}
+
+/* 报名页纵向双按钮 CTA(选中同行对象后出现「仅发送邀请」次按钮) */
+.fl-cta-bar--stack {
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+.fl-cta--invite-only {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border-radius: 12px;
+  border: 1px solid var(--fl-screen-rule);
+  background: transparent;
+  color: var(--fl-screen-fg);
+  font-family: var(--fl-font-zh-body);
+  font-size: 14px;
 }

@@ -30,8 +30,8 @@
       <overlay-my-events wx:if="{{item.route === 'pages/my-events/my-events'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-my-events>
       <overlay-candidate wx:if="{{item.route === 'pages/candidate/candidate'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-candidate>
       <overlay-heart-likes wx:if="{{item.route === 'pages/heart-likes/heart-likes'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-likes>
+      <overlay-heart-invites wx:if="{{item.route === 'pages/heart-invites/heart-invites'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-invites>
       <overlay-heart-my-profile wx:if="{{item.route === 'pages/heart-my-profile/heart-my-profile'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-my-profile>
-      <overlay-heart-discover wx:if="{{item.route === 'pages/heart-discover/heart-discover'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-discover>
       <overlay-heart-edit wx:if="{{item.route === 'pages/heart-edit/heart-edit'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-edit>
       <overlay-heart-wizard wx:if="{{item.route === 'pages/heart-wizard/heart-wizard'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-heart-wizard>
       <overlay-admin-events wx:if="{{item.route === 'pages/admin-events/admin-events'}}" class="fl-overlay-host" query="{{item.query}}" active="{{item.active}}"></overlay-admin-events>
@@ -58,4 +58,7 @@
        任何界面收到配对都能弹。状态来自共享 heart-match-store。
        id 供 e2e 经 host.$('#match-takeover') 读组件 data(celebrating 等)。 -->
   <match-takeover id="match-takeover"></match-takeover>
+  <!-- App 级约会邀约浮层(z-950,盖过庆祝层):启动检查与各入口共用,
+       状态来自共享 date-invite-store。id 供 e2e 读组件 data(stage 等)。 -->
+  <date-overlay id="date-overlay"></date-overlay>
 </view>

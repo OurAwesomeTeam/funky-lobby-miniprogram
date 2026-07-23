@@ -11,14 +11,14 @@
     而且 我处于“发现”页
 
   场景: 只展示未来且非草稿的活动
-    那么 我应只看到 4 张活动卡片
-    而且 它们是 "Funky Open Night"、"DJ Night · 1999"、"Wine Night Stand"、"Late Shisha"
+    那么 我应只看到 6 张活动卡片
+    而且 它们是 "有声电影沙龙"、"葡萄酒品鉴课"、"Coffee Rave 晨间蹦迪"、"DJ Night · 1999"、"Wine Night Stand"、"Late Shisha"
     而且 我不应看到任何过往活动（"Screenplay Salon"、"City Night Screening"）
     而且 我不应看到草稿活动（"Pop-Up · Looby Goods"）
 
   场景: 默认排序优先级（已报名 > 已收藏 > 其它，组内按日期升序）
-    假如 我已报名 "Funky Open Night" 且未收藏其它活动
-    那么 卡片顺序应为：Funky Open Night、DJ Night · 1999、Wine Night Stand、Late Shisha
+    假如 我已报名 "DJ Night · 1999" 且未收藏其它活动
+    那么 卡片顺序应为：DJ Night · 1999、有声电影沙龙、葡萄酒品鉴课、Coffee Rave 晨间蹦迪、Wine Night Stand、Late Shisha
 
   场景大纲: 按分类筛选
     当 我点击筛选标签 "<标签>"
@@ -27,7 +27,7 @@
     例子:
       | 标签   |
       | 全部   |
-      | 社交   |
+      | 心动   |
       | DJ     |
       | 酒     |
       | 深夜   |
@@ -35,6 +35,11 @@
   场景: 默认选中“全部”
     那么 筛选标签 "全部" 应处于选中态
     而且 列表应包含全部未来非草稿活动
+
+  # 2026-07 设计更新:chips 只由分类生成(按首次出现顺序去重),不再混入 tags——
+  # 保证每个 chip 背后必有活动;选中的 chip 失效时回退「全部」。
+  场景: 筛选标签只由分类生成
+    那么 筛选标签应为：全部、心动、DJ、酒、深夜
 
   场景: 活动卡片的报名/已报名/已结束状态
     假如 在“发现”页（仅含未来活动）

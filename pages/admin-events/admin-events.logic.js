@@ -2,6 +2,7 @@ const api = require('../../utils/api.js');
 const overlayRouter = require('../../utils/overlay-router.js');
 const adminGuard = require('../../utils/admin-guard.js');
 const liveQuery = require('../../utils/live-query.js');
+const myEvents = require('../../utils/myEvents.js');
 
 const FILTER_META = {
   published: { en: 'Published', zh: '已发布', desc: '面向用户公开的活动' },
@@ -9,7 +10,6 @@ const FILTER_META = {
   completed: { en: 'Completed', zh: '已结束', desc: '已经举办过的活动' },
 };
 const TAG_LABEL = { published: 'Published', draft: 'Draft', completed: 'Completed' };
-function statusOf(e) { return e.status || (e.draft ? 'draft' : 'published'); }
 
 module.exports = {
   data: { meta: FILTER_META.published, rows: [], totalReg: 0, filter: 'published', venue: null, loading: true, canAdmin: false },
@@ -35,17 +35,22 @@ module.exports = {
   onUnload() { this.stopEventsWatch(); },
 
   load() {
-    Promise.all([api.listEvents({ status: this.data.filter }), api.getVenueSettings()])
-      .then(([events, venue]) => {
-        events = (events || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    // ADR 0003:按状态筛选用派生状态(draft 除外全由日期推导,读 config.TEST_NOW),
+    // 不再让服务端按存储 status 过滤;整表来自 adminDashboard(含 venue)。
+    api.adminDashboard()
+      .then((d) => {
+        const today = myEvents.todayStr();
+        const all = ((d && d.events) || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+        const events = all.filter((e) => myEvents.eventStatus(e, today) === this.data.filter);
         const rows = events.map((e) => {
+          const st = myEvents.eventStatus(e, today);
           const parts = (e.shortDate || '').split('月');
           return {
-            id: e.id, ev: e, st: statusOf(e), tag: TAG_LABEL[statusOf(e)],
+            id: e.id, ev: e, st, tag: TAG_LABEL[st],
             month: parts[0] + '月', day: (parts[1] || '').replace('日', ''),
           };
         });
-        this.setData({ rows, venue, totalReg: events.reduce((s, e) => s + (e.going || 0), 0), loading: false });
+        this.setData({ rows, venue: d && d.venue, totalReg: events.reduce((s, e) => s + (e.going || 0), 0), loading: false });
       })
       .catch(() => this.setData({ loading: false }));
   },
