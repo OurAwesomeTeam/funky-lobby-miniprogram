@@ -70,9 +70,23 @@ function listMyEvents() {
 function isRegistered(eventId) {
   return cloud.callFn('registration', { action: 'isRegistered', eventId }).then((d) => !!(d && d.registered));
 }
+// 完整状态(是否已报名 + 该报名是否关联已支付订单),供取消弹层判定退款提示用;
+// isRegistered 的布尔简化版保留给不关心付款状态的调用方。
+function registrationStatus(eventId) {
+  return cloud.callFn('registration', { action: 'isRegistered', eventId })
+    .then((d) => d || { registered: false, paidOrder: false });
+}
 function listRegistrations(eventId) {
   return cloud.callFn('registration', { action: 'listByEvent', eventId });
 }
+
+// ── Orders(付费报名)──
+function createOrder(eventId, userSnapshot) {
+  return cloud.callFn('order', { action: 'create', eventId, userSnapshot: userSnapshot || {} });
+}
+function confirmOrderPaid(orderId) { return cloud.callFn('order', { action: 'confirmPaid', orderId }); }
+function mockPayOrder(orderId) { return cloud.callFn('order', { action: 'mockPay', orderId }); }
+function cancelOrder(orderId) { return cloud.callFn('order', { action: 'cancel', orderId }); }
 
 // ── Heart profiles ──
 
@@ -145,7 +159,8 @@ function setDateInviteCamera(inviteId, onCamera) { return cloud.callFn('invite',
 module.exports = {
   listEvents, getEvent, createEvent, updateEvent, deleteEvent, setEventStatus,
   listFavorites, listFavoriteEvents, toggleFavorite, getVenueSettings, adminDashboard,
-  registerEvent, cancelRegistration, listMyEvents, isRegistered, listRegistrations,
+  registerEvent, cancelRegistration, listMyEvents, isRegistered, registrationStatus, listRegistrations,
+  createOrder, confirmOrderPaid, mockPayOrder, cancelOrder,
   myHeartProfile, upsertHeartProfile, bindHeartPhone, deleteHeartProfile, setHeartVisibility,
   browseHeartProfiles, getHeartProfile, adminListHeartProfiles, adminUpdateHeartProfile,
   likeHeartUser, blockHeartUser, cancelHeartUserLike, heartReceivedCount, myMatches, myLikes,

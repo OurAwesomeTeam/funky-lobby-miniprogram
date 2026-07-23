@@ -6,7 +6,12 @@
 //   serverDate / runTransaction(直通执行,无原子性与回滚) / command 操作符
 // doc().get() 对不存在的文档 resolve { data: null }:生产侧经 lib-db.js 以
 // throwOnNotFound:false 初始化后是同一语义(事务内亦然);调用方以判空处理缺档。
-const OPS = ['eq', 'neq', 'in', 'nin', 'gt', 'gte', 'lt', 'lte', 'exists', 'inc'];
+// 另模拟 CloudBase update 的两处语义:
+//   · 数据键支持点路径('camera.pa'),只更新该字段路径不整包替换外层对象;
+//   · 普通嵌套对象值会被展开成点路径写入,若目标字段现有值恰好是 null,真实 sdk
+//     会报错(不能在 null 上创建子字段)——applyPatch 同样抛错,逼迫调用方改用
+//     _.set() 做整体替换。
+const OPS = ['eq', 'neq', 'in', 'nin', 'gt', 'gte', 'lt', 'lte', 'exists', 'inc', 'set'];
 
 function createFakeDb(seed) {
   const store = {};
@@ -44,13 +49,22 @@ function createFakeDb(seed) {
     return Object.keys(query || {}).every((key) => matchValue(doc[key], query[key]));
   }
 
+  function nullFieldError(key) {
+    return new Error(
+      'fake-db: Cannot create field in element {' + key + ': null} — '
+      + 'CloudBase update 会把嵌套对象展开成点路径,写在 null 上会失败,请用 _.set 整体替换',
+    );
+  }
+
   // update 的数据键支持点路径('camera.pa'),与 wx-server-sdk 一致:只更新
   // 该字段路径,不整包替换外层对象(domain-invite 的 setCamera 依赖这一语义)。
+  // 路径中途遇到 null 与真实 sdk 同样报错(不能在 null 上创建子字段)。
   function assignPath(doc, key, value) {
     const parts = key.split('.');
     let target = doc;
     for (let i = 0; i < parts.length - 1; i += 1) {
       const part = parts[i];
+      if (target[part] === null) throw nullFieldError(key);
       if (!target[part] || typeof target[part] !== 'object') target[part] = {};
       target = target[part];
     }
@@ -62,9 +76,27 @@ function createFakeDb(seed) {
     }
   }
 
+  // 只有普通对象(字面量 map)会被 CloudBase update 展开成点路径;Date/serverDate/
+  // 数组等值类型按整值写入,落在 null 字段上是合法的。
+  function isPlainObject(value) {
+    return !!value && typeof value === 'object'
+      && !Array.isArray(value) && !(value instanceof Date)
+      && (value.constructor === Object || Object.getPrototypeOf(value) === null);
+  }
+
   function applyPatch(doc, data) {
     Object.keys(data || {}).forEach((key) => {
-      assignPath(doc, key, data[key]);
+      const value = data[key];
+      if (value && typeof value === 'object' && value.__op === 'set') {
+        // _.set:整体替换该字段(可写在 null 上)。
+        assignPath(doc, key, value.value);
+        return;
+      }
+      if (isPlainObject(value) && !value.__op && doc[key] === null) {
+        // 普通嵌套对象会被展开成点路径写入,目标现值为 null 时真实 sdk 报错。
+        throw nullFieldError(key);
+      }
+      assignPath(doc, key, value);
     });
   }
 

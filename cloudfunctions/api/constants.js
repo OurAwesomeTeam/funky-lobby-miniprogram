@@ -15,6 +15,7 @@ const DOMAINS = {
   LIKE: 'like',
   REGISTRATION: 'registration',
   INVITE: 'invite',
+  ORDER: 'order',
 };
 
 // Legacy cloud-function name → gateway domain. Callers keep using the old
@@ -29,6 +30,7 @@ const DOMAIN_OF = {
   like: DOMAINS.LIKE,
   registration: DOMAINS.REGISTRATION,
   invite: DOMAINS.INVITE,
+  order: DOMAINS.ORDER,
 };
 
 module.exports = { DOMAINS, DOMAIN_OF };

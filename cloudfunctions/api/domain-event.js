@@ -8,6 +8,8 @@ const { ensureUser } = require('./lib-users');
 const { pick } = require('./lib-shared');
 const { COLLECTIONS } = require('./lib-schema');
 const { serverToday } = require('./lib-now');
+const pay = require('./lib-pay');
+const { sweepExpiredForEvent } = require('./lib-orders');
 
 const events = () => db.collection(COLLECTIONS.EVENTS);
 
@@ -19,6 +21,12 @@ const EDITABLE = [
 
 function withId(e) {
   return Object.assign({}, e, { id: e._id });
+}
+
+// 客户端只看 payable 决定是否走支付流程,不自己判断价格模式:
+// release 在商户号开通前 provider 为 disabled → payable 恒 false,行为与现状一致。
+function withPayable(e) {
+  return Object.assign({}, e, { payable: e.priceMode === 'paid' && !!pay.getProvider() });
 }
 
 // Venue docs may still carry a legacy `room` field from older seeds; the app no
@@ -63,7 +71,7 @@ async function list(event, ctx) {
   const today = await serverToday();
   const where = { status: _.in(['published', 'completed']), date: _.gte(today) };
   const res = await events().where(where).orderBy('date', 'asc').limit(100).get();
-  return ok(res.data);
+  return ok((res.data || []).map(withPayable));
 }
 
 async function favoriteList(event, ctx) {
@@ -100,9 +108,11 @@ async function favoriteToggle(event, ctx) {
 }
 
 async function get(event) {
+  // 详情读取顺带释放该活动超时未支付的占座(惰性清理,无过期订单时只是一次空查询)。
+  await sweepExpiredForEvent(event.id).catch(() => null);
   const res = await events().doc(event.id).get().catch(() => null);
   if (!res || !res.data) return fail(404, 'not_found');
-  return ok(res.data);
+  return ok(withPayable(res.data));
 }
 
 async function adminDashboard(event, ctx) {

@@ -95,7 +95,7 @@
   <!-- 选中同行对象后 CTA 变纵向双按钮:确认报名 · 邀请 N 位 + 仅发送邀请(决议 11)。 -->
   <view class="fl-cta-bar {{invitedCount > 0 ? 'fl-cta-bar--stack' : ''}}">
     <view class="fl-cta" style="height:62px;font-size:16px;letter-spacing:0.22em;" data-testid="register-confirm-button" bindtap="confirm">
-      {{invitedCount > 0 ? '确认报名 · 邀请 ' + invitedCount + ' 位' : '确认报名 · Confirm'}} <fl-icon name="flower" size="14" color="#000000"></fl-icon>
+      {{ev.payable ? ('支付并报名 ¥' + ev.priceAmount + (invitedCount > 0 ? ' · 邀请 ' + invitedCount + ' 位' : '')) : (invitedCount > 0 ? '确认报名 · 邀请 ' + invitedCount + ' 位' : '确认报名 · Confirm')}} <fl-icon name="flower" size="14" color="#000000"></fl-icon>
     </view>
     <view wx:if="{{invitedCount > 0}}" class="fl-cta--invite-only" data-testid="register-invite-only-button" bindtap="inviteOnly">仅发送邀请</view>
   </view>

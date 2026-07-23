@@ -7,6 +7,7 @@ const COLLECTIONS = {
   USERS: 'users',
   EVENTS: 'events',
   REGISTRATIONS: 'registrations',
+  ORDERS: 'orders',
   SETTINGS: 'settings',
   HEART_PROFILES: 'heartProfiles',
   ATTITUDES: 'attitudes',

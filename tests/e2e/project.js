@@ -7,12 +7,13 @@ const { E2E_CLOUD_ENV, PROD_ENV } = require('./fixtures');
 const ROOT = path.resolve(__dirname, '../..');
 const TMP_ROOT = path.join(ROOT, '.e2e-tmp');
 const TMP_PROJECT = path.join(TMP_ROOT, 'project');
-// 2026-07-23 起 pin 3.14.3:3.15.0 在当前 DevTools(v2.01.2510290)下会让 home 页
-// 的页面级自动化命令(page.$ / page.data)挂起→返回空→连接断开,全部场景以 180s
-// 超时成片失败(main 干净代码与冷启动 IDE 均复现,app 运行期零报错、渲染正常,
-// 仅 home 受影响;3.14.3 实测恢复正常)。此前 pin 3.15.0 是为避开 3.15.1/3.15.2
-// 的启动 timeout 报错(那个 bug 无害),3.14.3 两个问题都没有。
-const E2E_LIB_VERSION = process.env.E2E_LIB_VERSION || '3.14.3';
+// 必须钉在 IDE 本地已安装的调试基础库版本上(见 ~/Library/Application Support/
+// 微信开发者工具/*/WeappVendor/):钉住不存在的版本时 IDE 会静默换用别的版本,
+// 之后 automator 的 Page 域命令(page.data()/page.$())永久挂起而 App 域正常,
+// 每个场景都吃满步骤超时(2026-07-23 两条工作线各自独立撞上并确认:3.15.0 已
+// 不在本地即触发此故障;3.14.3 与 3.16.1 均实测正常)。3.15.2 有已知的启动
+// timeout 噪音,不要钉它。
+const E2E_LIB_VERSION = process.env.E2E_LIB_VERSION || '3.16.1';
 
 const EXCLUDED = new Set([
   '.claude',
