@@ -114,6 +114,11 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
   width: 32px; height: 32px; border-radius: 999px;
   border: 1px solid var(--fl-screen-rule);
   display: flex; align-items: center; justify-content: center;
+  /* line-height:0 收掉图标宿主行盒的 strut:fl-icon 内是 inline-block <image>,
+     宿主继承的行高会把行盒撑得比图标高,iOS WebView 与模拟器对这段行距的分配不同,
+     真机上图标就相对圆形上下偏移(模拟器正常);归零后行盒=图标高,flex 即精确居中。
+     这几个圆形图标按钮里只有图标、无文字,归零行高不影响别处。 */
+  line-height: 0;
   background: transparent; padding: 0;
 }
 .fl-topbar__icon-btn::after { border: none; }
@@ -222,7 +227,7 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
 /* Favorite button (bookmark) */
 .fl-fav-btn {
   position: absolute; z-index: 5; right: 12px; top: 12px;
-  display: flex; align-items: center; justify-content: center;
+  display: flex; align-items: center; justify-content: center; line-height: 0;
   width: 32px; height: 32px; border-radius: 999px;
   background: rgba(0,0,0,0.55); border: 1px solid rgba(241,237,226,0.18); padding: 0;
 }
@@ -321,7 +326,7 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
 .fl-map__pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); }
 .fl-map__addr { position: absolute; left: 12px; bottom: 10px; font-family: var(--fl-font-zh-body); font-size: 12px; color: var(--fl-screen-fg); }
 .fl-map__addr small { display: block; font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--fl-screen-mute); margin-bottom: 2px; }
-.fl-map__open { position: absolute; right: 12px; bottom: 13px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--fl-screen-rule); border-radius: 50%; background: rgba(0,0,0,0.18); }
+.fl-map__open { position: absolute; right: 12px; bottom: 13px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; line-height: 0; border: 1px solid var(--fl-screen-rule); border-radius: 50%; background: rgba(0,0,0,0.18); }
 
 /* ---------- Metric grid ---------- */
 .fl-metric-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 0 var(--fl-pad-x); }
@@ -418,7 +423,7 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
   display: inline-flex; align-items: center; justify-content: center;
   flex: 0 0 auto; box-sizing: border-box; padding: 0;
   margin-left: 8px; width: 20px; height: 20px; border-radius: 50%;
-  border: 1px solid var(--fl-screen-rule); color: var(--fl-screen-soft); line-height: 1;
+  border: 1px solid var(--fl-screen-rule); color: var(--fl-screen-soft); line-height: 0;
   vertical-align: middle;
 }
 .fl-gender-mark__icon {
