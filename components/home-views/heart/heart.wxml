@@ -33,48 +33,22 @@
 
   <!-- ───────── Heart Intro (no profile yet) ───────── -->
   <block wx:if="{{needsProfile && !loading}}">
-    <scroll-view class="screen-scroll fl-hintro__scroll" scroll-y enable-flex="{{true}}">
-      <view class="fl-hintro__hero">
-        <view class="fl-hintro__mark"><text class="fl-hintro__wordline">心动的 Lobby</text></view>
-        <view class="fl-hintro__eyebrow">Heart Lobby · 心动大堂</view>
-        <view class="fl-hintro__title">在 Funky Lobby，找到心动的人</view>
-        <view class="fl-hintro__lede">点赞你心仪的对象，互相点赞的一对有机会被邀请来 Funky Lobby，一起喝一杯。</view>
-      </view>
-
-      <view class="fl-hintro__steps">
-        <view class="fl-hintro__step">
-          <text class="fl-hintro__step-n">01</text>
-          <view class="fl-hintro__step-body">
-            <view class="fl-hintro__step-zh">点赞心动的人<text class="fl-hintro__step-en">Like</text></view>
-            <view class="fl-hintro__step-d">划卡浏览同样常来 Lobby 的人，点赞你心动的 TA。</view>
-          </view>
-        </view>
-        <view class="fl-hintro__step">
-          <text class="fl-hintro__step-n">02</text>
-          <view class="fl-hintro__step-body">
-            <view class="fl-hintro__step-zh">互相点赞成 Match<text class="fl-hintro__step-en">Match</text></view>
-            <view class="fl-hintro__step-d">两个人互相点赞，就成为一对 Match。</view>
-          </view>
-        </view>
-        <view class="fl-hintro__step">
-          <text class="fl-hintro__step-n">03</text>
-          <view class="fl-hintro__step-body">
-            <view class="fl-hintro__step-zh">受邀来 Lobby 约会<text class="fl-hintro__step-en">Date</text></view>
-            <view class="fl-hintro__step-d">我们会邀请你们来 Funky Lobby 大堂，面对面喝一杯、慢慢认识。</view>
-          </view>
+    <view class="fl-hintro">
+      <image class="fl-hintro__bgphoto" src="/images/heart_intro_bg.jpg" mode="aspectFill"></image>
+      <view class="fl-hintro__bgveil"></view>
+      <view class="fl-hintro__center">
+        <text class="fl-hintro__eyebrow2">Heartbeat Lobby · 心动的 Lobby</text>
+        <view class="fl-hintro__flower"><fl-icon name="flower" size="26" color="#F2C12E"></fl-icon></view>
+        <view class="fl-hintro__blurb">
+          <view>来到 <text class="fl-hintro__brand">Funky Lobby</text>，</view>
+          <view>在黑胶音乐、咖啡与微醺的氛围中，</view>
+          <view class="fl-hintro__em">开启属于彼此的故事。</view>
         </view>
       </view>
-
-      <view class="fl-hintro__note">
-        <fl-icon name="flower" size="11" color="#F2C12E"></fl-icon>
-        <text>先创建你的心动资料，才能开始点赞和被看到。</text>
-      </view>
-      <view style="height: 130px;"></view>
-    </scroll-view>
-
-    <view class="fl-cta-bar fl-hintro__cta">
-      <view class="fl-cta fl-hintro__create" data-testid="heart-create-profile-button" bindtap="goEdit">
-        创建资料 <fl-icon name="flower" size="13" color="#000000"></fl-icon>
+      <view class="fl-cta-bar fl-hintro__cta">
+        <view class="fl-cta fl-hintro__create" data-testid="heart-create-profile-button" bindtap="goEdit">
+          创建资料，开始寻找约会对象 <fl-icon name="flower" size="13" color="#000000"></fl-icon>
+        </view>
       </view>
     </view>
   </block>
