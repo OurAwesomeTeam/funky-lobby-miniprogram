@@ -62,9 +62,7 @@
 .fl-heart-card__meta-dot { color: rgba(242,193,46,0.55); margin: 0 2px; }
 .fl-heart-card__tagline { font-family: var(--fl-font-zh-body); font-size: 14px; line-height: 1.5; color: var(--fl-yellow); margin: 4px 0 8px; font-style: italic; }
 .fl-heart-actions { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid rgba(242,193,46,0.32); }
-.fl-heart-act { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(242,193,46,0.55); background: rgba(0,0,0,0.55); padding: 0; }
 .fl-heart-act::after { border: none; }
-.fl-heart-act--like { background: var(--fl-yellow); border-color: var(--fl-yellow); }
 .fl-heart-act-hint { text-align: center; font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(242,193,46,0.72); }
 .fl-heart-swipe-cue { position: absolute; top: 26px; z-index: 4; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; font-family: var(--fl-font-zh-body); font-size: 14px; font-weight: 800; letter-spacing: 0.08em; }
 .fl-heart-swipe-cue--like { left: 22px; background: var(--fl-yellow); color: var(--fl-black); border: 1px solid var(--fl-yellow); }
@@ -761,7 +759,7 @@
   transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
-/* fl-heart-act base (design values) — COLLIDES with heart.wxss */
+/* fl-heart-act base(设计值)——单一定义;本文件早前顶部的重复基样式(display:flex 版)已并入此处 */
 .fl-heart-act {
   width: 52px; height: 52px;
   border-radius: 50%;
