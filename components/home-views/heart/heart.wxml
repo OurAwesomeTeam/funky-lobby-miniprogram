@@ -38,16 +38,17 @@
       <view class="fl-hintro__bgveil"></view>
       <view class="fl-hintro__center">
         <text class="fl-hintro__eyebrow2">Heartbeat Lobby · 心动的 Lobby</text>
-        <view class="fl-hintro__flower"><fl-icon name="flower" size="26" color="#F2C12E"></fl-icon></view>
-        <view class="fl-hintro__blurb">
-          <view>来到 <text class="fl-hintro__brand">Funky Lobby</text>，</view>
-          <view>在黑胶音乐、咖啡与微醺的氛围中，</view>
-          <view class="fl-hintro__em">开启属于彼此的故事。</view>
+        <view class="fl-hintro__lead">
+          <view>故事，</view>
+          <view>不从聊天开始。</view>
         </view>
+        <view class="fl-hintro__rule"><fl-icon name="flower" size="15" color="#F2C12E"></fl-icon></view>
+        <view class="fl-hintro__blurb">来到 <text class="fl-hintro__brand">Funky Lobby</text>，在黑胶音乐、咖啡与微醺的氛围中，<text class="fl-hintro__em">开启属于彼此的故事。</text></view>
+        <view class="fl-hintro__coda">左滑右滑只是开始，每一次 Match，都值得一次真实见面。<view class="fl-hintro__coda-em">见面，才是故事的开始。</view></view>
       </view>
       <view class="fl-cta-bar fl-hintro__cta">
         <view class="fl-cta fl-hintro__create" data-testid="heart-create-profile-button" bindtap="goEdit">
-          创建资料，开始寻找约会对象 <fl-icon name="flower" size="13" color="#000000"></fl-icon>
+          解锁！寻找你的约会对象 <fl-icon name="flower" size="13" color="#000000"></fl-icon>
         </view>
       </view>
     </view>

@@ -71,9 +71,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 20px;
-  padding: 0 26px;
-  transform: translateY(-6%);
+  gap: 0;
+  padding: 0 30px;
+  text-align: center;
 }
 .fl-hintro__eyebrow2 {
   font-family: var(--fl-font-body);
@@ -82,34 +82,82 @@
   text-transform: uppercase;
   color: var(--fl-yellow);
   opacity: 0;
-  animation: fl-hintro-up 0.7s 0.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: fl-hintro-up 0.7s 0.12s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
-.fl-hintro__flower {
+.fl-hintro__lead {
+  font-family: var(--fl-font-zh);
+  margin: 22px 0 0;
+  font-size: 40px;
+  line-height: 1.18;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: 0.01em;
+  text-shadow: 0 3px 26px rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  animation: fl-hintro-up 0.8s 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+/* 居中花标,左右两段 1px 高的黄色渐变细线(设计稿用 ::before/::after) */
+.fl-hintro__rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 22px 0;
+  width: 86px;
   line-height: 0;
   opacity: 0;
-  animation: fl-hintro-up 0.7s 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: fl-hintro-up 0.7s 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fl-hintro__rule::before,
+.fl-hintro__rule::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(242, 193, 46, 0.6));
+}
+.fl-hintro__rule::after {
+  background: linear-gradient(90deg, rgba(242, 193, 46, 0.6), transparent);
 }
 .fl-hintro__blurb {
   font-family: var(--fl-font-zh-body);
-  font-size: 25px;
-  line-height: 1.85;
-  font-weight: 600;
-  color: #fff;
+  font-size: 16px;
+  line-height: 1.95;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
   text-align: center;
-  letter-spacing: 0.01em;
-  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.6);
+  letter-spacing: 0.02em;
+  max-width: 300px;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.6);
   opacity: 0;
-  animation: fl-hintro-up 0.8s 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: fl-hintro-up 0.8s 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .fl-hintro__brand {
   font-family: var(--fl-font-display, var(--fl-font-body));
   color: var(--fl-yellow);
   font-weight: 800;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
 }
 .fl-hintro__em {
   color: var(--fl-yellow);
-  margin-top: 4px;
+  font-weight: 700;
+}
+.fl-hintro__coda {
+  font-family: var(--fl-font-zh-body);
+  font-size: 12.5px;
+  line-height: 1.85;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.62);
+  text-align: center;
+  letter-spacing: 0.03em;
+  max-width: 290px;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
+  margin: 26px 0 0;
+  opacity: 0;
+  animation: fl-hintro-up 0.8s 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fl-hintro__coda-em {
+  color: rgba(242, 193, 46, 0.92);
+  font-weight: 600;
 }
 @keyframes fl-hintro-up {
   from { opacity: 0; transform: translateY(16px); }
