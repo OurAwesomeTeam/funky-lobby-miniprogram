@@ -37,97 +37,92 @@
 .fl-heart-empty__text { font-family: var(--fl-font-zh-body); font-size: 13px; color: var(--fl-screen-mute); line-height: 1.6; margin: 10px 0 22px; max-width: 240px; }
 
 /* ── Heart Intro (no profile yet) — ported from FL_HeartIntroScreen ── */
-.fl-hintro__scroll { flex: 1; min-height: 0; }
-
-.fl-hintro__hero {
-  padding: 18px var(--fl-pad-x) 8px;
-}
-.fl-hintro__mark { margin-bottom: 16px; }
-.fl-hintro__wordline {
-  font-family: var(--fl-font-zh);
-  font-size: 22px;
-  letter-spacing: 0.04em;
-  color: var(--fl-yellow);
-}
-.fl-hintro__eyebrow {
-  font-family: var(--fl-font-body);
-  font-size: 10px;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--fl-screen-mute);
-  margin: 0 0 10px;
-}
-.fl-hintro__title {
-  font-family: var(--fl-font-display, var(--fl-font-body));
-  font-weight: 800;
-  font-size: 34px;
-  line-height: 1.12;
-  letter-spacing: -0.01em;
-  color: var(--fl-yellow);
-  margin: 0 0 14px;
-}
-.fl-hintro__lede {
-  font-family: var(--fl-font-zh-body);
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--fl-screen-soft);
-  margin: 0;
-}
-.fl-hintro__steps {
-  padding: 18px var(--fl-pad-x) 4px;
+/* 全屏照片沉浸式:舞台从共享顶栏下方开始(设计稿里照片 top:108px 即顶栏高度,
+   这里靠结构天然对齐,顶栏区域保持纯黑屏幕底色),overflow:hidden 裁掉
+   scale(1.2) 放大后溢出的模糊毛边。tabbar 在宿主层、视图区之外,无需遮盖。 */
+.fl-hintro {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
-.fl-hintro__step {
+.fl-hintro__bgphoto {
+  position: absolute;
+  left: 0; right: 0; top: 0; bottom: 0;
+  width: 100%; height: 100%;
+  filter: blur(14px) saturate(0.85) brightness(0.55);
+  transform: scale(1.2);
+  pointer-events: none;
+}
+.fl-hintro__bgveil {
+  position: absolute;
+  left: 0; right: 0; top: 0; bottom: 0;
+  background: linear-gradient(180deg, rgba(20,14,10,0.55) 0%, rgba(20,14,10,0.28) 38%, rgba(20,14,10,0.62) 100%);
+  pointer-events: none;
+}
+/* 内容层 position:relative 即按 DOM 顺序盖在两张绝对定位的背景层之上 */
+.fl-hintro__center {
+  position: relative;
+  flex: 1;
+  min-height: 0;
   display: flex;
-  gap: 14px;
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 0 26px;
+  transform: translateY(-6%);
 }
-.fl-hintro__step-n {
-  flex: 0 0 auto;
-  width: 34px; height: 34px;
-  border-radius: 999px;
-  border: 1px solid var(--fl-yellow);
-  color: var(--fl-yellow);
-  display: flex; align-items: center; justify-content: center;
+.fl-hintro__eyebrow2 {
   font-family: var(--fl-font-body);
-  font-size: 12px;
-  letter-spacing: 0.04em;
-}
-.fl-hintro__step-body { flex: 1; min-width: 0; }
-.fl-hintro__step-zh {
-  display: flex; align-items: baseline; gap: 8px;
-  font-family: var(--fl-font-zh-body);
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--fl-screen-fg);
-  margin: 4px 0 4px;
-}
-.fl-hintro__step-en {
-  font-family: var(--fl-font-body);
-  font-style: normal;
-  font-size: 9px;
-  letter-spacing: 0.18em;
+  font-size: 10px;
+  letter-spacing: 0.34em;
   text-transform: uppercase;
-  color: var(--fl-screen-mute);
+  color: var(--fl-yellow);
+  opacity: 0;
+  animation: fl-hintro-up 0.7s 0.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
-.fl-hintro__step-d {
+.fl-hintro__flower {
+  line-height: 0;
+  opacity: 0;
+  animation: fl-hintro-up 0.7s 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.fl-hintro__blurb {
   font-family: var(--fl-font-zh-body);
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--fl-screen-soft);
-  margin: 0;
+  font-size: 25px;
+  line-height: 1.85;
+  font-weight: 600;
+  color: #fff;
+  text-align: center;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  animation: fl-hintro-up 0.8s 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
-.fl-hintro__note {
-  margin: 18px var(--fl-pad-x) 0;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px dashed var(--fl-screen-rule);
-  display: flex; align-items: center; gap: 8px;
-  font-family: var(--fl-font-zh-body);
-  font-size: 11.5px;
-  color: var(--fl-screen-mute);
+.fl-hintro__brand {
+  font-family: var(--fl-font-display, var(--fl-font-body));
+  color: var(--fl-yellow);
+  font-weight: 800;
+  letter-spacing: 0.02em;
 }
-.fl-hintro__cta { display: flex; flex-direction: column; gap: 10px; }
+.fl-hintro__em {
+  color: var(--fl-yellow);
+  margin-top: 4px;
+}
+@keyframes fl-hintro-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* CTA 悬浮在照片上:去掉底色与上边线,34% 的底衬把按钮从屏底抬起(设计稿同值) */
+.fl-cta-bar.fl-hintro__cta {
+  position: relative;
+  background: transparent;
+  border-top-color: transparent;
+  padding-bottom: 34%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 .fl-hintro__create { width: 100%; height: 54px; font-size: 15px; letter-spacing: 0.14em; }

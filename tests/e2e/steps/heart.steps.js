@@ -202,15 +202,16 @@ async function dragCard(view, dx, { release = true } = {}) {
 
 // ───────────────────────── 介绍与创建向导 ─────────────────────────
 
-Then(/^我应看到“心动 Lobby 介绍页”，含玩法步骤（点赞 \/ 互相 \/ 开始）$/, async (world) => {
+Then(/^我应看到“心动 Lobby 介绍页”，含品牌文案与“创建资料”入口$/, async (world) => {
   const view = await heartViewEl(world);
   await waitForData(view, (d) => d.loading === false && d.needsProfile === true, '介绍页(needsProfile)');
-  const steps = await view.$$('.fl-hintro__step');
-  assert.strictEqual(steps.length, 3, `玩法步骤应为 3 步,实际 ${steps.length}`);
-  const texts = [];
-  for (const s of steps) texts.push((await s.text()).replace(/\s+/g, ' '));
-  assert(texts[0].indexOf('点赞') !== -1, `第一步应是点赞: ${texts[0]}`);
-  assert(texts[1].indexOf('互相') !== -1, `第二步应是互相: ${texts[1]}`);
+  const blurb = await view.$('.fl-hintro__blurb');
+  assert(blurb, '介绍页应有品牌文案(.fl-hintro__blurb)');
+  const text = ((await blurb.text()) || '').replace(/\s+/g, ' ');
+  assert(text.indexOf('Funky Lobby') !== -1, `品牌文案应含 Funky Lobby: ${text}`);
+  assert(text.indexOf('开启属于彼此的故事') !== -1, `品牌文案应含结语: ${text}`);
+  const cta = await view.$('[data-testid="heart-create-profile-button"]');
+  assert(cta, '介绍页应有“创建资料”入口按钮');
   world.page = view;
 });
 
