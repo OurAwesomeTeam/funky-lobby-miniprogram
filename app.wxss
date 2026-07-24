@@ -289,7 +289,9 @@ view, text, scroll-view, button, input, image { box-sizing: border-box; }
 
 /* ---------- Schedule ---------- */
 .fl-schedule { display: flex; flex-direction: column; }
-.fl-schedule__item { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px dashed var(--fl-screen-rule); }
+/* align-items: baseline —— 时间(15px 数字)与条目标题(14px 中文)按文字基线对齐,
+   两者字号/字体不同,靠基线才能看齐;标题若换行也只对齐到首行,不会把时间挤到两行中间 */
+.fl-schedule__item { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: baseline; padding: 12px 0; border-bottom: 1px dashed var(--fl-screen-rule); }
 .fl-schedule__item:last-child { border-bottom: 0; }
 .fl-schedule__time { font-weight: 700; font-size: 15px; color: var(--fl-screen-fg); letter-spacing: 0.02em; }
 .fl-schedule__body { display: flex; flex-direction: column; gap: 2px; }

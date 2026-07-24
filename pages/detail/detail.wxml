@@ -1,5 +1,5 @@
 <view class="screen" wx:if="{{error}}">
-  <fl-topbar back="{{true}}" logo="{{true}}"></fl-topbar>
+  <fl-topbar back="{{true}}" logo="{{true}}" caption=""></fl-topbar>
   <view class="fl-empty">
     <view class="fl-empty__title">加载失败</view>
     <view class="fl-empty__text">{{error}}</view>
@@ -7,9 +7,7 @@
 </view>
 
 <view class="screen" wx:elif="{{ev && venue}}">
-  <fl-topbar back="{{true}}" logo="{{true}}">
-    <text slot="action" class="fl-mutecaps">{{ev.shortDate}}</text>
-  </fl-topbar>
+  <fl-topbar back="{{true}}" logo="{{true}}" caption=""></fl-topbar>
 
   <scroll-view class="screen-scroll" scroll-y enable-flex="{{true}}">
     <!-- Cover -->
