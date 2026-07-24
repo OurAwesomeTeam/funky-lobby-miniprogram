@@ -19,3 +19,6 @@ tmp/
 tools/.venv/
 __pycache__/
 *.pyc
+
+# Local scratch artifacts (not part of the project)
+architecture-overview.html
